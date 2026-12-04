@@ -36,8 +36,8 @@ def forward(route):
     with reply:
         route.fulfill(status=reply.code, body=reply.read(), headers={**cors, 'Content-Type': 'application/json'})
 
-def device(browser, who, register=True, mobile=False, pending_mfa=False):
-    context = browser.new_context(reduced_motion='reduce',**(pw.devices['iPhone 13'] if mobile else {}))
+def device(browser, who, register=True, mobile=None, pending_mfa=False):
+    context = browser.new_context(reduced_motion='reduce', **(mobile or {}))
     context.route('**/cloud-config.json',lambda route:route.fulfill(json={
         'url': CLOUD, 'key': 'sb_publishable_synthetic_local_test', 'researchEnabled': True}))
     context.route(CLOUD+'/**',forward)

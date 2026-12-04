@@ -125,6 +125,39 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 .catalog-picks{list-style:none;padding-inline-start:0;display:grid;gap:12px}
 .catalog-picks li{display:flex;align-items:flex-start;gap:12px}
 .catalog-picks li>span{color:var(--accent)}
+.score-report{animation:score-enter .38s ease-out}
+@keyframes score-enter{from{opacity:0;transform:translateY(.45rem)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.score-report{animation:none}}
+.score-hero{border:1px solid var(--stroke);border-radius:1.35rem;padding:clamp(1.05rem,3vw,2.4rem);background:linear-gradient(135deg,var(--card),var(--card2));margin:1rem 0}
+.score-hero h2{color:var(--muted);font:600 .94rem/1.5 system-ui;margin:0 0 .45rem}
+.score-headline{font:500 clamp(1.7rem,4vw,2.7rem)/1.16 var(--display);margin:.3rem 0;max-width:28ch;overflow-wrap:anywhere}
+.score-rings,.score-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.9rem;margin:1rem 0}
+.score-rings{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
+.score-ring,.score-figure{margin:0;padding:1rem;border-radius:1rem;border:1px solid var(--stroke);background:var(--card);overflow-wrap:anywhere;min-width:0}
+.score-ring{text-align:center}.score-ring svg{width:7.2rem;display:block;margin:auto}.score-ring figcaption>span,.score-ring small{display:block;margin-top:.3rem}
+.score-ring small{color:var(--muted);font-size:.83rem}.score-figure figcaption p{color:var(--muted);font-size:.88rem;margin:.5rem 0}
+.score-donut{display:grid;grid-template-columns:minmax(5.5rem,8rem) minmax(0,1fr);align-items:start;gap:.8rem;margin-block:.6rem}
+.score-donut svg{width:100%;margin:auto}.score-donut ul,.score-columns{padding:0;list-style:none;margin:0}
+.score-donut li{display:grid;grid-template-columns:.7rem minmax(0,1fr) auto;align-items:baseline;gap:.4rem;font-size:.86rem;padding:.23rem 0}
+.score-dot{display:inline-block;width:.62rem;height:.62rem;border-radius:50%;background:var(--swatch)}
+.score-summary,.score-copy p{font-size:1rem;max-width:75ch}.score-reading{padding:.75rem 0;border-bottom:1px solid var(--stroke)}.score-reading h4{font-size:1rem;margin:0}
+.score-columns{display:grid;grid-template-columns:repeat(var(--columns),minmax(5.2rem,1fr));gap:.75rem;overflow:auto;text-align:center;padding-bottom:.3rem}
+.score-columns li{display:grid;align-content:start;justify-items:center;gap:.25rem;font-size:.83rem}.score-column{display:flex;align-items:end;justify-content:center;gap:4px;width:100%;height:7rem;border-bottom:1px solid var(--control-border)}
+.score-column i{background:#788FC0;width:1.3rem;border-radius:4px 4px 0 0}.score-paired i+ i{background:repeating-linear-gradient(45deg,#946EAA 0 4px,#D2C0E3 4px 7px)}
+.score-preview fieldset{margin-block:1rem}.score-copy{white-space:normal}.score-text{white-space:pre-line}
+.score-figure:focus-within,.score-ring:focus-within{outline:2px solid var(--accent)}
+@media(max-width:480px){.score-donut{grid-template-columns:1fr}.score-donut svg{width:7rem}}
+@media print{
+  #print-report{--ink:#202B40;--muted:#354C70;--card:white;--card2:#E9EEF8;--stroke:#B2BED2}
+  #print-report .score-ring,#print-report .score-figure{break-inside:avoid}
+  #print-report .score-hero,#print-report .score-column,#print-report .score-donut svg,#print-report .score-dot{print-color-adjust:exact}
+  #print-report .score-hero{padding:10pt}#print-report .score-headline{font-size:21pt;color:#202B40}
+  #print-report .score-report{animation:none}#print-report .score-copy{break-inside:auto}
+  #print-report .score-copy .score-reading{break-inside:avoid}
+  #print-report .score-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #print-report .score-rings{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #print-report .pair-report .panel{break-inside:auto}
+}
 </style>
 </head>
 <body>
@@ -1450,8 +1483,7 @@ function portraitPrint(confirmed=false) {
   if(studies.some(study=>study.private)&&!confirmed){
     explicitIntimateTransfer(()=>portraitPrint(true),'Печать психологического портрета');return;
   }
-  researchPrint('Мой психологический портрет',studies.flatMap(study=>catalogSections(study)
-    .map(section=>({...section,title:study.title+' · '+section.title}))));
+  researchPrint('Мой психологический портрет',[],scorePortrait(studies,true));
 }
 function portraitView(){
   const head=heading('Мой психологический портрет','Контекстные ответы, выбранные предпочтения и наблюдения из завершённых исследований. Авторский самоотчёт.');
@@ -1461,12 +1493,8 @@ function portraitView(){
   const keys=new Set(finished.map(study=>'study-'+study.id));
   const results=allResearchObservations(include).filter(result=>result.researches.every(id=>keys.has(id)));
   return head+(adultUnlocked()?btn(include?'Скрыть интимные результаты':'Включить интимные результаты','portrait-intimate','bare'):'')+
-    (finished.length?'<section class="panel"><h2>Завершённые направления</h2>'+labeledChart('Ответы по темам портрета',
-      'Число содержательных ответов в завершённых исследованиях, без общего балла.',
-      finished.map(study=>[study.title,catalogSections(study).reduce((sum,section)=>sum+section.rows.length,0)]))+'</section>':
-      notice('<p>После первого завершённого исследования здесь появятся наблюдения. Пока данных недостаточно.</p>'))+
-    finished.map(study=>'<section class="panel"><h2>'+escape(study.title)+'</h2>'+portraitHighlights(study)+catalogChart(study)+
-      btn('Открыть подробный отчёт','catalog-open:'+study.id,'bare')+'</section>').join('')+analysisPanels(results)+(finished.length?btn('Сохранить портрет в PDF','portrait-pdf','primary'):'');
+    (finished.length?scorePortrait(finished):notice('<p>После первого завершённого исследования здесь появится психологический портрет.</p>'))+
+    analysisPanels(results)+(finished.length?btn('Сохранить портрет в PDF','portrait-pdf','primary'):'');
 }
 function shareObservations(research) {
   return allResearchObservations(isIntimateResearch(research)).filter(item=>research==='all'?
@@ -1486,7 +1514,8 @@ function reportProjection(sections,mode,comment,observationId){
   return [];
 }
 function sharedSectionsView(sections) {
-  return sections.map(section=>section.kind==='chart'?labeledChart(section.title,'Показаны только количества выбранных записей.',
+  return sections.map(section=>section.kind==='score-metric'||section.kind==='score-donut'?scoreSectionView(section):
+    section.kind==='chart'?labeledChart(section.title,'Показаны только количества выбранных записей.',
     section.rows.filter(([,value])=>/^\d{1,4}$/.test(value)).map(([label,value])=>[label,Number(value)])):
     renderResearchSections([section])).join('');
 }
@@ -1549,7 +1578,7 @@ function repeatCatalogStudy(study) {
     stopAutomaticSync();
     if(!study.private&&fields.has('archive')&&rows.length){
       const runs=collectionFor(savedRuns,[]);
-      runs.unshift({research,date:new Date().toISOString(),rows:rows.slice(0,200)});
+      runs.unshift({research,date:new Date().toISOString(),rows:rows.slice(0,200),context:study.id==='jealousy'?jealousyFlow.context:null});
       runs.splice(6);
     }
     resetStudyAnswers(study);
@@ -1657,6 +1686,744 @@ async function authManagement(form) {
   form.reset();say('Пароль изменён.');go('account');
 }
 
+const scoringVersion=1;
+const scoringAnchors=['Совсем не про меня','Скорее не про меня','Отчасти про меня','Скорее про меня','Очень похоже на меня'];
+// Each dimension lists explicit items and two contextual readings, with a follow-up for each direction.
+const scoringSpecs={
+ childhood:[
+  ['support','Доступность поддержки',['0-1','0-11','@В детстве среди взрослых был хотя бы один человек, к которому я мог(ла) обратиться, когда было тяжело.'],
+   'Делиться переживаниями и просить о помощи в детстве было трудно','В воспоминаниях есть доступная эмоциональная поддержка',
+   'Выбери один нынешний безопасный контакт и подумай, какую небольшую помощь удобно попросить.','Вспомни, как тот взрослый давал понять, что готов выслушать. Этот способ можно попросить и сейчас.'],
+  ['predict','Понятность семейной обстановки',['0-0','0-9'],
+   'Воспоминания о правилах и обстановке скорее непредсказуемые','Правила и обстановка дома вспоминаются скорее понятными',
+   'Подумай, какие правила в нынешних отношениях тебе важнее проговаривать заранее.','Отметь, какие ясные правила хочется сохранить, а какие уже не подходят.'],
+  ['critique','Критика за ошибки',['@В детстве взрослые критиковали меня за ошибки.','@После ошибки взрослые дома часто говорили о моих недостатках в целом.'],
+   'Критика за ошибки почти не отмечена в этих ответах','В воспоминаниях заметна критика за ошибки',
+   'Отметь, как взрослые обычно помогали справиться с ошибкой.','Попробуй описать отдельно тон замечания и конкретный исправимый шаг.'],
+  ['privacy','Уважение личного пространства',['0-5'],
+   'Право побыть наедине в детстве редко ощущалось','В детстве обычно оставляли возможность побыть наедине',
+   'Проверь, в каких нынешних ситуациях полезно заранее оговорить личное время.','Отметь, в каких ситуациях возможность побыть наедине всё ещё помогает.']
+ ],
+ self:[
+  ['kind','Бережное отношение к себе после ошибки',['1-0','@После ошибки я обычно могу признать её и сохранить уважение к себе.','!@Из-за одной ошибки мне легко начать сомневаться в себе в целом.'],
+   'После ошибки отношение к себе заметно ухудшается','Даже после ошибки удаётся сохранять уважение к себе',
+   'Запиши, что именно произошло и что можно исправить, отдельно от оценки себя.','Проверь, какую формулировку помогает сохранять эта доброжелательность, когда ошибка серьёзная.'],
+  ['feedback','Напряжение при замечаниях',['@Замечание об ошибке от близкого человека вызывает у меня напряжение.','@После замечания мне трудно переключить внимание на то, что можно исправить.'],
+   'В этих ситуациях замечания обычно не сильно напрягают','Замечания близких заметно отзываются напряжением',
+   'Отметь, какие формулировки облегчают обсуждение даже трудного замечания.','Попроси сначала сказать, что произошло, и дать время ответить.']
+ ],
+ attachment:[
+  ['promise','Доверие обещаниям',['2-5','@Я доверяю обещанию перенести встречу, если близкий человек назвал другое время.'],
+   'В описанных ситуациях доверять обещанию вернуться трудно','В описанных ситуациях легко доверять обещанию вернуться',
+   'Договорись о конкретном времени и о том, как сообщить об изменении планов.','Отметь, на какие реальные действия опирается твоё доверие к обещанию.'],
+  ['opening','Открытость в уязвимом разговоре',['2-1','2-10'],
+   'В уязвимых разговорах открываться бывает трудно','О личном получается говорить даже при риске недопонимания',
+   'Начни с вопроса, готов ли человек выслушать, и назови удобную степень откровенности.','Скажи, какой отклик помогает после первого недопонимания.'],
+  ['uncertainty','Тревога при неопределённости',['2-6','@При молчании близкого человека мне трудно спокойно дождаться объяснения.'],
+   'Неопределённость в описанных ситуациях обычно переносится спокойно','Неопределённость в общении заметно тревожит',
+   'Заметь, когда ожидание всё же требует прямого уточнения.','Отдели то, что ты уже знаешь, от того, чего пока не знаешь. Назови один конкретный вопрос.']
+ ],
+ stress:[
+  ['recognize','Распознавание чувств в напряжении',['3-2','@Когда напряжение растёт, я обычно понимаю, какое чувство сейчас сильнее всего.'],
+   'В напряжении бывает трудно назвать чувство','В напряжении обычно получается назвать чувство',
+   'Начни с телесного сигнала или одного слова и возвращайся к нему позже.','Выбери действие под названное чувство. Злость и усталость могут требовать разных шагов.'],
+  ['delay','Склонность отложить выражение чувств',['3-6'],
+   'Отсрочка выражения чувств отмечена редко','Есть склонность сначала переждать, а затем говорить',
+   'Замечай, в каких разговорах полезно выиграть несколько минут до ответа.','Если нужна пауза, назови срок возвращения к разговору.']
+ ],
+ care:[
+  ['request','Свобода просить о помощи',['4-3','!4-5'],
+   'Просить о практической помощи в этих ситуациях бывает непросто','Практическую помощь получается просить свободно',
+   'Начни с небольшой просьбы с возможностью отказаться.','Уточняй объём помощи, чтобы человек мог согласиться на посильную часть.'],
+  ['unasked','Комфорт с помощью без просьбы',['4-0'],
+   'Помощь без просьбы обычно вызывает дискомфорт','Помощь без просьбы в описанной ситуации обычно комфортна',
+   'Заранее назови случаи, когда сначала лучше спросить.','Отметь, где внезапная помощь удобна, а где тебе всё-таки нужен выбор.']
+ ],
+ conflict:[
+  ['voice','Готовность говорить о разногласии',['5-2','!5-5'],
+   'О том, что задело, говорить бывает трудно','Есть готовность говорить о том, что задело',
+   'Попробуй сначала написать одну фразу о конкретном событии и выбрать время разговора.','Выбери формулировку, которая описывает событие и оставляет собеседнику возможность ответить.'],
+  ['repair','Признание своей ошибки в разговоре',['5-3'],
+   'Признавать ошибку и удерживать свои потребности бывает трудно','Получается признавать ошибку, оставаясь при своих потребностях',
+   'Назови свой поступок и потребность отдельными фразами.','Предложи один конкретный шаг восстановления, который посилен обоим.']
+ ],
+ love:[
+  ['ask','Открытость просьб о нежности',['6-2','@Мне удобно сказать близкому человеку, какой знак внимания мне сейчас нужен.'],
+   'О нужных знаках внимания бывает трудно попросить','О важных знаках внимания получается говорить прямо',
+   'Попробуй назвать один небольшой жест, который был бы уместен сегодня.','Добавь к просьбе короткое пояснение, почему этот жест важен сейчас.']
+ ],
+ boundaries:[
+  ['refuse','Свобода обозначить отказ',['7-1','@Я могу отказаться от просьбы близкого, даже если отказ его расстроит.'],
+   'Обозначить собственный отказ бывает трудно','Отказывать близким обычно получается прямо',
+   'Отрепетируй короткое «сейчас не могу» на небольшом примере.','Отметь, когда короткого отказа достаточно, а когда тебе хочется объяснить условия.'],
+  ['autonomy','Потребность в самостоятельном решении',['@Даже когда слышу хорошие советы, окончательное решение о моей работе хочу принять сам(а).','@При планировании своего свободного времени мне важно иметь последнее слово.'],
+   'Самостоятельное решение в этих двух темах обычно не принципиально','В личных решениях особенно важно сохранить самостоятельность',
+   'Отдели ситуации, где хочется решить вместе, от ситуаций, где нужен только совет.','Проговори, какой помощи ждёшь и за кем остаётся окончательный выбор.'],
+  ['hear','Принятие чужого отказа',['7-2'],
+   'При важной просьбе чужой отказ бывает трудно принять','В описанной ситуации обычно удаётся принять чужой отказ',
+   'После отказа попробуй спросить себя, какую часть задачи можно решить иначе.','Дай человеку понять, что его отказ принят, прежде чем обсуждать другие варианты.']
+ ],
+ resources:[
+  ['balance','Учитывать себя и другого',['8-3','@Поддерживая близкого, я обычно замечаю, когда у меня заканчиваются силы.'],
+   'Во время поддержки замечать свои силы бывает непросто','В поддержке получается помнить и о другом человеке, и о собственных силах',
+   'Выбери небольшой знак, по которому будешь проверять остаток сил, прежде чем обещать помощь.','Назови, какой объём поддержки действительно можешь предложить без ущерба для себя.']
+ ],
+ jealousy:[
+  ['react','Выраженность реакции на ситуации',['j:friends','j:new','j:messages','j:feed','j:attention','j:time','j:silence','j:inside'],
+   'Описанные ситуации обычно мало задевают','Описанные ситуации заметно задевают',
+   'Отметь, отличается ли реакция на реальные нарушения договорённости от реакции на неизвестность.','Проверь, какие факты известны, и сформулируй один вопрос, прежде чем решать, что произошло.'],
+  ['thought','Мысли о сравнении и замене',['j:compare','j:importance','j:replace'],
+   'Мысли о сравнении и замене отмечены редко','Заметны мысли о сравнении и риске быть заменённым человеком',
+   'Назови факт, по которому ты замечаешь, что остаёшься важным для близкого человека.','Отдели замеченное событие от вывода о собственной ценности.'],
+  ['loss','Страх потерять контакт',['j:loss','@Когда связь с близким человеком кажется неопределённой, я боюсь его потерять.'],
+   'Страх потерять контакт мало заметен в этих ответах','В этих ответах заметен страх потерять контакт',
+   'Заметь, какой отклик обычно помогает убедиться, что контакт сохраняется.','Скажи о страхе отдельно от просьбы и уточни, какая договорённость действительно поможет.'],
+  ['control','Желание проверить или ограничить',['j:urge-check','j:urge-control'],
+   'Желание проверять или ограничивать появляется редко','При тревоге заметно желание проверить или повлиять на планы',
+   'Заметь, что помогает выдержать неопределённость и сохранить чужой выбор.','Остановись перед действием и проверь, можно ли вместо проверки задать открытый вопрос.'],
+  ['space','Значимость личного пространства',['j:need-space'],
+   'В описанной ситуации личное пространство отмечено как менее важное','В этих ответах важно сохранить личное время обоих',
+   'Обсуди, как каждый сможет обозначить потребность в своём времени.','Согласуйте связь так, чтобы у обоих оставалась свобода выбора.']
+ ],
+ echo:[
+  ['orient','Различение прошлого и настоящего',['@Если что-то напоминает о прошлом, мне обычно удаётся назвать отличие нынешней ситуации.','@При сильной ассоциации я могу отделить поведение человека сейчас от того, что вспоминаю.'],
+   'При ассоциации отделять прошлое от настоящего бывает трудно','При ассоциации обычно удаётся замечать отличия настоящего',
+   'Если хочется, запиши одну заметную деталь сейчас и одну деталь воспоминания.','Отметь, помогает ли различие выбрать свой следующий шаг.']
+ ],
+ unique:[
+  ['ritual','Значимость собственных традиций',['@Мне важно, чтобы в близких отношениях был хотя бы один наш маленький ритуал.','@Общие привычки помогают мне чувствовать, что эта связь особенная.'],
+   'Собственные ритуалы редко оказываются главным признаком связи','Общие привычки и ритуалы заметно поддерживают чувство особой связи',
+   'Назови другой признак, по которому замечаешь, что связь имеет значение.','Выбери маленький ритуал, который нравится обоим и легко изменить при необходимости.']
+ ],
+ intimacy:[
+  ['talk','Комфорт разговора о близости',['@Мне комфортно говорить с близким человеком о том, какие прикосновения подходят.','!@Когда предпочтения меняются, мне трудно сказать об этом прямо.'],
+   'Разговор о предпочтениях в близости бывает труден','О предпочтениях в близости обычно получается говорить',
+   'Если хочется обсуждать эту тему, начни с одной границы в удобной обстановке.','Уточняй, подходят ли прежние договорённости сегодня.'],
+  ['tender','Значимость нежности',['@Нежность сама по себе помогает мне чувствовать близость.','@В близких отношениях мне важно, чтобы было место нежности даже без сексуального контакта.'],
+   'Нежность в этих формулировках не оказалась определяющей','Нежность важна независимо от сексуального контакта',
+   'Отметь, какой другой вид контакта тебе подходит, если контакт вообще хочется.','Если хочешь, назови один добровольный жест без ожидания продолжения.']
+ ],
+ 'intimate-history':[
+  ['privacy','Потребность оставить прошлое личным',['@Мне важно самому или самой решать, какие детали прошлого оставлять личными.','@При разговоре о нынешней близости я предпочитаю не раскрывать детали прежних отношений.'],
+   'Закрытость деталей прошлого в этих вопросах не оказалась главным условием','В разговоре о близости заметна потребность оставить прошлое личным',
+   'Определи заранее, о чём готов(а) говорить и какие пределы остаются даже при взаимной открытости.','Говори о нынешней потребности, если хочешь, сохраняя детали прошлого при себе.']
+ ],
+ personality:[
+  ['extra','Интерес к общению',['personality-0','personality-1','@Мне хочется начать разговор с людьми, которых я пока мало знаю.'],
+   'Уединение и постепенное включение в общение подходят чаще','Активное общение и инициатива в новых группах подходят чаще',
+   'Дай себе возможность познакомиться с одним человеком и не планировать слишком много встреч подряд.','Проверь, какие встречи дают силы, а после каких хочется отдохнуть.'],
+  ['novel','Открытость новому',['@Мне интересно пробовать незнакомые занятия, даже если результат пока непонятен.','@Мне интересно разобраться во взглядах, которые отличаются от моих.'],
+   'В этих вопросах незнакомое скорее не привлекает','В этих ситуациях заметна любознательность к новому',
+   'Если хочется попробовать новое, выбери небольшой опыт с понятными условиями.','Выбери один новый опыт и проверь, чем именно он заинтересовал.'],
+  ['consider','Готовность учитывать другого',['@При разногласии мне хочется понять, что важно другой стороне.','@При совместном выборе я обычно готов(а) искать решение, которое учитывает интересы обоих.'],
+   'В разногласии внимание к интересам другого отмечено слабее','При разногласиях заметна готовность учитывать интересы другого',
+   'До своего предложения попробуй кратко проверить, какой интерес важен другому человеку.','После уточнения интересов другого назови и свою потребность.'],
+  ['organize','Организация и выполнение планов',['@В многошаговой задаче я обычно заранее продумываю порядок действий.','!@Мне часто трудно довести до конца даже заранее запланированное дело.'],
+   'Предварительное планирование и выполнение отмечены менее уверенно','Планирование и выполнение намеченного заметны в ответах',
+   'Выбери один выполнимый шаг и удобное напоминание вместо подробного плана.','Оставь в плане место для пересмотра, если появится новая информация.'],
+  ['negative','Чувствительность к сбоям планов',['@Когда планы неожиданно меняются, я ещё долго переживаю.','@Неприятность легко надолго отвлекает меня от других дел.'],
+   'Переживания после сбоев планов обычно мало задерживаются','Неприятности и неожиданные перемены заметно задерживают внимание',
+   'Заметь, какой способ особенно хорошо помогает возвращаться к делам.','Предусмотри небольшую паузу после перемены и определи одно действие, к которому можно вернуться.']
+ ],
+ thinking:[
+  ['tasks','Проверка выводов в практических задачах',['thinking-0','thinking-1','thinking-2','thinking-3','thinking-4'],
+   'В задачах чаще выбирались косвенные признаки','В задачах чаще выбирались способы непосредственно проверить вывод',
+   'Спроси себя, какая информация действительно могла бы изменить этот вывод.','Перенеси тот же приём в недавнее бытовое решение и проверь, какие данные всё ещё нужны.'],
+  ['revise','Заявленная готовность пересмотреть мнение',['@Когда нахожу убедительное противоречащее свидетельство, я обычно пересматриваю первоначальный вывод.','!@Даже при новых данных мне трудно отказаться от первого объяснения.'],
+   'Пересмотр первого объяснения по новым данным бывает труден','По собственному описанию, убедительные новые данные помогают менять мнение',
+   'Заранее запиши, какое наблюдение могло бы изменить вывод.','Сравни намерение в самоотчёте с тем, как ты решаешь практические задачи.']
+ ]
+};
+
+// Question lists here create distributions over responses or over chosen options. They are never summed with a score.
+const scoringDistributions={
+ childhood:[['Отклик взрослых на ошибки',['0-2'],'mentions']],
+ self:[['Мысли после ошибки',['1-1'],'mentions']],
+ stress:[['Первые реакции на стресс',['3-1'],'mentions'],['Способы восстановиться',['3-3'],'mentions'],['Желаемый отклик',['3-0'],'mentions']],
+ care:[['Реакции на дорогой подарок',['4-2'],'mentions'],['Удобные формы помощи',['4-9'],'mentions']],
+ conflict:[['Начало сложного разговора',['5-0'],'mentions'],['Восстановление контакта',['5-1'],'mentions']],
+ love:[['Знаки внимания',['6-0'],'mentions']],
+ boundaries:[['Что важно согласовать заранее',['7-0'],'mentions']],
+ resources:[['Названные способы поддерживать контакт',['8-0'],'mentions']],
+ jealousy:[['Отмеченные чувства',['feeling-delay','feeling-mix','feeling-after'],'jealousy-mentions'],['Насколько задевают разные ситуации',null,'jealousy-context'],['Что сообщено о поступках',['act-check','act-ask','act-pressure','act-distance'],'actions']],
+ echo:[['Оттенки и отсутствие ассоциаций',null,'echo']],
+ unique:[['Отклики на общие ритуалы и знаки',null,'echo']],
+ intimacy:[['Мотив и значение близости',['intimacy-0'],'choices']],
+ thinking:[['Выбор опоры в практических задачах',null,'tasks']]
+};
+
+function scoringItemMin(items) {return items.length===1?1:Math.max(2,Math.ceil(items.length/2));}
+function scoringCompute(values,type,total) {
+  if(values.length<scoringItemMin(Array(total)))return null;
+  const sum=values.reduce((n,value)=>n+value,0);
+  const average=sum/values.length;
+  const mixed=type!=='tasks'&&values.some(n=>n<=2)&&values.some(n=>n>=4);
+  return {average,sum,count:values.length,total,mixed,level:mixed?'mixed':average<=2?'low':average>=4?'high':'middle'};
+}
+
+function scoringQuestions(study) {
+  return scoringSpecs[study.id].flatMap(([metric,,items])=>items.flatMap((item,i)=>{
+    const wording=item.replace(/^!/,'');
+    if(!wording.startsWith('@'))return [];
+    return [{id:study.id+'-score-'+metric+'-'+i,store:'catalog',kind:'choice',prompt:wording.slice(1),options:scoringAnchors}];
+  }));
+}
+function scoringChoice(study,metric,item,index,questions) {
+  const reverse=item.startsWith('!');
+  const id=item.replace(/^!/,'');
+  let question, values, type='scale', min=1, max=5;
+  if(id.startsWith('@')) {
+    question=questions.get(study.id+'-score-'+metric+'-'+index);
+    values=[1,2,3,4,5];
+  } else if(id.startsWith('j:')) {
+    question=questions.get(id.slice(2));
+    const ordered=question?.group==='triggers'?[1,2,3,4]:[4,3,2,1];
+    type='jealousy';
+    max=4;
+    values=ordered;
+  } else if(id.startsWith('thinking-')) {
+    question=questions.get(id);
+    type='tasks';
+    min=0;max=1;
+    values=[1,0,0];
+  } else if(id.startsWith('personality-')) {
+    question=questions.get(id);
+    // Each ordered scenario measures degree of social involvement in that particular situation.
+    values=[1,3,5];
+  } else {
+    question=questions.get(id);
+    if(question?.kind!=='s')return null;
+    values=[1,2,3,4,5];
+    question={...question,options:values.map(value=>value+' из 5')};
+  }
+  if(!question)return null;
+  return {id:question.id,prompt:question.prompt,type,min,max,answers:question.options.map((label,i)=>{
+    const rating=values[i];
+    return [label,reverse?min+max-rating:rating];
+  })};
+}
+function scoringData(study,source,questionPlan) {
+  const questions=new Map(questionPlan.map(q=>[q.id,q]));
+  const metrics=scoringSpecs[study.id].flatMap(([id,label,items,low,high,nextLow,nextHigh])=>{
+    const choices=items.map((item,i)=>scoringChoice(study,id,item,i,questions)).filter(Boolean);
+    const scale=choices[0];
+    if(!scale)return [];
+    const mixedScale=choices.some(item=>item.type!==scale.type);
+    const type=mixedScale?'scale':scale.type;
+    const min=mixedScale?1:scale.min,max=mixedScale?5:scale.max;
+    const entries=choices.flatMap(choice=>{
+      const answer=source(choice);
+      const value=choice.answers.find(([label])=>answer===label)?.[1];
+      if(!Number.isFinite(value))return [];
+      return [{id:choice.id,prompt:choice.prompt,answer,value:mixedScale?1+4*(value-choice.min)/(choice.max-choice.min):value}];
+    });
+    const stats=scoringCompute(entries.map(item=>item.value),type,items.length);
+    return [{id,label,type,min,max,entries,stats,total:items.length,low,high,nextLow,nextHigh}];
+  });
+  const distributions=[...(scoringDistributions[study.id]??[]),['Выборы в жизненных ситуациях',null,'scenarios']].flatMap(([title,ids,kind],index)=>{
+    const counts=new Map();
+    const add=label=>counts.set(label,(counts.get(label)??0)+1);
+    let answered=0;
+    for(const q of questionPlan) {
+      if(ids&&!ids.includes(q.id))continue;
+      if(kind==='jealousy-context'&&(q.group!=='triggers'||q.detail))continue;
+      if(kind==='echo'&&(q.store!=='echo'||q.subject))continue;
+      if(kind==='tasks'&&!/^thinking-[0-9]+$/.test(q.id))continue;
+      if(kind==='scenarios'&&!(q.store==='catalog'&&q.axis))continue;
+      const options=q.kind==='m'?bank[q.id].options:q.options;
+      const values=options?.filter(option=>source(q,option))??[];
+      if(!values.length)continue;
+      answered++;
+      for(const value of values) {
+        if(kind==='tasks')add(value===q.options[0]?'Непосредственная проверка':'Косвенная опора');
+        else if(kind==='scenarios')add(q.axis+' · '+value);
+        else add(value);
+      }
+    }
+    const items=[...counts].sort((a,b)=>b[1]-a[1]);
+    return items.length?[{id:index,title,items,answered,unit:kind.includes('mentions')?'отмеченные варианты':'ответы'}]:[];
+  });
+  return {study,metrics,distributions};
+}
+function personalScoring(study) {
+  const empty={study,metrics:[],distributions:[],context:null};
+  if(!profile||!canDisplayStudy(study)||!catalogReady(study))return empty;
+  // Include reused questions present in the deep itinerary, and only the active adaptive branch.
+  const plan=catalogPlan(study,'deep');
+  const current=new Map(plan.map(q=>[q.id,q]));
+  const source=(question,option)=>{
+    const q=current.get(question.id);
+    if(!q)return option===undefined?'':false;
+    if(option!==undefined&&q.store==='echo'&&!q.subject&&catalogGet(q)===4)return option===q.options[4];
+    if(!catalogLabel(q))return option===undefined?'':false;
+    if(option===undefined)return catalogLabel(q);
+    const value=catalogGet(q);
+    const selected=q.store==='legacy'?value.value:value;
+    const options=q.kind==='m'?bank[q.id].options:q.options;
+    const index=options.indexOf(option);
+    return Array.isArray(selected)?selected.includes(index):selected===index;
+  };
+  return {...scoringData(study,source,plan),context:study.id==='jealousy'?jealousyFlow.context:null};
+}
+function scoreNumber(value) {
+  return new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(value);
+}
+function scoreValue(metric) {
+  const {stats,type,max}=metric;
+  if(type==='tasks')return stats.sum+' из '+stats.count;
+  return scoreNumber(stats.average)+' из '+max;
+}
+function scoreReading(metric) {
+  if(!metric.stats)return 'Пока мало ответов';
+  const {level,count}=metric.stats;
+  const {label}=metric;
+  if(count===1)return 'Одна ситуация · '+metric.entries[0].answer;
+  if(metric.type==='tasks'){
+    if(metric.stats.sum===0)return metric.low;
+    if(metric.stats.sum===count)return metric.high;
+    return 'В задачах чередуются способы проверки';
+  }
+  if(level==='high')return metric.high;
+  if(level==='low')return metric.low;
+  if(level==='mixed')return label+' заметно меняется от ситуации к ситуации';
+  return label+' проявляется неоднозначно или близко к середине вариантов';
+}
+const scoringColors=['#647EA8','#8075AA','#527E96','#946E8C','#66799A','#6D8095'];
+function scoreRing(metric,reading=scoreReading(metric)) {
+  const {stats,min,max,type}=metric;
+  const value=type==='tasks'?stats.average:(stats.average-min)/(max-min);
+  const title=metric.label+' · '+scoreValue(metric);
+  return '<figure class="score-ring"><svg viewBox="0 0 124 124" role="img" aria-label="'+escape(title)+'"><title>'+escape(title)+'</title>'+
+    '<circle cx="62" cy="62" r="48" stroke="#BBC8D9" stroke-opacity=".33" stroke-width="9" fill="none"/>'+
+    '<circle cx="62" cy="62" r="48" stroke="#788FC0" stroke-width="9" stroke-linecap="round" fill="none" pathLength="100" stroke-dasharray="'+
+    (value*100).toFixed(3)+' 100" transform="rotate(-90 62 62)"'+(value===0?' opacity="0"':'')+'/>'+
+    '<text x="62" y="64" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="16" font-weight="680">'+escape(scoreValue(metric))+'</text></svg>'+
+    '<figcaption><strong>'+escape(metric.label)+'</strong><span>'+escape(reading)+'</span><small>'+stats.count+' из '+stats.total+
+    ' вопросов · '+(type==='tasks'?'решённые задачи':'описательный балл')+'</small></figcaption></figure>';
+}
+function scoreDonut(group) {
+  const total=group.items.reduce((sum,[,n])=>sum+n,0);
+  const pie=group.unit==='отмеченные варианты';
+  const geometry=pie?'r="30" stroke-width="60"':'r="53" stroke-width="22"';
+  let offset=0;
+  return '<figure class="score-figure"><figcaption><strong>'+escape(group.title)+'</strong><p>'+
+    (group.unit==='отмеченные варианты'?'Знаменатель — все выбранные варианты. В одном вопросе можно было выбрать несколько.':'Каждая часть — ответы одной категории. Один ответ на вопрос.')+
+    '</p></figcaption><div class="score-donut"><svg viewBox="0 0 140 140" role="img" aria-label="'+escape(group.title)+'">'+
+    group.items.map(([label,count],i)=>{
+      const start=offset;
+      offset+=count/total*100;
+      return '<circle cx="70" cy="70" '+geometry+' pathLength="100" fill="none" stroke="'+scoringColors[i%scoringColors.length]+
+        '" stroke-dasharray="'+(offset-start).toFixed(6)+' 100" stroke-dashoffset="'+(-start).toFixed(6)+
+        '" transform="rotate(-90 70 70)"><title>'+escape(label+' — '+count+' из '+total)+'</title></circle>';
+    }).join('')+(pie?'':'<text x="70" y="71" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="23">'+total+'</text>')+
+    '</svg>'+
+    '<ul>'+group.items.map(([label,count],i)=>'<li><span class="score-dot" style="--swatch:'+scoringColors[i%scoringColors.length]+'"></span>'+
+      '<span>'+escape(label)+'</span><strong>'+count+'</strong></li>').join('')+'</ul></div><p class="muted small">Всего '+total+
+      (pie?' отмеченных вариантов.':' ответов.')+'</p></figure>';
+}
+function scoreVertical(title,items,max,caption) {
+  return '<figure class="score-figure"><figcaption><strong>'+escape(title)+'</strong><p>'+escape(caption)+'</p></figcaption>'+
+    '<ul class="score-columns" style="--columns:'+items.length+'">'+items.map(([label,count])=>
+      '<li title="'+escape(label+' — '+count)+'"><span class="score-column"><i style="height:'+(100*count/max)+'%"></i></span><strong>'+escape(scoreNumber(count))+'</strong><span>'+escape(label)+'</span></li>'
+    ).join('')+'</ul></figure>';
+}
+function scoreHistory(result) {
+  if(result.study.private)return '';
+  const runs=collectionFor(savedRuns,[]).filter(run=>run.research==='study-'+result.study.id&&
+    (result.study.id!=='jealousy'||run.context===result.context)).reverse();
+  if(!runs.length)return '';
+  const plan=catalogPlan(result.study,'deep');
+  return result.metrics.filter(item=>item.stats?.count>=2).map(metric=>{
+    const past=runs.flatMap(run=>{
+      const map=new Map(run.rows);
+      const data=scoringData(result.study,(q,option)=>option===undefined?map.get(q.prompt):false,plan);
+      const earlier=data.metrics.find(m=>m.id===metric.id);
+      if(!earlier?.stats||earlier.entries.map(i=>i.id).join()!==metric.entries.map(i=>i.id).join())return [];
+      return [[new Date(run.date).toLocaleDateString('ru-RU'),earlier.stats.average]];
+    });
+    return past.length?scoreVertical('Повторные прохождения · '+metric.label,[...past,['Сейчас',metric.stats.average]],metric.max,
+      'Сравниваются только одинаковые вопросы с ответами. Для заданий сравнивается доля ответов с непосредственной проверкой.'):'';
+  }).join('');
+}
+function evidenceSentence(metric) {
+  const sorted=[...metric.entries].sort((a,b)=>a.value-b.value);
+  const sample=sorted.length>1?[sorted[0],sorted.at(-1)]:sorted;
+  return sample.map(item=>'«'+item.prompt+'» — «'+item.answer+'»').join('; ')+'.';
+}
+function scoreInsight(result) {
+  const {study,metrics,distributions}=result;
+  const scored=metrics.filter(metric=>metric.stats);
+  const clear=scored.filter(metric=>metric.stats.count>1);
+  const order=[...clear].sort((a,b)=>{
+    const strength=m=>m.stats.mixed?1:Math.abs((m.stats.average-m.min)/(m.max-m.min)-.5);
+    return strength(b)-strength(a);
+  });
+  const lead=order[0];
+  const scenario=distributions.find(group=>group.title==='Выборы в жизненных ситуациях');
+  const thought=scenario?.items[0]?.[0].split(' · ');
+  const main=lead?scoreReading(lead):thought?thought[0]+' — «'+thought[1]+'»':
+    scored[0]?scoreReading(scored[0]):distributions.length?'Результат по отмеченным вариантам':'Пока недостаточно ответов для результата';
+  const next=lead?(lead.stats.level==='high'?lead.nextHigh:lead.nextLow):study.practice;
+  const summary=lead?(lead.stats.mixed?'Баллы заметно различаются между ситуациями. Среднее показывает только положение между ответами. ':
+    lead.type==='tasks'?'Итог относится к решённым заданиям. ':
+    'На показатель «'+lead.label.toLocaleLowerCase('ru')+'» ответили в '+lead.stats.count+' из '+lead.total+' ситуаций. ')+
+    (thought?'Отдельно в ситуации «'+thought[0]+'» подходит «'+thought[1]+'».':''):
+    thought?'Это выбранный способ в конкретной ситуации. Чтобы получить более общий вывод, ответь на вопросы показателей.':
+      'Здесь появятся показатели, если хватит содержательных ответов. Пропущенные вопросы не дают баллов.';
+  return {main,summary,scored,details:order.length?order:scored,next};
+}
+function scoreReportText(result,insight) {
+  const {study}=result;
+  const details=insight.details;
+  if(!details.length&&!result.distributions.length)return '';
+  const strength=details.find(m=>m.stats.level==='high'&&['support','opening','recognize','request','voice','repair','ask','refuse','hear','balance','orient','talk','consider','organize','tasks','revise','kind','promise'].includes(m.id));
+  const challenge=details.find(m=>m.stats.mixed||m.stats.level==='low'||m.stats.level==='high'&&['critique','feedback','uncertainty','control','loss','negative'].includes(m.id));
+  const preferences=result.distributions.filter(group=>group.title!=='Выборы в жизненных ситуациях').slice(0,2);
+  return '<section class="panel score-copy"><h3>Подробный личный вывод</h3>'+
+    details.map(metric=>'<div class="score-reading"><h4>'+escape(scoreReading(metric))+'</h4><p>'+escape(evidenceSentence(metric))+'</p>'+
+      '<p>'+escape(metric.stats.level==='high'?metric.nextHigh:metric.stats.level==='mixed'?'Отметь, чем отличаются эти ситуации. '+metric.nextLow:metric.nextLow)+'</p></div>').join('')+
+    (preferences.length?'<h3>Отклики в отношениях и поведении</h3>'+preferences.map(group=>'<p><strong>'+escape(group.title)+
+      '.</strong> '+escape(group.items.slice(0,3).map(([label,count])=>label+' ('+count+')').join(', '))+'.</p>').join(''):'')+
+    '<h3>На что можно опереться</h3><p>'+escape(strength?scoreReading(strength)+'. '+strength.nextHigh:study.resource)+'</p>'+
+    '<h3>Что может затруднять ситуацию</h3><p>'+escape(challenge?scoreReading(challenge)+'. '+study.alternative:study.alternative)+'</p>'+
+    '<h3>Что попробовать</h3><p>'+escape(insight.next)+'</p><p>'+escape(study.discuss)+'</p></section>';
+}
+function scoringSources(study) {
+  const extra=study.id==='jealousy'?['Pfeiffer & Wong (1989). Multidimensional Jealousy','10.1177/026540758900600203',
+    'Разделяет ревнивые мысли, чувства и поведение. Текущие вопросы и расчёт авторские.']:null;
+  const trust=study.id==='attachment'?['Rempel, Holmes & Zanna (1985). Trust in Close Relationships','10.1037/0022-3514.49.1.95',
+    'Оригинальная работа различает предсказуемость, надёжность и веру в партнёра. В приложении оцениваются только указанные ситуации.']:null;
+  return catalogSourceLinks(study)+[extra,trust].filter(Boolean).map(([title,doi,summary])=>
+    '<p>'+link('https://doi.org/'+doi,title)+'</p><p>'+escape(summary)+'</p>').join('');
+}
+function scoreGraphs(result,insight) {
+  const scales=insight.scored.filter(metric=>metric.type==='scale'&&metric.stats.count>=2);
+  return (insight.scored.length?'<div class="score-rings">'+insight.scored.map(metric=>scoreRing(metric)).join('')+'</div>':'')+
+    '<p class="score-summary">'+escape(insight.summary)+'</p>'+
+    (result.distributions.length?'<div class="score-grid">'+result.distributions.map(scoreDonut).join('')+'</div>':'')+
+    scoreRadar(scales.map(metric=>({label:metric.label,a:metric.stats.average,min:metric.min,max:metric.max})))+
+    (insight.scored.filter(metric=>metric.type!=='tasks').length>1?labeledChart('Показатели на шкале ответов',
+      'На каждой полосе указана исходная шкала показателя. При разных границах сравнивай подписи.',
+      insight.scored.filter(metric=>metric.type!=='tasks').map(metric=>[metric.label+' · '+scoreValue(metric),metric.stats.average]),5):'')+
+    (insight.scored.length?labeledChart('Покрытие вопросов показателей','Число отвеченных вопросов в каждом показателе. Ноль на графике не ставится вместо пропуска.',
+      insight.scored.map(metric=>[metric.label,metric.stats.count])):'');
+}
+function scoringScreen(result,interactive=true) {
+  const insight=scoreInsight(result);
+  return '<article class="score-report"><header class="score-hero"><h2>Личный отчёт</h2><p class="score-headline">'+escape(insight.main)+'</p>'+
+    (catalogEntry(result.study).completed?'':'<p class="muted">Предварительный результат</p>')+'</header>'+
+    scoreGraphs(result,insight)+(interactive?scoreHistory(result):'')+scoreReportText(result,insight)+
+    '<section class="panel"><h3>Научные источники</h3>'+scoringSources(result.study)+
+    '<h3>Что означает результат</h3><p>Это авторские показатели самоотчёта и результаты конкретных заданий. Баллы показывают ответы на подходящие вопросы. Норм населения и диагностических границ здесь нет. Пропущенные вопросы исключены. Уточнения и текстовые записи помогают понять ситуацию и не дают баллов.</p>'+
+    '<p>'+link('https://github.com/Noxamie/deeper-than-words/blob/main/SCORING.md','Вопросы и правила расчёта')+'</p>'+
+    (result.metrics.some(metric=>!metric.stats)?'<details><summary>Показатели, для которых пока мало ответов</summary><ul>'+
+      result.metrics.filter(metric=>!metric.stats).map(m=>'<li>'+escape(m.label)+' · '+m.entries.length+'/'+m.total+'</li>').join('')+'</ul></details>':'')+
+    '</section></article>';
+}
+
+function scoreWireMetric(result,metric) {
+  return {version:scoringVersion,study:result.study.id,context:result.context,id:metric.id,
+    items:metric.entries.map(item=>item.id),average:metric.stats.average,sum:metric.stats.sum,mixed:metric.stats.mixed,
+    min:metric.min,max:metric.max,type:metric.type};
+}
+function validScoreMetric(data) {
+  if(!data||data.version!==scoringVersion||!Object.hasOwn(scoringSpecs,data.study))return null;
+  const spec=scoringSpecs[data.study].find(item=>item[0]===data.id);
+  if(!spec||!Array.isArray(data.items))return null;
+  const [id,label,items,low,high]=spec;
+  const expected=items.map((item,i)=>{
+    const source=item.replace(/^!/,'');
+    if(source.startsWith('@'))return data.study+'-score-'+id+'-'+i;
+    return source.replace(/^j:/,'');
+  });
+  const type=id==='tasks'?'tasks':items.every(item=>item.startsWith('j:'))?'jealousy':'scale';
+  const min=type==='tasks'?0:1,max=type==='tasks'?1:type==='jealousy'?4:5;
+  const count=data.items.length;
+  if(data.study==='jealousy'?!['romantic','close'].includes(data.context):data.context!==null)return null;
+  if(count<scoringItemMin(items)||count>items.length||new Set(data.items).size!==count||data.items.some(item=>!expected.includes(item)))return null;
+  if(data.type!==type||data.min!==min||data.max!==max||!Number.isFinite(data.average)||data.average<min||data.average>max||
+      !Number.isFinite(data.sum)||Math.abs(data.sum-data.average*count)>1e-8||
+      (type==='tasks'&&!Number.isInteger(data.sum)))return null;
+  const mixed=data.mixed===true&&type!=='tasks'&&count>=2;
+  const level=mixed?'mixed':data.average<=2?'low':data.average>=4?'high':'middle';
+  return {study:data.study,context:data.context,id,label,low,high,type,min,max,items:[...data.items].sort(),
+    entries:[{answer:'Один из вопросов'}],stats:{average:data.average,sum:data.sum,count,total:items.length,level,mixed}};
+}
+function validScoreGroup(data) {
+  if(!data||!['отмеченные варианты','ответы'].includes(data.unit)||typeof data.title!=='string'||data.title.length>140||
+     !Array.isArray(data.items)||!data.items.length||data.items.length>50||!data.items.every(item=>
+       Array.isArray(item)&&typeof item[0]==='string'&&item[0].length<=240&&Number.isInteger(item[1])&&item[1]>0&&item[1]<=100))return null;
+  return {title:data.title,unit:data.unit,items:data.items};
+}
+function scoreSections(result,parts) {
+  const {study}=result;
+  const insight=scoreInsight(result);
+  if(!insight.scored.length&&!result.distributions.length)return [];
+  const sections=[];
+  const add=(part,section)=>{
+    if(!parts||parts.has(part))sections.push({rows:[],kind:'summary',...section});
+  };
+  add('headline',{title:'Главная характеристика',note:insight.main});
+  add('outline',{title:'Краткое резюме',note:insight.summary});
+  for(const metric of insight.scored) {
+    add('metric-'+metric.id,{title:metric.label,kind:'score-metric',score:scoreWireMetric(result,metric),
+      note:scoreReading(metric)+'. '+scoreValue(metric)+'.'});
+  }
+  for(const group of result.distributions) {
+    add('chart-'+group.id,{title:group.title,kind:'score-donut',chart:validScoreGroup(group),
+      rows:group.items.map(([label,count])=>[label,String(count)]),note:'Единица подсчёта — '+group.unit+'.'});
+  }
+  add('conclusion',{title:'Подробный личный вывод',note:insight.details.map(metric=>scoreReading(metric)+'. '+
+    evidenceSentence(metric)+' '+(metric.stats.level==='high'?metric.nextHigh:metric.nextLow)).join('\n\n')});
+  add('resources',{title:'Опоры, условия и рекомендации',note:[study.resource,study.alternative,insight.next,study.discuss].join(' ')});
+  add('sources',{title:'Научные источники',kind:'score-bibliography',note:'Публикации помогают понять тему. Показатели этого приложения авторские.',
+    rows:[catalogSources[study.source],catalogExtraSources[study.id]].filter(Boolean).map(([title,doi])=>[title,'https://doi.org/'+doi])});
+  return sections;
+}
+function scoreSectionView(section) {
+  if(section.kind==='score-metric') {
+    const score=validScoreMetric(section.score);
+    return score?'<div class="score-rings">'+scoreRing(score,section.note)+'</div>':'';
+  }
+  if(section.kind==='score-donut') {
+    const chart=validScoreGroup(section.chart);
+    return chart?scoreDonut(chart):'';
+  }
+  return '';
+}
+function scoreExportParts(result) {
+  const section=key=>scoreSections(result,new Set([key]))[0];
+  const known=['headline','outline',...result.metrics.filter(m=>m.stats).map(m=>'metric-'+m.id),
+    ...result.distributions.map(g=>'chart-'+g.id),'conclusion','resources','sources'];
+  return known.flatMap(key=>{
+    const item=section(key);
+    return item?[[key,item.title]]:[];
+  });
+}
+function scoreVector(title,sections,card,portrait) {
+  const rings=sections.flatMap(section=>{
+    const metric=validScoreMetric(section.score);
+    return metric?[metric]:[];
+  });
+  const charts=sections.flatMap(section=>{
+    const chart=validScoreGroup(section.chart);
+    return chart?[chart]:[];
+  });
+  let y=60;
+  const body=[];
+  const text=(message,x,width,size=21,weight=400)=>{
+    const words=message.split(/\s+/).flatMap(word=>word.match(new RegExp('.{1,'+width+'}','gu'))??[]);
+    const lines=words.reduce((out,word)=>{
+      const last=out.at(-1);
+      if(last&&(last.length+word.length+1)<=width)out[out.length-1]=last+' '+word;
+      else out.push(word);
+      return out;
+    },[]);
+    body.push(...lines.map((line,i)=>'<text x="'+x+'" y="'+(y+(i+1)*(size+8))+'" font-size="'+size+'" font-weight="'+weight+'">'+escape(line)+'</text>'));
+    y+=lines.length*(size+8)+14;
+  };
+  text('глубже, чем слова',48,42,18);
+  text(title,48,32,36,680);
+  if(card) {
+    text(sections.find(section=>section.note)?.note||'Личный отчёт',48,28,40,680);
+    text('Самоотчёт по описанным ситуациям',48,56);
+  } else {
+    for(const metric of rings) {
+      body.push(scoreRing(metric).match(/<svg[\s\S]*?<\/svg>/)[0]
+        .replace('<svg ','<svg x="42" y="'+y+'" width="112" height="112" color="#E5EAF1" '));
+      const start=y;
+      text(metric.label+' · '+scoreValue(metric),180,51,24,680);
+      text('Ответов '+metric.stats.count+' из '+metric.stats.total,180,52,18);
+      y=Math.max(y,start+122);
+    }
+    for(const chart of charts) {
+      text(chart.title,48,46,26,680);
+      const start=y;
+      body.push(scoreDonut(chart).match(/<svg[\s\S]*?<\/svg>/)[0]
+        .replace('<svg ','<svg x="42" y="'+y+'" width="115" height="115" color="#E5EAF1" '));
+      for(const [label,count] of chart.items)text(label+' · '+count,180,54,18);
+      y=Math.max(y,start+130);
+    }
+  }
+  const height=Math.max(y+35,card?(portrait?1050:760):250);
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="760" height="'+height+'" viewBox="0 0 760 '+height+'">'+
+    '<title>'+escape(title)+'</title><rect width="100%" height="100%" fill="#181B22"/>'+
+    '<path d="M48 54H712" stroke="#A5B6CE"/><g fill="#E5EAF1" font-family="system-ui, sans-serif">'+body.join('')+'</g></svg>';
+}
+async function downloadScoreImage(title,sections,format,shape) {
+  const card=format==='card';
+  if(!card&&!sections.some(part=>part.score||part.chart))return false;
+  const svg=scoreVector(title,sections,card,shape==='portrait');
+  const save=(url,name)=>{
+    const a=document.createElement('a');
+    a.href=url;a.download=name;a.click();
+  };
+  if(format==='svg') {
+    const source=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+    save(source,'график.svg');
+    setTimeout(()=>URL.revokeObjectURL(source),2000);
+    return true;
+  }
+  try {
+    const img=new Image();
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    await img.decode();
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(1.5,12000/img.height);
+    canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(!blob)throw new Error('PNG');
+    const url=URL.createObjectURL(blob);
+    save(url,card?'карточка.png':'график.png');
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  } catch {
+    say('Не удалось создать PNG. Попробуй скачать SVG.');
+  }
+  return true;
+}
+
+function scoreRadar(axes,second=false) {
+  if(axes.length<3)return '';
+  const point=(i,r)=>{
+    const angle=Math.PI*2*i/axes.length-Math.PI/2;
+    return [(132+r*Math.cos(angle)).toFixed(2),(132+r*Math.sin(angle)).toFixed(2)];
+  };
+  const path=values=>values.map((value,i)=>point(i,100*(value-axes[i].min)/(axes[i].max-axes[i].min)).join(',')).join(' ');
+  return '<figure class="score-figure"><figcaption><strong>Лепестковая диаграмма</strong><p>'+
+    (second?'Общие вопросы и одинаковые границы по каждой оси. Сплошная линия — ты, пунктир — друг.':'Положение ответа в диапазоне каждого показателя. Оси показывают отдельные темы.')+
+    '</p></figcaption><svg class="answer-radar" viewBox="0 0 264 264" role="img" aria-label="Лепестковая диаграмма">'+
+    [25,50,75,100].map(level=>'<polygon points="'+axes.map((_,i)=>point(i,level).join(',')).join(' ')+
+      '" stroke="#90A3BE" stroke-opacity=".6" fill="none"/>').join('')+
+    '<polygon points="'+path(axes.map(axis=>axis.a))+'" stroke="#788FC0" stroke-width="2.5" fill="#788FC0" fill-opacity=".26"/>'+
+    (second?'<polygon points="'+path(axes.map(axis=>axis.b))+'" stroke="#9679B9" stroke-width="2.5" stroke-dasharray="6 4" fill="none"/>':'')+
+    axes.map((_,i)=>{
+      const [x,y]=point(i,115);
+      return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="middle" fill="currentColor">'+(i+1)+'</text>';
+    }).join('')+'</svg><ol>'+axes.map(axis=>'<li>'+escape(axis.label)+' · '+scoreNumber(axis.a)+(second?' / '+scoreNumber(axis.b):'')+'</li>').join('')+'</ol></figure>';
+}
+function collectPairScores(mine,theirs) {
+  const clean=sections=>sections.flatMap(section=>{
+    if(section.sensitive||section.kind!=='score-metric')return [];
+    const metric=validScoreMetric(section.score);
+    return metric&&!catalogById[metric.study].private?[metric]:[];
+  });
+  const comparable=metric=>[metric.study,metric.context,metric.id,...metric.items].join('|');
+  const opposite=new Map();
+  for(const metric of clean(theirs)) {
+    const key=comparable(metric);
+    if(!opposite.has(key))opposite.set(key,metric);
+  }
+  const done=new Set();
+  return clean(mine).flatMap(first=>{
+    const key=comparable(first);
+    const second=opposite.get(key);
+    const label=first.study+'|'+first.id;
+    if(!second||done.has(label))return [];
+    done.add(label);
+    return [{label:first.label,a:first.stats.average,b:second.stats.average,min:first.min,max:first.max,
+      first,second,study:first.study}];
+  });
+}
+function pairScoreSections(friendId) {
+  const me=online.member?.user_id;
+  if(!me||safetyBlock||!online.friends.some(friend=>friend.accepted&&friend.friend_id===friendId))return [[],[]];
+  const sent=(owner,recipient)=>online.reports.filter(report=>report.owner_id===owner&&report.recipient_id===recipient)
+    .flatMap(report=>onlineSections(report.data)).filter(section=>!section.sensitive);
+  return [sent(me,friendId),sent(friendId,me)];
+}
+const pairedOptions=[
+ ['conflict',0,'Один из вас предпочитает уточнить сразу, другому подходит пауза.',
+  'После паузы можно вернуться к разговору в согласованное время. Тот, кто ждёт ответа, заранее знает, когда снова спросить.',[0,2]],
+ ['love',1,'Обоим важно поддерживать контакт, но формы контакта разные.',
+  'Попробуйте на неделю договориться об одном времени вместе и одном коротком знаке внимания в занятый день.',[0,1]],
+ ['stress',1,'Восстановление после разговора может требовать разного отклика.',
+  'Перед тем как помочь, спросите, человеку нужна тишина или собеседник. Оба варианта можно сменить в другой день.',[0,2]],
+ ['boundaries',0,'В личном решении удобно разное участие другого человека.',
+  'Перед советом уточните, нужен ли самостоятельный выбор, список вариантов или совместное обсуждение.',[0,2]],
+ ['care',0,'Подходящий момент предложить помощь у вас различается.',
+  'Заранее спросите, ждать ли прямой просьбы или уместно коротко предложить помощь сразу.',[0,2]]
+];
+function pairFindings(rows,axes) {
+  const differences=[];
+  const similarities=[];
+  const prompts=new Map(rows.map(([prompt,...answers])=>[prompt,answers]));
+  for(const [id,index,observation,step,[first,second]] of pairedOptions) {
+    const [prompt,topic,choices]=catalogById[id].scenarios[index];
+    const answers=prompts.get(prompt);
+    if(!answers)continue;
+    if(answers[0]===answers[1]&&choices.includes(answers[0])){
+      similarities.push([topic,'В этой ситуации вы оба выбрали «'+answers[0]+'». Уточните, какое конкретное действие каждый имеет в виду.']);
+    }
+    if(answers.includes(choices[first])&&answers.includes(choices[second]))differences.push([topic,observation+' '+step]);
+  }
+  for(const axis of axes) {
+    const spec=scoringSpecs[axis.study].find(item=>item[0]===axis.first.id);
+    if(axis.first.type==='tasks'||axis.first.stats.count<2||axis.first.stats.mixed||axis.second.stats.mixed)continue;
+    if(axis.first.stats.level===axis.second.stats.level&&['low','high'].includes(axis.first.stats.level)) {
+      similarities.push([axis.label,'У обоих это отмечено близко к одному краю вариантов. '+(axis.first.stats.level==='high'?spec[6]:spec[5])]);
+    } else if(Math.abs(axis.a-axis.b)>=1.5) {
+      differences.push([axis.label,'Твой результат — '+scoreValue(axis.first)+', у друга — '+scoreValue(axis.second)+'. '+spec[5]+' '+spec[6]]);
+    }
+  }
+  const sections=[['Совпадающие предпочтения и потребности',similarities],['Различия и как поддержать друг друга',differences]].filter(([,items])=>items.length);
+  return sections.length?sections:[['Вопрос для разговора',[['Подход в разных условиях',
+    'Спросите, при каких условиях каждый выбрал этот ответ и чего в такой ситуации ждёт от другого человека.']]]];
+}
+function pairScoreView(rows,mine,theirs) {
+  const axes=collectPairScores(mine,theirs);
+  const ownResults=(sections,label)=>{
+    const rings=sections.filter(part=>part.kind==='score-metric').filter(part=>{
+      const metric=validScoreMetric(part.score);
+      return metric&&!catalogById[metric.study].private&&!axes.some(axis=>axis.study===metric.study&&axis.first.id===metric.id);
+    }).slice(0,8).map(scoreSectionView).join('');
+    const charts=sections.filter(part=>part.kind==='score-donut').slice(0,4).map(scoreSectionView).join('');
+    return rings||charts?'<section class="panel"><h3>'+label+'</h3>'+
+      (rings?'<div class="score-rings">'+rings+'</div>':'')+(charts?'<div class="score-grid">'+charts+'</div>':'')+'</section>':'';
+  };
+  const groups=new Map();
+  for(const axis of axes)groups.set(axis.study,[...(groups.get(axis.study)??[]),axis]);
+  return ownResults(mine,'Твои раскрытые результаты')+ownResults(theirs,'Результаты, раскрытые другом')+
+    [...groups].map(([id,items])=>'<section class="panel"><h3>'+escape(catalogById[id].title)+'</h3>'+
+      '<figure class="score-figure"><figcaption><strong>Сопоставимые показатели</strong><p>Сплошной столбец — ты, полосатый — друг. Используются одинаковые вопросы, якоря и контекст. Для заданий высота соответствует доле решений с прямой проверкой.</p></figcaption>'+
+      '<ul class="score-columns" style="--columns:'+items.length+'">'+items.map(axis=>'<li><span class="score-column score-paired">'+
+        [axis.a,axis.b].map(value=>'<i style="height:'+(value/axis.max*100)+'%"></i>').join('')+'</span><strong>'+
+        escape(scoreValue(axis.first)+' / '+scoreValue(axis.second))+'</strong><span>'+escape(axis.label)+'</span></li>').join('')+
+      '</ul></figure>'+scoreRadar(items,true)+'</section>').join('')+
+    pairFindings(rows,axes).map(([title,items])=>'<section class="panel"><h3>'+escape(title)+'</h3>'+jealousyRenderRows(items)+'</section>').join('');
+}
+function criticismAcrossTime(finished) {
+  if(!finished.some(study=>study.id==='childhood')||!finished.some(study=>study.id==='self'))return '';
+  const past=personalScoring(catalogById.childhood).metrics.find(metric=>metric.id==='critique');
+  const current=personalScoring(catalogById.self).metrics.find(metric=>metric.id==='feedback');
+  return past?.stats?.level==='high'&&current?.stats?.level==='high'?
+    '<section class="panel"><h3>Критика в прошлом и замечания сегодня</h3><p>В ответах о детстве ты отмечаешь критику за ошибки. В ответах о нынешних ситуациях также заметно напряжение при замечаниях близких. Эти переживания могут быть связаны. Опрос не устанавливает причину. Сегодня на реакцию могут влиять тон, содержание замечания и степень доверия.</p><details><summary>Какие ответы учтены</summary>'+
+      jealousyRenderRows([...past.entries,...current.entries].map(item=>[item.prompt,item.answer]))+'</details></section>':'';
+}
+function scorePortrait(finished,print=false) {
+  if(!finished.length)return '';
+  const all=finished.map(study=>{
+    const result=personalScoring(study);
+    return {result,insight:scoreInsight(result)};
+  });
+  const ready=all.filter(({result,insight})=>insight.scored.length||result.distributions.length);
+  const completed=new Set(finished.map(study=>'study-'+study.id));
+  const links=allResearchObservations(finished.some(study=>study.private)).filter(item=>
+    item.researches.length>1&&item.researches.every(id=>completed.has(id))).slice(0,3);
+  const overview=ready.filter(({insight})=>insight.scored.some(metric=>metric.stats.count>1)).slice(0,3);
+  return '<section class="panel"><h2>Главное в твоём портрете</h2><p>Портрет охватывает '+finished.length+
+    ' завершённых исследований. В каждой теме свой набор вопросов и отдельные показатели.</p>'+
+    (overview.length?'<h3>Общий вывод</h3>'+overview.map(({result,insight})=>'<p><strong>'+
+      escape(result.study.title)+'.</strong> '+escape(insight.main+'. '+insight.summary+' '+insight.next)+'</p>').join(''):'')+
+    (links.length?'<h3>Что видно в нескольких исследованиях</h3>'+links.map(item=>
+      '<p>'+escape(item.observation+' '+item.step)+'</p>').join(''):'')+'<div class="score-grid">'+
+    ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+
+      escape(insight.main)+'</strong></p><p>'+escape(insight.summary)+'</p></section>').join('')+'</div></section>'+
+    criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel"'+(print||i===0?' open':'')+'><summary><strong>'+
+      escape(result.study.title)+'</strong></summary>'+scoreGraphs(result,insight)+scoreReportText(result,insight)+portraitHighlights(result.study)+
+      btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare')+'</details>').join('');
+}
+
 const catalogById = Object.fromEntries(catalogStudies.map(study=>[study.id,study]));
 let catalogFocus = null;
 let catalogReview = false;
@@ -1700,7 +2467,7 @@ function catalogPlan(study,mode) {
     const allowed=short?new Set(core.flatMap(id=>[id,...(branchMap.get(id)??[]).map(q=>q.id)])):null;
     existing=ids.filter(id=>!allowed||allowed.has(id)).map(id=>({...bank[id],store:'legacy',kind:bank[id].kind}));
   } else if(study.id==='jealousy'&&jealousyFlow.context) {
-    const core=['feed','silence','feeling-mix','need-clarity','cope-talk'];
+    const core=['feed','silence','feeling-mix','need-clarity','cope-talk','compare','replace','loss','urge-check','urge-control','act-ask','act-pressure','need-space'];
     existing=jealousyPlan().filter(q=>!short||core.includes(q.id.replace(/-detail$/,'')))
       .map(q=>({...q,store:'jealousy',kind:q.group==='feelings'?'multi':'choice',options:jealousyChoices[q.group]}));
   } else if(study.id==='echo'||study.id==='unique') {
@@ -1715,7 +2482,7 @@ function catalogPlan(study,mode) {
     if(!catalogAnswered(main)||catalogSkipped(main)) return [main];
     return [main,{id:main.id+'-follow',kind:'open',store:'catalog',prompt:main.follow,subject:catalogLabel(main)}];
   });
-  return [...existing,...scenarios];
+  return [...existing,...scenarios,...scoringQuestions(study)];
 }
 function catalogSet(q,value) {
   if(q.store==='legacy') {
@@ -1762,6 +2529,10 @@ function catalogValidate(input) {
       completed:['short','deep'].includes(entry.completed)?entry.completed:null,
       date:typeof entry.date==='string'&&Number.isFinite(Date.parse(entry.date))?entry.date:null,updated:entry.updated===true
     };
+    for(const question of scoringQuestions(study)) {
+      const value=input.answers?.[question.id];
+      if(Number.isInteger(value)&&value>=-1&&value<question.options.length)state.answers[question.id]=value;
+    }
     study.scenarios.forEach((scenario,i)=>{
       const key=study.id+'-'+i;
       const value=input.answers?.[key], follow=input.answers?.[key+'-follow'];
@@ -1814,7 +2585,9 @@ function catalogReady(study) {
   return true;
 }
 function catalogTime(study) {
-  if(study.id==='jealousy'||study.id==='echo') return '5–10 мин · до 35 мин';
+  if(study.id==='jealousy') return '8–14 мин · до 35 мин';
+  if(study.id==='personality') return '7–12 мин · до 24 мин';
+  if(study.id==='echo') return '5–10 мин · до 35 мин';
   if(study.id==='unique') return '4–8 мин · до 18 мин';
   return '4–8 мин · до 20 мин';
 }
@@ -1999,6 +2772,8 @@ function catalogSections(study) {
         ' Что можно попробовать: '+study.practice+' Вопрос для близкого человека: '+study.discuss+
         (study.id==='thinking'?' Проверка задания: для данного вопроса полезно «'+scenario[2][0]+'». Это опора в этой задаче; итогового балла нет.':'')});
   });
+  const ratings=rows(scoringQuestions(study));
+  if(ratings.length)result.push({title:'Ответы на вопросы показателей',rows:ratings});
   return [...catalogNarrative(study),...result];
 }
 function catalogReport(study) {
@@ -2007,23 +2782,17 @@ function catalogReport(study) {
   const results=allResearchObservations(study.private).filter(item=>item.researches.includes('study-'+study.id)||
     (study.id==='jealousy'&&item.researches.includes('jealousy'))||(study.id==='echo'&&item.researches.includes('echo')));
   const context=catalogState().combined?catalogNext(study):null;
-  const own=study.scenarios.map((_,i)=>catalogFixed(study,i)).filter(q=>catalogLabel(q));
-  const evidence=own.map(q=>[q.axis,catalogLabel(q)]);
-  return '<section class="panel"><h2>Личный отчёт</h2>'+
-    (sections.length?'<p>Отвечено ситуаций и уточнений: '+sections.reduce((n,section)=>n+section.rows.length,0)+'.</p>':
-      '<p>Здесь пока нет содержательных ответов. Пропуски не показывают отсутствие переживания или навыка.</p>')+
-    (catalogState().combined&&catalogStudies.filter(item=>!item.private).every(item=>catalogEntry(item).completed==='deep')?
-      '<p><strong>Общий углублённый маршрут завершён.</strong></p>':'')+
-    (evidence.length?'<h3>'+escape(study.axis)+'</h3>'+jealousyRenderRows(evidence)+
-      '<p><strong>На что можно опереться.</strong> '+escape(study.resource)+'</p><p><strong>Что ещё может объяснять ответ.</strong> '+escape(study.alternative)+'</p>'+
-      '<p><strong>Что попробовать.</strong> '+escape(study.practice)+'</p><p><strong>Вопрос для обсуждения.</strong> '+escape(study.discuss)+'</p>':'')+
-    '<details><summary>Научное основание и ограничения</summary>'+catalogSourceLinks(study)+'<p>Авторские вопросы описывают твой опыт. Они не определяют диагноз, происхождение травмы или совместимость.</p></details>'+
-    '<div class="actions">'+(sections.length?btn('Скачать или выбрать материалы для друга','catalog-export','primary'):'')+
+
+  const result=personalScoring(study);
+  return scoringScreen(result)+analysisPanels(results,false)+
+    '<section class="panel"><div class="actions">'+
+      (sections.length?btn('Сохранить отчёт в PDF','catalog-result-pdf','primary')+
+        btn('Скачать карточку результата','catalog-result-card')+
+        btn('Скачать или выбрать материалы для друга','catalog-export'):'')+
       btn('Проверить и обновить ответы','catalog-review')+(entry.completed?btn('Пройти заново','catalog-repeat','bare'):'')+
       (entry.mode!=='deep'?btn('Добавить углублённые вопросы','catalog-mode:deep'):'')+
       (context?btn('Дальше по общему маршруту: '+context.title,'catalog-next:'+context.id,'primary'):'')+
-      btn('Мой внутренний мир','go:world','bare')+'</div></section>'+
-    catalogChart(study)+analysisPanels(results,false)+renderResearchSections(sections);
+      btn('Мой внутренний мир','go:world','bare')+'</div></section>'+renderResearchSections(sections);
 }
 function catalogChart(study) {
   if(!profile||!canDisplayStudy(study)||!catalogReady(study))return '';
@@ -2120,6 +2889,15 @@ function catalogAction(action,value) {
     return;
   }
   if(action==='catalog-export'){selectedResearch='study-'+study.id;go('insights');return;}
+  if(action==='catalog-result-pdf'||action==='catalog-result-card'){
+    const run=()=>{
+      const result=personalScoring(study);
+      if(action==='catalog-result-pdf')researchPrint(study.title,[],scoringScreen(result,false));
+      else downloadScoreImage(study.title,scoreSections(result,new Set(['headline'])),'card','square');
+    };
+    if(study.private)explicitIntimateTransfer(run,'Сохранение интимного результата');else run();
+    return;
+  }
   if(action==='catalog-repeat'){repeatCatalogStudy(study);return;}
   if(action==='catalog-review'&&catalogReady(study)) {
     catalogReview=true;entry.cursor=catalogPlan(study,entry.mode)[0]?.id;entry.view='questions';persist();go('catalog');
@@ -2282,35 +3060,44 @@ function researchDetailChart(research, sections) {
 }
 function insightsView() {
   const sections=researchSections(selectedResearch);
+  const study=selectedResearch.startsWith('study-')?catalogById[selectedResearch.slice(6)]:null;
+  const result=study?personalScoring(study):null;
+  const parts=result?scoreExportParts(result):[];
+  const resultFields=parts.length?'<fieldset><legend>Рассчитанный результат</legend>'+parts.map(([key,label])=>
+    '<label class="option"><input type="checkbox" name="score-part" value="'+escape(key)+'">'+escape(label)+'</label>').join('')+'</fieldset>':'';
+  const singleAnswers=result?'<details><summary>Выбрать отдельные исходные ответы</summary>'+sections.map((section,i)=>
+    section.rows.map(([prompt],j)=>'<label class="option"><input type="checkbox" name="score-answer" value="'+i+':'+j+'">'+
+      escape(prompt)+'</label>').join('')).join('')+'</details>':'';
   const related=allResearchObservations(isIntimateResearch(selectedResearch)).filter(result=>selectedResearch==='all'||result.researches.includes(selectedResearch));
   const intro=heading('Графики и отчёты','Выбери исследование, открой подробности и собери отчёт из нужных разделов.');
   const selector='<form id="research-select" class="panel"><label class="field">Исследование<select name="research">'+Object.entries(researchTitles).map(([id,title])=>
     '<option value="'+id+'"'+(id===selectedResearch?' selected':'')+'>'+title+'</option>').join('')+
     '</select></label><button class="btn">Открыть отчёт</button></form>';
-  if(!sections.length) return intro+selector+notice('<p>Нет доступных ответов для выбранного исследования.</p>')+
+  if(!sections.length&&!parts.length) return intro+selector+notice('<p>Нет доступных ответов для выбранного исследования.</p>')+
     (['interview','echo','jealousy'].includes(selectedResearch)&&currentRows(selectedResearch).length?btn('Пройти заново','research-repeat:'+selectedResearch,'bare'):'');
   const filter='<label class="field">Поиск по результатам<input id="search-results" type="search" placeholder="Например, поддержка"></label><p class="muted small" id="search-result-count" role="status"></p>';
   const repeat=['interview','echo','jealousy'].includes(selectedResearch)?btn('Пройти заново','research-repeat:'+selectedResearch,'bare'):'';
-  return intro+selector+filter+repeat+(selectedResearch==='interview'?radarChart():'')+researchChart(sections)+researchDetailChart(selectedResearch,sections)+(related.length?'<h2>Что можно заметить</h2>'+analysisPanels(related):'')+renderResearchSections(sections)+
+  return intro+selector+filter+repeat+(selectedResearch==='interview'?radarChart():'')+(result?scoringScreen(result):researchChart(sections)+researchDetailChart(selectedResearch,sections))+(related.length?'<h2>Что можно заметить</h2>'+analysisPanels(related):'')+renderResearchSections(sections)+
     '<form id="research-export" class="panel"><h2>Собрать отчёт</h2><p>Выбери разделы. Только они попадут в файл или будут отправлены выбранному другу.</p>'+
-    sections.map((section,i)=>'<label class="option"><input type="checkbox" name="section" value="'+i+'">'+escape(section.title)+' · '+section.rows.length+'</label>').join('')+
-    '<label class="option"><input type="checkbox" name="anonymous"> Анонимный обзор: убрать исходные тексты, названия заметок и комментарии</label>'+
+    resultFields+'<fieldset><legend>Исходные ответы</legend>'+sections.map((section,i)=>'<label class="option"><input type="checkbox" name="section" value="'+i+'">'+escape(section.title)+' · '+section.rows.length+'</label>').join('')+'</fieldset>'+
+    singleAnswers+'<label class="option"><input type="checkbox" name="anonymous"> Анонимный обзор: убрать исходные тексты, названия заметок и комментарии</label>'+
     '<label class="field">Своё наблюдение для анонимного отчёта<textarea name="anon-note" maxlength="1600"></textarea></label>'+
     '<label class="option"><input type="checkbox" name="review-anon"> Я проверил(а), что добавленный текст не раскрывает личность</label>'+
     '<label class="field">Формат карточки<select name="card-shape"><option value="square">Квадратная</option><option value="portrait">Вертикальная</option></select></label>'+
-    '<div class="actions"><button name="format" value="preview" class="btn">Предпросмотр</button><button name="format" value="svg" class="btn">График SVG</button><button name="format" value="pdf"" class="btn primary">Печать / сохранить PDF</button><button name="format" value="chart" class="btn">График PNG</button>'+
+    '<div class="actions"><button name="format" value="preview" class="btn">Предпросмотр</button><button name="format" value="svg" class="btn">График SVG</button><button name="format" value="pdf" class="btn primary">Печать / сохранить PDF</button><button name="format" value="chart" class="btn">График PNG</button>'+
     '<button name="format" value="card" class="btn">Карточка PNG</button><button name="format" value="txt" class="btn">Текст</button></div>'+
     onlineShareFields()+'</form>';
 }
-function researchPrint(title,sections) {
+function researchPrint(title,sections,visuals='') {
   document.getElementById('print-report')?.remove();
   const report=document.createElement('article');
   report.id='print-report';
   report.innerHTML='<header class="report-cover"><p>глубже, чем слова</p><h1>'+escape(title)+'</h1><p>Личный отчёт по выбранным разделам</p><p>'+new Intl.DateTimeFormat('ru-RU').format(new Date())+'</p></header>'+
-    '<section><h2>Содержание</h2><ol>'+sections.map(section=>'<li>'+escape(section.title)+'</li>').join('')+'</ol><h2>Краткий обзор</h2>'+
-    '<p>В отчёт вошло '+sections.length+' разделов. Числа отражают объём выбранного материала.</p></section>'+
-    researchChart(sections)+sections.map(section=>'<section><h2>'+escape(section.title)+'</h2>'+
-      (section.note?'<p>'+escape(section.note)+'</p>':'')+(section.rows.length?jealousyRenderRows(section.rows):section.count!==undefined?'<p>Записей в разделе: '+section.count+'</p>':'')+'</section>').join('')+
+    (sections.length?'<section><h2>Содержание</h2><ol>'+sections.map(section=>'<li>'+escape(section.title)+'</li>').join('')+'</ol></section>':'<section><h2>Содержание</h2><p>Результаты, графики и пояснения.</p></section>')+
+    (visuals||(!sections.some(section=>section.score||section.chart)&&sections.length?researchChart(sections):''))+sections.map(section=>'<section><h2>'+escape(section.title)+'</h2>'+scoreSectionView(section)+
+      (section.kind==='score-bibliography'?'<ul>'+section.rows.map(([label,doi])=>
+        '<li>'+(/^https:\/\/doi\.org\//.test(doi)?link(doi,label):escape(label))+'</li>').join('')+'</ul>':'')+
+      (section.note?'<p class="score-text">'+escape(section.note)+'</p>':'')+(section.rows.length&&section.kind!=='score-bibliography'?jealousyRenderRows(section.rows):section.count!==undefined?'<p>Записей в разделе: '+section.count+'</p>':'')+'</section>').join('')+
     '<section><h2>Источники и ограничения</h2><p>Авторские вопросы предназначены для самоанализа. По ним нельзя установить диагноз, причину реакции или степень совместимости.</p>'+
     '<p>Список публикаций и правила анализа: '+link('https://github.com/Noxamie/deeper-than-words/blob/main/docs/SOURCES.md','Научная библиотека')+'</p></section>';
   document.body.append(report);
@@ -2406,12 +3193,35 @@ async function researchExport(form,format,privateConfirmed=false) {
     const research=selectedResearch;
     explicitIntimateTransfer(()=>{if(selectedResearch===research)return researchExport(form,format,true);},'Выбранное действие');return;
   }
-  if(format==='share') sections=reportProjection(sections,fields.get('share-mode')??'answers',fields.get('share-comment')?.trim()??'',fields.get('share-observation'));
-  if(!sections.length){say('Выбери разделы с подходящими материалами.');return;}
+  const study=selectedResearch.startsWith('study-')?catalogById[selectedResearch.slice(6)]:null;
+  const result=study?personalScoring(study):null;
+  const parts=new Set(fields.getAll('score-part'));
+  const original=researchSections(selectedResearch);
+  const exact=fields.has('anonymous')?[]:fields.getAll('score-answer').flatMap(key=>{
+    if(!/^\d+:\d+$/.test(key))return [];
+    const [i,j]=key.split(':').map(Number);
+    const row=original[i]?.rows[j];
+    return row?[{title:'Выбранный ответ',rows:[row],kind:'answers'}]:[];
+  });
+  const mode=fields.get('share-mode')??'answers';
+  if(result&&!fields.has('anonymous')) {
+    if(format==='share'&&mode==='score-full')sections=scoreSections(result);
+    else if(format==='share'&&mode==='score-pick')sections=[...scoreSections(result,parts),...exact,...sections.flatMap(section=>
+      section.rows.map(row=>({title:'Выбранный ответ',rows:[row],kind:'answers'})))];
+    else if(format!=='share')sections=[...scoreSections(result,parts),...exact,...sections];
+  }
+  if(format==='share'&&(!result||!['score-full','score-pick'].includes(mode))) {
+    sections=reportProjection(sections,mode,fields.get('share-comment')?.trim()??'',fields.get('share-observation'));
+  }
+  if(!sections.length&&!(result&&format==='card'&&!fields.has('anonymous'))){say('Выбери разделы с подходящими материалами.');return;}
   if(format==='pdf') researchPrint(title,sections);
   if(format==='preview') {
-    openModal('Предпросмотр выбранных разделов',researchChart(sections)+renderResearchSections(sections)+
+    openModal('Предпросмотр выбранных разделов',sharedSectionsView(sections)+
       '<div class="actions">'+btn('Закрыть','close','bare')+'</div>',async()=>{dialog.close();});
+  }
+  if(result&&['svg','chart','card'].includes(format)&&!fields.has('anonymous')) {
+    const visuals=format==='card'?scoreSections(result,new Set(['headline'])):sections;
+    if(await downloadScoreImage(title,visuals,format,fields.get('card-shape')))return;
   }
   if(format==='svg') {
     if(sections.length>50){say('Для одного графика выбери не более 50 разделов.');return;}
@@ -2834,14 +3644,15 @@ function onlineShareFields() {
     '<option value="'+escape(friend.friend_id)+'">'+escape(friend.display_name)+'</option>').join('')+
     '</select></label><label class="field">Материалы<select name="share-mode"><option value="answers">Выбранные ответы и пояснения</option>'+
     '<option value="summary">Только краткий вывод по выбранной теме</option><option value="chart">Только график</option>'+
-    '<option value="done">Только факт прохождения</option><option value="observation">Только одно наблюдение</option><option value="comment">Только мой комментарий</option></select></label>'+
+    '<option value="done">Только факт прохождения</option><option value="observation">Только одно наблюдение</option><option value="comment">Только мой комментарий</option>'+
+    (selectedResearch.startsWith('study-')?'<option value="score-pick">Выбранные показатели, диаграммы и ответы</option><option value="score-full">Полный рассчитанный отчёт</option>':'')+'</select></label>'+
     '<label class="field">Какое наблюдение, если выбран этот формат<select name="share-observation"><option value="">Не выбрано</option>'+
     shareObservations(selectedResearch).map(item=>'<option value="'+escape(item.id)+'">'+escape(item.title)+'</option>').join('')+'</select></label>'+
     '<label class="field">Комментарий для передачи<textarea name="share-comment" maxlength="1600"></textarea></label>'+
     '<button name="format" value="share" class="btn">Поделиться выбранным с другом</button>';
 }
 const onlineSections = data => Array.isArray(data) ? data.filter(s=>typeof s?.title==='string' && Array.isArray(s.rows))
-  .map(s=>({title:s.title,kind:s.kind,sensitive:s.sensitive===true,note:typeof s.note==='string'?s.note:'',rows:s.rows.filter(r=>Array.isArray(r)&&r.length===2&&r.every(x=>typeof x==='string'))})) : [];
+  .map(s=>({title:s.title,kind:s.kind,score:s.score,chart:s.chart,sensitive:s.sensitive===true,note:typeof s.note==='string'?s.note:'',rows:s.rows.filter(r=>Array.isArray(r)&&r.length===2&&r.every(x=>typeof x==='string'))})) : [];
 async function onlinePublish(recipient,title,sections,sensitive=false) {
   if(!online.config?.researchEnabled || safetyBlock || !online.friends.some(friend=>friend.accepted&&friend.friend_id===recipient)) {
     say('Выбери друга, который уже принял запрос.');return;
@@ -2850,7 +3661,7 @@ async function onlinePublish(recipient,title,sections,sensitive=false) {
   openModal('Подтвердить передачу', '<p>Получатель: <strong>'+escape(person.display_name)+'</strong>. Получатель увидит только выбранные разделы. '+
     'Эти разделы будут доступны серверу. Получатель может сохранить их копию даже после отзыва доступа.</p>'+
     sharedSectionsView(sections)+modalActions('Отправить'),async()=>{
-    await cloudRpc('send_research',{p_recipient:recipient,p_title:title,p_sections:sections.map(({title,rows,note,kind})=>({title,rows,note:note||'',kind:kind??'answers',sensitive}))});
+    await cloudRpc('send_research',{p_recipient:recipient,p_title:title,p_sections:sections.map(({title,rows,note,kind,score,chart})=>({title,rows,note:note||'',kind:kind??'answers',score,chart,sensitive}))});
     dialog.close();
     say('Выбранные разделы отправлены.');
   });
@@ -2876,8 +3687,10 @@ function pairedAnswers(friendId) {
 async function pairPrint(friendId) {
   await onlineRefresh();
   const data=pairedAnswers(friendId);
-  if(!data.length){say('Больше нет взаимно раскрытых ответов для отчёта.');return;}
-  researchPrint('Совместный отчёт',data.map(([question,mine,theirs])=>({title:question,rows:[['Мой ответ',mine],['Ответ друга',theirs]]})));
+  const [ours,theirs]=pairScoreSections(friendId);
+  if(!data.length&&!ours.length&&!theirs.length){say('Больше нет раскрытых материалов для отчёта.');return;}
+  researchPrint('Совместный отчёт',data.map(([question,mine,other])=>({title:question,rows:[['Мой ответ',mine],['Ответ друга',other]]})),
+    '<div class="pair-report">'+pairScoreView(data,ours,theirs)+(data.length?sharedRadar(data)+sharedHeatmap(data):'')+'</div>');
 }
 function comparablePairAxes(rows) {
   return rows.flatMap(([label,mine,theirs])=>{
@@ -2917,12 +3730,13 @@ function pairOverviews() {
   if(!online.member||safetyBlock) return '';
   const comparisons=online.friends.filter(friend=>friend.accepted).flatMap(friend=>{
     const intersection=pairedAnswers(friend.friend_id);
-    if(!intersection.length) return [];
+    const [mine,theirs]=pairScoreSections(friend.friend_id);
+    if(!intersection.length&&![...mine,...theirs].some(part=>['score-metric','score-donut'].includes(part.kind)))return [];
     const matching=intersection.filter(([,answer,other])=>other===answer).length;
     return ['<details class="panel"><summary>'+escape(friend.display_name)+'</summary>'+
       labeledChart('Ответы на общие вопросы','Учитываются только одинаковые формулировки в отчётах, которыми вы обменялись. Совпадение означает буквальное равенство ответов.',[
         ['Одинаковая формулировка ответа',matching],['Разные формулировки ответа',intersection.length-matching]
-      ])+sharedRadar(intersection)+sharedHeatmap(intersection)+
+      ])+pairScoreView(intersection,mine,theirs)+(intersection.length?sharedRadar(intersection)+sharedHeatmap(intersection):'')+
       '<p>Если формулировки различаются, уточните, при каких условиях каждый выбрал этот ответ. Даже одинаковые слова могут обозначать разные потребности.</p>'+btn('Сохранить совместный PDF','pair-pdf:'+friend.friend_id,'bare')+'</details>'];
   });
   return comparisons.length?'<section class="panel"><h2>Совместные обзоры</h2>'+comparisons.join('')+'</section>':'';

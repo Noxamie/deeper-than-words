@@ -12,8 +12,8 @@ with sync_playwright() as pw:
     b=device('Synthetic B')
     c=device('Synthetic C')
     d=device('Synthetic D')
-    a_mobile=device('Synthetic A',register=False,mobile=True)
-    b_mobile=device('Synthetic B',register=False,mobile=True)
+    a_mobile=device('Synthetic A',register=False,mobile=pw.devices['iPhone 13'])
+    b_mobile=device('Synthetic B',register=False,mobile=pw.devices['iPhone 13'])
     def screen(page, label, scope=None):
         (scope or page).get_by_role('button',name=label,exact=True).click()
     def nav(page, route, mobile=False):

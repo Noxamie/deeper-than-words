@@ -38,14 +38,14 @@ with sync_playwright() as pw:
             form=participant.locator('#catalog-question')
             options=form.locator('input[name=option]')
             if options.count():
-                options.nth(answers[index]).check()
+                options.nth(answers[index] if index<len(answers) else (0 if suffix=='a' else options.count()-1)).check()
                 index+=1
             else:
                 form.locator('textarea').fill('Нейтральное описание вымышленного эпизода.')
             button(form,'Дальше').click()
         expect(participant.get_by_role('heading',name='Личный отчёт')).to_be_visible()
         expect(participant.locator('main')).to_contain_text(expected)
-        expect(participant.locator('.catalog-picks')).to_be_visible()
+        expect(participant.locator('.score-ring').first).to_be_visible()
         participant.locator('[data-action="catalog-export"]').click()
         selected=participant.locator('#research-export [name=section]').first
         selected.check()
