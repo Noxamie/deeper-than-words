@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8');
+const code=html.slice(html.indexOf('const narrativeRules'),html.indexOf('function catalogNarrative'));
+const match=vm.runInNewContext(code+'\nnarrativeMatches');
+const introvert={'personality-0':0,'personality-1':1};
+const outgoing={'personality-0':2,'personality-1':2};
+const mixed={'personality-0':0,'personality-1':2};
+for(const values of [introvert,outgoing,mixed])assert.equal(match('personality',values).length,1);
+assert.notEqual(match('personality',introvert)[0][4],match('personality',outgoing)[0][4]);
+assert.notEqual(match('personality',mixed)[0][4],match('personality',introvert)[0][4]);
+assert.equal(match('personality',{'personality-0':0,'personality-1':-1}).length,0);
+assert.equal(match('thinking',{'thinking-0':0,'thinking-1':0})[0][4].includes('недостающую'),true);
+assert.equal(match('thinking',{'thinking-0':1,'thinking-2':1})[0][4].includes('косвенные'),true);
+assert.equal(match('thinking',{}).length,0);
+console.log('Different, mixed and sparse profiles produce distinct evidence-bound conclusions.');

@@ -1465,7 +1465,7 @@ function portraitView(){
       'Число содержательных ответов в завершённых исследованиях, без общего балла.',
       finished.map(study=>[study.title,catalogSections(study).reduce((sum,section)=>sum+section.rows.length,0)]))+'</section>':
       notice('<p>После первого завершённого исследования здесь появятся наблюдения. Пока данных недостаточно.</p>'))+
-    finished.map(study=>'<section class="panel"><h2>'+escape(study.title)+'</h2>'+catalogChart(study)+
+    finished.map(study=>'<section class="panel"><h2>'+escape(study.title)+'</h2>'+portraitHighlights(study)+catalogChart(study)+
       btn('Открыть подробный отчёт','catalog-open:'+study.id,'bare')+'</section>').join('')+analysisPanels(results)+(finished.length?btn('Сохранить портрет в PDF','portrait-pdf','primary'):'');
 }
 function shareObservations(research) {
@@ -1603,8 +1603,8 @@ function resetPersonalData(id) {
   });
 }
 function clearDeletedAccount(){
-  Object.assign(online,{session:null,member:null,friends:[],reports:[],rounds:[],version:null});
-  roundDrafts.clear();adultScopes.clear();portraitScopes.clear();reportFavorites.clear();savedRuns.clear();questionBookmarks.clear();
+  Object.assign(online,{session:null,member:null,friends:[],reports:[],rounds:[],security:null,agreements:[],version:null});
+  pendingMfa=null;agreementFriend=null;roundDrafts.clear();adultScopes.clear();portraitScopes.clear();reportFavorites.clear();savedRuns.clear();questionBookmarks.clear();
   for(const module of ['echo','jealousy']){previousModules[module].clear();moduleOwner[module]=undefined;}
   echo={phase:'intro',index:0,answers:{},journal:[]};jealousyReset();shared=[null,null];sharedLocal=[false,false];resetTalk();
   leaveProfile();catalogFocus=null;safetyBlock=false;
@@ -1613,7 +1613,7 @@ function confirmAccountErasure(){
   if(!online.session||!online.member||automaticSync?.busy)return;
   openModal('Удалить аккаунт', '<p>Будут удалены учётная запись, облачные копии и связанные материалы. '+
     'Скачанные файлы и локальные зашифрованные профили на каждом устройстве удаляются отдельно.</p>'+
-    passwordField('Текущий пароль аккаунта',1,'current-password')+
+    passwordField('Текущий пароль аккаунта',1,'current-password')+(online.security?.factors.length?totpField():'')+
     '<label class="field">Для подтверждения напиши УДАЛИТЬ АККАУНТ<input name="confirmation" required autocomplete="off"></label>'+
     '<label class="option"><input type="checkbox" required> Подтверждаю окончательное удаление</label>'+modalActions('Удалить аккаунт'),async fields=>{
     if(fields.get('confirmation')!=='УДАЛИТЬ АККАУНТ') throw new Error('Введи УДАЛИТЬ АККАУНТ.');
@@ -1623,7 +1623,9 @@ function confirmAccountErasure(){
       body:{email:me.email,password:fields.get('password')}});
     if(fresh.user?.id!==me.id)throw new Error('Не удалось подтвердить текущий аккаунт.');
     stopAutomaticSync();
-    await cloudRequest('/rest/v1/rpc/delete_own_account',{method:'POST',body:{},token:fresh.access_token});
+    const factors=verifiedFactors(me);
+    const token=factors.length?(await verifyTotp(factors[0].id,fields.get('code'),fresh.access_token)).access_token:fresh.access_token;
+    await cloudRequest('/rest/v1/rpc/delete_own_account',{method:'POST',body:{},token});
     // Local encrypted copies may belong to a separate local profile, so leave those under the user's device controls.
     clearDeletedAccount();dialog.close();say('Аккаунт удалён.');go('home');
   });
@@ -1912,6 +1914,71 @@ function catalogOptions(q) {
   }).join('')+(q.kind==='s'?'<p class="muted small">'+(q.prompt.includes('часто')?'1 — никогда · 5 — очень часто':'1 — совсем нет · 5 — в полной мере')+'</p>':'')+
     (q.store==='legacy'&&q.kind==='m'?'<label class="field">Свой вариант<input name="custom" maxlength="400" value="'+escape(answer?.custom)+'"></label>':'');
 }
+const narrativeRules = {
+ personality:[
+  [0,0,1,1,'В компании подходит контакт по одному, после общения — тишина',
+    'Ты выбрал(а) восстановление наедине, а в новой группе — знакомство с одним человеком. Отдельно оценивай интерес к общению и запас сил после него.',
+    'В новой группе можно запланировать одно знакомство и оставить свободное время после встречи.'],
+  [0,2,1,2,'Активное общение подходит и для отдыха, и для знакомства',
+    'В свободный вечер тебе подходит компания, а в новом кружке — проявить инициативу. Здесь две разные ситуации с готовностью входить в общий разговор.',
+    'При знакомстве оставь себе выбор: начать разговор, а потом проверить, хочется ли продолжать.'],
+  [0,0,1,2,'Общение и уединение подходят в разные моменты',
+    'В новом кружке тебе подходит начать разговор, а после недели встреч — побыть наедине. Это разные условия, поэтому выборы могут хорошо сочетаться.',
+    'Разделяй, что тебе интересно в момент знакомства и что помогает отдохнуть после него.']
+ ],
+ thinking:[
+  [0,0,1,0,'Один и тот же приём заметен в двух задачах: искать недостающую информацию',
+    'Для сообщения ты проверяешь, мог ли человек ответить, а для учёбы ищешь другие изменения. Оба шага проверяют альтернативы.',
+    'Перед выводом о причинах спроси, какое ещё наблюдение могло бы его изменить.'],
+  [0,1,2,1,'В первую очередь замечены доступные, но косвенные признаки',
+    'Задержка уведомления и понятность статьи легко заметны. Эти признаки сами по себе не отвечают, видел ли человек сообщение, и не подтверждают надёжность статьи.',
+    'Если вывод важен, сначала определи наиболее прямое наблюдение, затем сравни источники.']
+ ],
+ jealousy:[
+  [0,1,1,1,'Две реакции дают время прежде, чем обсуждать догадки',
+    'При сравнении тебе подходит вернуться к настоящему, а при тревоге — сделать паузу. Можно отдельно решить, что после паузы нужно прояснить.',
+    'Назови конкретный вопрос или условие возвращения к разговору, оставив другому человеку свободу ответа.']
+ ],
+ stress:[
+  [0,0,1,0,'Ты замечаешь напряжение телом и выбираешь восстановление через тишину или движение',
+    'Это две части ситуации: первое замеченное изменение и действие после разговора. Полезно проверить, помогают ли они в одном и том же эпизоде.',
+    'Выбери короткий способ остановиться при телесном сигнале и отметь, изменилось ли напряжение после паузы.']
+ ],
+ boundaries:[
+  [0,1,1,0,'Для совета оставляешь место, а отказ предпочитаешь обозначать коротко',
+    'В одном случае ты готов(а) выслушать варианты и выбирать сам(а). В другом удобнее прямо сказать, что сейчас не можешь.',
+    'В разговоре можно сначала сказать, какое участие подходит, а затем назвать границу одним предложением.']
+ ],
+ care:[
+  [0,1,1,0,'В помощи подходят варианты, а в дорогом подарке важна ясность о расходах',
+    'Первый ответ сохраняет возможность выбрать форму помощи. Второй выделяет влияние подарка на общие планы.',
+    'При обсуждении предложи несколько небольших вариантов и проговори расходы до решения.']
+ ],
+ echo:[
+  [0,0,1,0,'В трудной ассоциации помогает отличить нынешний тон, а приятное воспоминание можно оставить личным',
+    'У двух ассоциаций разные задачи. Одну ты сверяешь с настоящим, другой можешь наслаждаться без рассказа о прошлом.',
+    'Если ассоциация возникает внезапно, отдельно назови себе, что заметил(а) сейчас, и реши, хочется ли делиться.']
+ ]
+};
+function narrativeMatches(id,answers) {
+  return (narrativeRules[id]??[]).filter(([a,x,b,y])=>answers[id+'-'+a]===x&&answers[id+'-'+b]===y);
+}
+function catalogNarrative(study) {
+  if(!profile||!canDisplayStudy(study)) return [];
+  const answers=catalogState().answers;
+  return narrativeMatches(study.id,answers).map(([a,x,b,y,title,explanation,step])=>({
+    title,note:explanation+' '+step,summary:explanation,
+    rows:[[study.scenarios[a][0],study.scenarios[a][2][x]],[study.scenarios[b][0],study.scenarios[b][2][y]]]
+  }));
+}
+function portraitHighlights(study) {
+  const tailored=catalogNarrative(study);
+  if(tailored.length)return '<p><strong>'+escape(tailored[0].title)+'</strong></p><p>'+escape(tailored[0].note)+'</p>';
+  const plan=study.scenarios.map((_,i)=>catalogFixed(study,i)).filter(q=>catalogLabel(q)).slice(0,2);
+  return plan.length?'<p class="muted small">Предпочтения прямо в отмеченных ситуациях:</p>'+jealousyRenderRows(plan.map(q=>[q.axis,catalogLabel(q)])):
+    '<p class="muted small">Для отдельного вывода по ситуациям пока недостаточно ответов.</p>';
+}
+
 function catalogSections(study) {
   if(!profile||!canDisplayStudy(study)||!catalogReady(study))return [];
   const plan=catalogPlan(study,'deep');
@@ -1932,7 +1999,7 @@ function catalogSections(study) {
         ' Что можно попробовать: '+study.practice+' Вопрос для близкого человека: '+study.discuss+
         (study.id==='thinking'?' Проверка задания: для данного вопроса полезно «'+scenario[2][0]+'». Это опора в этой задаче; итогового балла нет.':'')});
   });
-  return result;
+  return [...catalogNarrative(study),...result];
 }
 function catalogReport(study) {
   const entry=catalogEntry(study);
@@ -2523,7 +2590,188 @@ async function onlineRoundSubmit(form,event) {
   await onlineRefresh();go('account');
 }
 
-const online = {rounds:[],config:null, checked:false, session:null, member:null, friends:[], reports:[], version:null, saveBusy:false};
+let pendingMfa = null;
+const dateTimeLabel = value => value ? new Date(value).toLocaleString('ru-RU') : 'Время недоступно';
+function verifiedFactors(user) {
+  return (user?.factors??[]).filter(factor=>factor.status==='verified'&&factor.factor_type==='totp');
+}
+async function accountFactors(token=online.session?.access_token) {
+  return verifiedFactors(await cloudRequest('/auth/v1/user',{token}));
+}
+async function verifyTotp(factor,code,token) {
+  const section='/auth/v1/factors/'+encodeURIComponent(factor);
+  const challenge=await cloudRequest(section+'/challenge',{method:'POST',body:{},token});
+  return cloudRequest(section+'/verify',{method:'POST',body:{challenge_id:challenge.id,code},token});
+}
+function totpField() {
+  return '<label class="field">Шестизначный код<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>';
+}
+async function onlineFinishLogin(session) {
+  online.session=session;online.version=null;pendingMfa=null;
+  try {await onlineRefresh();await discoverSessionSecurity();}
+  catch(error) {online.session=null;online.security=null;throw error;}
+  go('account');
+}
+async function onlineSignInMfa(form) {
+  const pending=pendingMfa;
+  if(!pending) return;
+  const data=new FormData(form);
+  const factor=data.get('factor');
+  if(!pending.factors.some(item=>item.id===factor))throw new Error('Выбери свой способ подтверждения.');
+  const result=await verifyTotp(factor,data.get('code'),pending.session.access_token);
+  await onlineFinishLogin({...pending.session,...result});
+}
+function mfaLoginView(){
+  return '<form id="cloud-mfa-login" class="panel narrow"><h2>Подтверждение входа</h2><p>Открой приложение аутентификации и введи код.</p>'+
+    '<label class="field">Аутентификатор<select name="factor">'+pendingMfa.factors.map((factor,i)=>
+      '<option value="'+escape(factor.id)+'">'+escape(factor.friendly_name??'Аутентификатор '+(i+1))+'</option>').join('')+'</select></label>'+
+    totpField()+'<div class="actions"><button type="submit" class="btn primary">Подтвердить вход</button>'+
+    btn('Вернуться к входу','cloud-mfa-cancel','bare')+'</div></form>';
+}
+function sessionDevice(agent) {
+  const device=/iPad|iPhone/.test(agent)?'iPhone или iPad':/Android/.test(agent)?'Android':/Windows/.test(agent)?'Windows':/Macintosh/.test(agent)?'macOS':/Linux/.test(agent)?'Linux':'Устройство';
+  const browser=/Edg\//.test(agent)?'Edge':/Firefox\//.test(agent)?'Firefox':/Chrom(e|ium)\//.test(agent)?'Chromium':/Safari\//.test(agent)?'Safari':'браузер';
+  return device+' · '+browser;
+}
+async function refreshSessionSecurity() {
+  const [sessions,factors]=await Promise.all([cloudRpc('list_my_app_sessions'),accountFactors()]);
+  online.security={sessions,factors};
+}
+async function discoverSessionSecurity() {
+  try{await refreshSessionSecurity();}
+  catch(error) {
+    online.security=null;
+    if(error.status!==404) throw error;
+  }
+}
+function sessionControls() {
+  const security=online.security;
+  if(!security) return '<p class="muted">Управление устройствами и настройка двухфакторного входа станут доступны после установки миграции 006.</p>';
+  const list=security.sessions;
+  return '<h3>Двухфакторный вход</h3>'+
+    (security.factors.length?'<p>Подтверждение через приложение включено.</p><ul>'+security.factors.map((factor,i)=>
+      '<li>'+escape(factor.friendly_name??'Аутентификатор '+(i+1))+' '+btn('Удалить аутентификатор','cloud-mfa-remove:'+factor.id,'bare')+'</li>').join('')+'</ul>':
+      btn('Подключить аутентификатор','cloud-mfa-enroll','primary'))+
+    '<h3>Устройства и сеансы</h3><ul>'+list.map(session=>'<li><strong>'+escape(sessionDevice(session.user_agent??''))+'</strong>'+
+      (session.is_current?' · текущий':'')+'<p class="muted small">Создан: '+escape(dateTimeLabel(session.created_at))+
+      ' · активность: '+escape(dateTimeLabel(session.last_seen_at))+'</p>'+
+      (session.is_current?'':btn('Завершить сеанс','cloud-session-revoke:'+session.session_id,'bare'))+'</li>').join('')+
+    '</ul>'+btn('Обновить список сеансов','cloud-session-refresh','bare');
+}
+async function setupTotp(){
+  if(!online.security||!online.session)return;
+  const token=online.session.access_token;
+  const previous=await cloudRequest('/auth/v1/user',{token});
+  for(const factor of previous.factors??[]) {
+    if(factor.status==='unverified'&&factor.factor_type==='totp'&&factor.friendly_name==='глубже, чем слова'){
+      await cloudRequest('/auth/v1/factors/'+encodeURIComponent(factor.id),{method:'DELETE',token});
+    }
+  }
+  const enrolled=await cloudRequest('/auth/v1/factors',{method:'POST',body:{factor_type:'totp',friendly_name:'глубже, чем слова'},token});
+  openModal('Подключить аутентификатор','<p>Добавь новый аккаунт с ключом ниже в приложение для одноразовых кодов. Затем введи первый код.</p>'+
+    '<p><code class="word select-all">'+escape(enrolled.totp.secret)+'</code></p>'+totpField()+modalActions('Подтвердить'),async fields=>{
+    const verified=await verifyTotp(enrolled.id,fields.get('code'),token);
+    online.session={...online.session,...verified};
+    await refreshSessionSecurity();dialog.close();say('Двухфакторный вход включён.');go('account');
+  });
+}
+function syncSessionControls() {
+  const section=document.querySelector('#session-controls');
+  if(section)section.innerHTML=sessionControls();
+}
+function securityAction(action,value){
+  if(action==='cloud-mfa-cancel'){pendingMfa=null;go('account');return true;}
+  if(!online.session)return false;
+  if(action==='cloud-mfa-enroll'){
+    setupTotp().catch(error=>say(error.message));return true;
+  }
+  if(action==='cloud-session-refresh'){
+    refreshSessionSecurity().then(syncSessionControls).catch(error=>say(error.message));return true;
+  }
+  if(action==='cloud-session-revoke'){
+    if(!online.security?.sessions.some(session=>session.session_id===value&&!session.is_current))return true;
+    openModal('Завершить сеанс?','<p>Это устройство потеряет доступ к данным приложения. Текущий сеанс останется активным.</p>'+
+      modalActions('Завершить'),async()=>{
+      await cloudRpc('revoke_my_app_session',{p_session:value});
+      await refreshSessionSecurity();dialog.close();syncSessionControls();
+    });
+    return true;
+  }
+  if(action==='cloud-mfa-remove'){
+    if(!online.security?.factors.some(factor=>factor.id===value)) return true;
+    openModal('Удалить аутентификатор?','<p>Подтверди действие кодом. Другие сеансы будут завершены.</p>'+totpField()+modalActions('Удалить'),async fields=>{
+      const verified=await verifyTotp(value,fields.get('code'),online.session.access_token);
+      online.session={...online.session,...verified};
+      await cloudRequest('/auth/v1/logout?scope=others',{method:'POST'});
+      await cloudRequest('/auth/v1/factors/'+encodeURIComponent(value),{method:'DELETE'});
+      await refreshSessionSecurity();dialog.close();go('account');
+    });
+    return true;
+  }
+  return false;
+}
+
+let agreementFriend=null;
+function agreementPortalAvailable(){
+  return Boolean(online.config?.researchEnabled&&online.security&&!safetyBlock);
+}
+function agreementFriendId(row) {
+  return row.lower_id===online.member?.user_id?row.upper_id:row.lower_id;
+}
+async function refreshAgreements(){
+  online.agreements=await cloudRequest('/rest/v1/friend_agreements?select=id,lower_id,upper_id,proposed_by,wording,state,revision,updated_at&order=updated_at.desc');
+}
+async function openAgreements(friend){
+  if(!agreementPortalAvailable()||!online.friends.some(entry=>entry.accepted&&entry.friend_id===friend))return;
+  agreementFriend=friend;
+  await refreshAgreements();go('agreements');
+}
+function agreementsView(){
+  const friend=online.friends.find(entry=>entry.accepted&&entry.friend_id===agreementFriend);
+  const intro=heading('Совместные договорённости','Предложи формулировку, которую другая сторона сможет принять или изменить.');
+  if(!friend||!agreementPortalAvailable())return intro+btn('Аккаунт и друзья','go:account','bare');
+  const rows=(online.agreements??[]).filter(item=>agreementFriendId(item)===friend.friend_id);
+  const field=(wording='')=>'<label class="field">Текст договора<textarea name="wording" required maxlength="2000">'+escape(wording)+'</textarea></label>';
+  return intro+'<p><strong>'+escape(friend.display_name)+'</strong></p><div class="actions">'+btn('К списку друзей','go:account','bare')+
+    btn('Обновить','agreement-refresh','bare')+'</div><form id="cloud-agreement" class="panel"><h2>Новое предложение</h2>'+field()+
+    '<button class="btn primary">Проверить предложение</button></form>'+
+    rows.map(item=>'<section class="panel"><h3>'+
+      (item.state==='accepted'?'Принято обоими':item.proposed_by===online.member.user_id?'Ожидает ответа друга':'Предложено другом')+'</h3>'+
+      '<blockquote class="word">'+escape(item.wording)+'</blockquote>'+
+      '<p class="muted small">Версия '+item.revision+' · '+escape(dateTimeLabel(item.updated_at))+'</p>'+
+      '<div class="actions">'+(item.state==='proposed'&&item.proposed_by!==online.member.user_id?btn('Принять эту версию','agreement-accept:'+item.id,'primary'):'')+
+      btn('Отозвать договорённость','agreement-withdraw:'+item.id,'bare')+'</div>'+
+      '<details><summary>Предложить новую редакцию</summary><form class="cloud-agreement-edit" data-agreement="'+escape(item.id)+'">'+field(item.wording)+
+      '<button class="btn">Проверить редакцию</button></form></details></section>').join('');
+}
+function proposeAgreement(form){
+  if(!agreementPortalAvailable())return;
+  const wording=new FormData(form).get('wording').trim();
+  if(!wording){say('Добавь текст предложения.');return;}
+  const friend=online.friends.find(entry=>entry.accepted&&entry.friend_id===agreementFriend);
+  if(!friend)return;
+  const item=form.dataset.agreement?online.agreements.find(row=>row.id===form.dataset.agreement&&agreementFriendId(row)===friend.friend_id):null;
+  if(form.dataset.agreement&&!item)return;
+  openModal('Подтвердить отправку', '<p>Предложение увидит '+escape(friend.display_name)+
+    '. Для согласия другу нужно принять эту версию. Новая редакция снимает прежнее согласие.</p><blockquote class="word">'+escape(wording)+'</blockquote>'+
+    modalActions('Отправить предложение'),async()=>{
+    await cloudRpc('propose_agreement',{p_friend:friend.friend_id,p_wording:wording,p_agreement:item?.id??null,p_revision:item?.revision??null});
+    await refreshAgreements();dialog.close();go('agreements');
+  });
+}
+function decideAgreement(action,value){
+  if(!agreementPortalAvailable())return;
+  const row=online.agreements.find(item=>item.id===value&&agreementFriendId(item)===agreementFriend);
+  if(!row)return;
+  const accept=action==='agreement-accept';
+  openModal(accept?'Принять эту версию?':'Отозвать договорённость?',accept?'<blockquote class="word">'+escape(row.wording)+'</blockquote>'+
+    modalActions('Принять'):'<p>Текст исчезнет у обоих участников приложения.</p>'+modalActions('Отозвать'),async()=>{
+    await cloudRpc('decide_agreement',{p_agreement:row.id,p_revision:row.revision,p_accept:accept});
+    await refreshAgreements();dialog.close();go('agreements');
+  });
+}
+
+const online = {rounds:[],security:null,agreements:[],config:null, checked:false, session:null, member:null, friends:[], reports:[], version:null, saveBusy:false};
 function isPublicCloudKey(key) {
   if(typeof key!=='string') return false;
   if(/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return true;
@@ -2557,7 +2805,11 @@ async function cloudRequest(path,{method='GET',body,token=online.session?.access
     if(reply.status===409 && payload?.message==='SYNC_CONFLICT') throw new Error('На другом устройстве появилась новая копия. Скачай её перед новой записью.');
     if(reply.status===401) throw new Error('Войди снова. Проверь пароль, подтверждение email и время действия сеанса.');
     if(payload?.message==='INVALID_FRIEND_CODE') throw new Error('Проверь код. Собственный код использовать нельзя.');
-    throw new Error('Операция не выполнена (HTTP '+reply.status+'). Проверь подключение и настройки проекта.');
+    if(reply.status===403&&payload?.message==='APP_SESSION_REQUIRED') throw new Error('Этот сеанс завершён или требует второго фактора. Войди снова.');
+    if(reply.status===409&&payload?.message==='AGREEMENT_CHANGED') throw new Error('Версия изменилась или действие недоступно. Обнови договорённости.');
+    const error=new Error('Операция не выполнена (HTTP '+reply.status+'). Проверь подключение и настройки проекта.');
+    error.status=reply.status;
+    throw error;
   }
   return payload;
 }
@@ -2681,6 +2933,7 @@ function accountView() {
     'Порядок подключения описан в <a href="./SETUP.html">инструкции</a>.</p>');
   if(recoveryToken) return intro+'<form id="cloud-password" class="panel"><h2>Задать новый пароль</h2>'+
     passwordField('Новый пароль',12,'new-password')+'<button class="btn primary">Сохранить пароль</button></form>';
+  if(pendingMfa)return intro+mfaLoginView();
   if(!online.session) return intro+'<form class="panel narrow" id="cloud-auth"><h2>Вход или регистрация</h2><label class="field">Email<input type="email" name="email" required autocomplete="email"></label>'+
     '<label class="field">Пароль<input type="password" name="password" minlength="12" required autocomplete="current-password"></label><div class="actions">'+
     '<button name="mode" value="signin" class="btn primary">Войти</button><button name="mode" value="signup" class="btn">Создать аккаунт</button></div></form>'+
@@ -2691,14 +2944,15 @@ function accountView() {
     (member?'<p>Твой постоянный код дружбы</p><p><code class="word">'+escape(displayedFriendCode(member.friend_code))+'</code></p><div class="actions">'+
       btn('Скопировать код','cloud-copy-code','bare')+btn('Заменить код','cloud-rotate-code','bare')+'</div>':'')+'</form>';
   if(!member) return intro+settings;
-  const authControls='<details class="panel"><summary>Безопасность аккаунта</summary><form id="cloud-password">'+
+  const authControls='<details class="panel" id="account-security"><summary>Безопасность аккаунта</summary><form id="cloud-password">'+
     passwordField('Новый пароль',12,'new-password')+'<button class="btn">Изменить пароль</button></form>'+
     btn('Выйти на других устройствах','cloud-logout-others','bare')+
-    btn('Удалить аккаунт','cloud-delete-account','bare')+'</details>';
+    btn('Удалить аккаунт','cloud-delete-account','bare')+'<div id="session-controls">'+sessionControls()+'</div></details>';
   const friends='<section class="panel"><h2>Друзья</h2><form id="cloud-friend"><label class="field">Код друга<input name="code" required maxlength="45" autocapitalize="off" spellcheck="false"></label><button class="btn primary">Отправить запрос</button></form>'+
     (online.friends.length?'<ul class="stack">'+online.friends.map(friend=>'<li><strong>'+escape(friend.display_name)+'</strong> · '+
       (friend.accepted?'Друг':friend.incoming?'Входящий запрос':'Ожидает подтверждения')+' <span class="actions">'+
       (!friend.accepted&&friend.incoming?btn('Принять','cloud-accept:'+friend.friend_id):'')+
+      (friend.accepted&&agreementPortalAvailable()?btn('Договорённости','cloud-agreements:'+friend.friend_id,'bare'):'')+
       btn(friend.accepted?'Удалить друга':'Удалить запрос','cloud-remove:'+friend.friend_id,'bare')+'</span></li>').join('')+'</ul>':'')+
     btn('Обновить список','cloud-refresh','bare')+'</section>';
   if(!online.config.researchEnabled) return intro+settings+authControls+friends+notice('<p>Облачное хранение исследований отключено. Аккаунт и дружба не передают ответы.</p>');
@@ -2728,11 +2982,10 @@ async function onlineAuth(form, mode) {
     say('Проверь почту, подтверди адрес и затем войди.');
     return;
   }
-  online.session=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',body:credentials,token:null});
-  online.version=null;
-  try {await onlineRefresh();}
-  catch(error) {online.session=null;throw error;}
-  go('account');
+  const session=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',body:credentials,token:null});
+  const factors=await accountFactors(session.access_token);
+  if(factors.length){pendingMfa={session,factors};form.reset();go('account');return;}
+  await onlineFinishLogin(session);
 }
 function onlineSnapshot(local=false) {
   selectModuleOwner('echo');selectModuleOwner('jealousy');
@@ -2826,13 +3079,16 @@ function onlineSync(action) {
   });
 }
 function onlineAction(action,value) {
+  if(securityAction(action,value)) return;
   if(!online.session) return;
+  if(action==='cloud-agreements'){openAgreements(value).catch(error=>say(error.message));return;}
   if(action==='cloud-delete-account'){confirmAccountErasure();return;}
   if(action==='cloud-logout-others'){
     openModal('Завершить другие сеансы?', '<p>Текущая вкладка останется открытой. Другие устройства потеряют возможность обновить сеанс.</p>'+
       modalActions('Завершить'), async()=>{
         await cloudRequest('/auth/v1/logout?scope=others',{method:'POST'});
-        dialog.close();say('Другие сеансы завершены.');
+        if(online.security)await refreshSessionSecurity();
+        dialog.close();go('account');say('Другие сеансы завершены.');
       });
     return;
   }
@@ -2873,8 +3129,8 @@ function onlineAction(action,value) {
     if(action==='cloud-logout') {
       stopAutomaticSync();
       try {await cloudRequest('/auth/v1/logout?scope=local',{method:'POST'});} catch { /* Always clear this device. */ }
-      roundDrafts.clear();adultScopes.clear();portraitScopes.clear();recoveryToken=null;reportFavorites.clear();savedRuns.clear();questionBookmarks.clear();
-      Object.assign(online,{session:null,member:null,friends:[],reports:[],rounds:[],version:null});
+      pendingMfa=null;agreementFriend=null;roundDrafts.clear();adultScopes.clear();portraitScopes.clear();recoveryToken=null;reportFavorites.clear();savedRuns.clear();questionBookmarks.clear();
+      Object.assign(online,{session:null,member:null,friends:[],reports:[],rounds:[],security:null,agreements:[],version:null});
       leaveProfile();jealousyReset();echo={phase:'intro',index:0,answers:{},journal:[]};
       for(const module of ['echo','jealousy']) {previousModules[module].clear();moduleOwner[module]=undefined;}
       shared=[null,null];sharedLocal=[false,false];resetTalk();safetyBlock=false;
@@ -2893,6 +3149,7 @@ async function onlineSubmit(form,event) {
   online.saveBusy=true;
   try {
     if(form.id==='cloud-auth') await onlineAuth(form,event.submitter?.value||'signin');
+    if(form.id==='cloud-mfa-login')await onlineSignInMfa(form);
     if(form.id==='cloud-recovery'||form.id==='cloud-password')await authManagement(form);
     if(form.id==='cloud-round'||form.classList.contains('cloud-round-answer')) await onlineRoundSubmit(form,event);
     if(form.id==='cloud-name') {
@@ -3026,7 +3283,7 @@ const heading = (title, description, label='') => '<header class="intro">'+(labe
 const titled = (title, description='') => '<div class="section-title"><div><h2>'+title+'</h2>'+(description?'<p class="muted small">'+description+'</p>':'')+'</div></div>';
 const notice = content => '<div class="notice">'+content+'</div>';
 const routes = {
-  home:['Главная','home'], 'my-research':['Мои исследования','book'], portrait:['Мой психологический портрет','spark'], 'my-data':['Мои данные','shield'], 'friends-visibility':['Что видят мои друзья','share'], catalog:['Каталог исследований','book'], interview:['Знакомство с собой','book'], report:['Мои результаты','file'],
+  home:['Главная','home'], agreements:['Совместные договорённости','chat'], 'my-research':['Мои исследования','book'], portrait:['Мой психологический портрет','spark'], 'my-data':['Мои данные','shield'], 'friends-visibility':['Что видят мои друзья','share'], catalog:['Каталог исследований','book'], interview:['Знакомство с собой','book'], report:['Мои результаты','file'],
   share:['Как меня понимать','share'], together:['Наш общий мир','pair'], talk:['Разговор вдвоём','chat'],
   jealousy:[jealousyTitle,'pair'], echo:[echoTitle,'moon'], world:['Мой внутренний мир','moon'], insights:['Графики и отчёты','file'], account:['Аккаунт и друзья','pair'], science:['Научная база','leaf'], settings:['Конфиденциальность','lock']
 };
@@ -3244,7 +3501,7 @@ function go(next, keepFocus=false) {
   if(!keepFocus){document.querySelector('#main')?.focus();window.scrollTo(0,0);}
 }
 function render() {
-  const views = {'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
+  const views = {agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
   app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo">'+icon('moon')+'</span><span>глубже,<br>чем слова<small>Пространство для двоих</small></span></button><nav class="nav" aria-label="Основное меню">'+navEntry('home')+'<p class="nav-label">Личное</p>'+['catalog','my-research','portrait','interview','echo','jealousy','world','report','insights','share'].map(navEntry).join('')+'<p class="nav-label">Для двоих</p>'+['together','talk'].map(navEntry).join('')+'<p class="nav-label">Справка</p>'+['account','friends-visibility','my-data','science','settings'].map(navEntry).join('')+'</nav><div class="side-end"><div class="private">'+icon('lock')+' Ответы остаются у вас</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Закрыть профиль','lock','bare close-profile','lock'):'')+btn('Нужна пауза','safety','bare')+'<button class="btn icon-only" data-action="theme" aria-label="Переключить тему">'+icon(document.documentElement.dataset.theme==='dark'?'sun':'moon')+'</button></div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div><footer class="foot">глубже, чем слова · Авторские вопросы для самоанализа</footer></main></div></div>';
 }
 function profilesView(destination='interview') {
@@ -3675,6 +3932,10 @@ function scienceView(){
     '<div class="panel"><h2>Как читать результаты</h2><p>Исследования обычно описывают связи на уровне группы. В личном отчёте твои ответы служат примерами для дальнейшего разговора. Выбор числа относится к одному вопросу. Детский опыт обсуждается по желанию и с учётом ресурсов и среды.</p><p>Вопросы авторские. Здесь отсутствуют официальные шкалы, клинические пороги и типы привязанности.</p></div>'+
     '<div class="panel"><h2>Источники по темам</h2><ul>'+refs.map(([title,url])=>'<li>'+link(url,title)+'</li>').join('')+'</ul><p class="muted small">Ссылки на публикации открываются по запросу и требуют интернета. Расширенная библиография, сведения о русскоязычных версиях и правила анализа входят в комплект приложения.</p></div>';
 }
+app.addEventListener('toggle',event=>{
+  if(event.target.id==='account-security'&&event.target.open&&online.security)
+    refreshSessionSecurity().then(syncSessionControls).catch(error=>say(error.message));
+},true);
 app.addEventListener('input',event=>{
   const field=event.target;
   if(field.id==='search-catalog') {
@@ -3706,6 +3967,7 @@ app.addEventListener('submit',event=>{
   const form=event.target;
   event.preventDefault();
   if(working) return;
+  if(route==='agreements'&&(form.id==='cloud-agreement'||form.classList.contains('cloud-agreement-edit'))){proposeAgreement(form);return;}
   if(form.id==='study-reset'){resetPersonalData(new FormData(form).get('study'));return;}
   if(form.id==='catalog-question'){catalogAdvance(false,form);return;}
   if(form.id==='echo-answer'||form.id==='echo-journal') echoSubmit(form);
@@ -3736,6 +3998,8 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||working) return;
   const [action,value,destination]=button.dataset.action.split(':');
+  if(route==='agreements'&&action==='agreement-refresh'){openAgreements(agreementFriend).catch(error=>say(error.message));return;}
+  if(route==='agreements'&&['agreement-accept','agreement-withdraw'].includes(action)){decideAgreement(action,value);return;}
   if(action==='go'&&value==='catalog'){catalogFocus=null;catalogReview=false;go('catalog');return;}
   if(action.startsWith('catalog-')){catalogAction(action,value);return;}
   if(action==='portrait-pdf'&&route==='portrait'){portraitPrint();return;}

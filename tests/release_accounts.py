@@ -1,68 +1,13 @@
-"""Integration with local GoTrue/PostgREST, using a synthetic configured origin."""
 import os
-import secrets
 from pathlib import Path
-import time
-import urllib.error
-import urllib.request
-from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
-
-BASE = os.environ.get('DEEPER_TEST_URL','http://127.0.0.1:3003/')
-CLOUD = 'https://deepertest.supabase.co'
-PASSWORD = secrets.token_urlsafe(24)
-ENCRYPTION = secrets.token_urlsafe(24)
-nonce = str(time.time_ns())
+from local_cloud_client import device as open_device, PASSWORD, ENCRYPTION
 artifact_root=Path(os.environ["DEMO_ARTIFACTS"]) if "DEMO_ARTIFACTS" in os.environ else None
-
-def forward(route):
-    request = route.request
-    url = urlsplit(request.url)
-    cors = {
-        'Access-Control-Allow-Origin': BASE.rstrip('/'),
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'apikey, authorization, content-type',
-    }
-    if request.method == 'OPTIONS':
-        route.fulfill(status=204, headers=cors)
-        return
-    port = 5541 if url.path.startswith('/auth/v1/') else 5542
-    path = url.path.split('/v1', 1)[1]
-    local_url = f'http://127.0.0.1:{port}{path}' + (f'?{url.query}' if url.query else '')
-    headers = {key: value for key, value in request.headers.items() if key.lower() in ('authorization', 'content-type')}
-    try:
-        reply = urllib.request.urlopen(urllib.request.Request(
-            local_url, method=request.method, data=request.post_data_buffer, headers=headers), timeout=5)
-    except urllib.error.HTTPError as error:
-        reply = error
-    with reply:
-        route.fulfill(status=reply.code, body=reply.read(), headers={**cors, 'Content-Type': 'application/json'})
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
-    def device(who, register=True, mobile=False):
-        context = browser.new_context(reduced_motion='reduce',**(pw.devices['iPhone 13'] if mobile else {}))
-        context.route('**/cloud-config.json',lambda route:route.fulfill(json={
-            'url': CLOUD, 'key': 'sb_publishable_synthetic_local_test', 'researchEnabled': True}))
-        context.route(CLOUD+'/**',forward)
-        page = context.new_page()
-        page.goto(BASE)
-        if mobile: page.locator('[data-action=menu]').click()
-        page.locator('#navigation [data-action="go:account"]').click()
-        def credentials():
-            page.get_by_label('Email',exact=True).fill(who.lower().replace(' ','-')+nonce+'@example.com')
-            page.get_by_label('Пароль',exact=True).fill(PASSWORD)
-        if register:
-            credentials()
-            page.get_by_role('button',name='Создать аккаунт',exact=True).click()
-            expect(page.locator('#status')).to_contain_text('Проверь почту')
-        credentials()
-        page.get_by_role('button',name='Войти',exact=True).click()
-        if register:
-            page.get_by_label('Имя, которое увидят друзья').fill(who)
-            page.get_by_role('button',name='Сохранить имя').click()
-        expect(page.locator('#cloud-name code')).to_be_visible()
-        return page
+    def device(*args, **kwargs):
+        return open_device(browser,*args,**kwargs)
     a=device('Synthetic A')
     b=device('Synthetic B')
     c=device('Synthetic C')
