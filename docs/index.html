@@ -109,6 +109,11 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
   #print-report .muted{color:#354C70}
   #print-report .research-track i{background:#354C70;print-color-adjust:exact}
 }
+[hidden]{display:none!important}
+.table-scroll{overflow:auto}
+.heatmap{border-collapse:collapse;width:100%;font-size:.875rem}
+.heatmap th,.heatmap td{padding:.5rem;border:1px solid var(--control-border);text-align:left}
+.heatmap td{background:color-mix(in srgb,var(--accent) var(--heat),var(--card));font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -543,7 +548,7 @@ const analysisRules = [
     needs:'Время, чтобы прийти в себя, и возможность вернуться к контакту.',
     resource:'Ты отметил(а) конкретный способ вернуться к разговору.',
     alternative:'В некоторых ситуациях пауза может быть короче, особенно когда ответ нужен срочно.',
-    step:'«Мне нужно немного времени. Давай договоримся, когда вернёмся к разговору».' 
+    step:'«Мне нужно немного времени. Давай договоримся, когда вернёмся к разговору».'
   },
   {
     id:'trust-and-jealousy', sources:['trust','jealousy'],
@@ -555,6 +560,28 @@ const analysisRules = [
     resource:'Ты различаешь, чему доверяешь и какая конкретная ситуация вызывает чувство.',
     alternative:'Чувство может относиться к конкретному эпизоду, а ответы могли описывать разных близких людей.',
     step:'Назови ситуацию и чувство, затем спроси о происходящем, сохраняя различие между эмоцией и предположением.'
+  },
+  {
+    id:'calm-across-situations', sources:['jealousy'],
+    evidence:[['jealousy','new',v=>v[0]===0],['jealousy','attention',v=>v[0]===0],['jealousy','time',v=>v[0]===0]],
+    title:'В трёх ситуациях с чужим вниманием тебе спокойно',
+    observation:'Ты отметил(а) спокойствие при новом знакомстве близкого человека, внимании к другому гостю и выходных, проведённых отдельно.',
+    context:'Три конкретные ситуации с самостоятельным общением близкого человека.',
+    needs:'Твоё спокойствие может сосуществовать с потребностью в ясных договорённостях и близости.',
+    resource:'В этих примерах внимание к другим и раздельное время не принесли заметного дискомфорта.',
+    alternative:'При другой договорённости, изменении планов или с другим человеком реакция может отличаться.',
+    step:'Спроси себя, какие условия помогли сохранять спокойствие в этих ситуациях.'
+  },
+  {
+    id:'no-association-in-examples', sources:['memory','regulation'],
+    evidence:[['echoQuestions','e1-0',v=>v===3],['echoQuestions','e2-0',v=>v===3],['echoQuestions','e3-0',v=>v===3]],
+    title:'Слова, место и музыка в трёх примерах не вызвали ассоциации',
+    observation:'Ты отметил(а) отсутствие ассоциации при знакомом обращении, в ситуации с рестораном и при звуке песни.',
+    context:'Три разные подсказки памяти в предложенных ситуациях.',
+    needs:'Можно ориентироваться на то, что происходит сейчас, не разыскивая связи с прошлым.',
+    resource:'В этих примерах ты смог(ла) отдельно обозначить отсутствие ассоциации.',
+    alternative:'Другие детали могут восприниматься иначе. Воспоминания также зависят от обстоятельств и внимания.',
+    step:'Если захочешь вернуться к теме, достаточно отмечать ассоциации только тогда, когда они сами возникают.'
   },
   {
     id:'distinguish-memory', sources:['memory','regulation'],
@@ -592,6 +619,9 @@ function analysisInput() {
     ]));
   }
   if(moduleOwnerMatches('echo')) {
+    sources.echoQuestions=Object.fromEntries(echoQuestions.filter(q=>Number.isInteger(echo.answers[q.id])&&echo.answers[q.id]<4).map(q=>[
+      q.id,{research:'echo',value:echo.answers[q.id],prompt:q.text,answer:q.options[echo.answers[q.id]]}
+    ]));
     const plan=echoPlan();
     const detail=plan.find(q=>q.subject&&q.id.endsWith(':detail:8'));
     if(detail&&[0,1,2].includes(echo.answers[detail.id])) {
@@ -610,7 +640,7 @@ function analyzeEvidence(input) {
     for(const [research,id,test] of rule.evidence??[]) {
       const item=input[research]?.[id];
       if(!item||!test(item.value)) return [];
-      evidence.push({...item,research,id});
+      evidence.push({...item,research:item.research??research,id});
     }
     if(rule.echo) {
       if(input.echo?.length!==2) return [];
@@ -625,7 +655,7 @@ function observationText(result) {
     '</dd><dt>Как обсудить с близким человеком</dt><dd>'+escape(result.step)+'</dd></dl>';
 }
 function observationEvidence(result) {
-  return '<p>Основание — '+result.evidence.length+' отдельных '+(result.evidence.length===2?'ответа':'ответа')+
+  return '<p>Основание — '+result.evidence.length+' отдельных ответа'+
     '. Это сочетание в отмеченных ситуациях. Частота за их пределами неизвестна.</p>'+
     jealousyRenderRows(result.evidence.map(item=>[researchTitles[item.research]+': '+item.prompt,item.answer]))+
     '<p><strong>Другое возможное объяснение.</strong> '+escape(result.alternative)+'</p>';
@@ -636,9 +666,17 @@ function observationScience(result) {
     return '<li>'+link('https://doi.org/'+doi,title)+'<p class="muted small">'+escape(summary)+'</p></li>';
   }).join('')+'</ul><p>По ответам нельзя определить причину реакции, историю другого человека или клиническое состояние.</p>';
 }
+const reportFavorites=new Map();
+function activeFavorites() {
+  const owner=profile?.id??null;
+  if(!reportFavorites.has(owner)) reportFavorites.set(owner,new Set());
+  return reportFavorites.get(owner);
+}
 function analysisPanels(results, includeEmpty=true) {
   if(!results.length) return includeEmpty?notice('<p>Пока нет набора ответов, достаточного для этих наблюдений. Пропуски не участвуют в анализе.</p>'):'';
-  return results.map(result=>'<section class="panel"><h3>'+escape(result.title)+'</h3><div class="stack">'+
+  return results.map(result=>'<section class="panel"><h3>'+escape(result.title)+'</h3>'+
+    btn(activeFavorites().has(result.id)?'Убрать из избранного':'В избранное','favorite:'+result.id,'bare')+
+    '<div class="stack">'+
     '<details><summary>Объяснение и поддержка</summary>'+observationText(result)+'</details>'+
     '<details><summary>Конкретные ответы и другие объяснения</summary>'+observationEvidence(result)+'</details>'+
     '<details><summary>Источники и ограничения</summary>'+observationScience(result)+'</details></div></section>').join('');
@@ -677,7 +715,8 @@ function worldView() {
     btn('Скачать копию','world-backup:save')+btn('Открыть копию','world-backup:open')+'</div></section>'+
     '<section class="panel"><h2>Как связаны мои ответы</h2><p>Здесь появляются сочетания между исследованиями. Для вывода нужны все ответы, предусмотренные правилом.</p>'+
     (links.length?jealousyRenderRows(links.map(item=>[item.title,item.researches.map(id=>researchTitles[id]).join(' ↔ ')])):'')+'</section>'+
-    analysisPanels(links)+'<h2>Наблюдения внутри исследований</h2>'+analysisPanels(results.filter(item=>item.researches.length===1));
+    analysisPanels(links)+'<h2>Наблюдения внутри исследований</h2>'+analysisPanels(results.filter(item=>item.researches.length===1))+
+    (activeFavorites().size?'<h2>Избранное</h2>'+analysisPanels(results.filter(item=>activeFavorites().has(item.id))):'');
 }
 function analysisLibrary() {
   return '<section class="panel"><h2>Источники правил анализа</h2><ul>'+Object.values(analysisSources).map(([title,doi,summary])=>
@@ -835,6 +874,14 @@ function echoTile() {
 }
 function echoView() {
   const intro = heading(echoTitle, 'Знакомые слова, места и жесты иногда напоминают о прошлом. Исследуй, что ты замечаешь и что помогает отличить нынешнюю ситуацию.');
+  if(echo.phase === 'unique') {
+    const questions=echoQuestions.filter(q=>q.group===5);
+    const answered=questions.filter(q=>Number.isInteger(echo.answers[q.id])&&echo.answers[q.id]<4);
+    return intro+'<section class="panel"><h2>Что делает эти отношения особенными</h2><p>Здесь собраны ситуации об обращениях, традициях и знакомых жестах. Сходство с прошлым само по себе не определяет, что значит жест сейчас.</p>'+
+      jealousyRenderRows(answered.map(q=>[q.text,q.options[echo.answers[q.id]]]))+
+      '<ul><li>Какое место или воспоминание особенно для вас обоих?</li><li>Есть ли подарок, который ценен своим значением?</li><li>Какой знакомый жест вы хотели бы наполнить новым смыслом?</li></ul>'+btn('Открыть вопросы о традициях','echo-unique-first','primary')+
+      ' '+btn('К исследованию','echo-phase:intro')+'</section>';
+  }
   if(echo.phase === 'journal') {
     return intro + '<section class="panel"><h2>Мои эмоциональные ассоциации</h2><p>Заполни только то, что хочешь сохранить. Записи личные и отправляются в облако только если ты сам(а) включишь синхронизацию и отправишь копию.</p><form id="echo-journal"><label class="field">Своя категория<input name="category" required maxlength="80"></label>' +
       echoFields.map(([name,label]) => '<label class="field">'+label+'<textarea name="'+name+'" maxlength="1000"></textarea></label>').join('') +
@@ -850,7 +897,7 @@ function echoView() {
   }
   if(echo.phase === 'intro') return intro + '<section class="panel"><p>42 ситуации и до 13 уточнений к первой отмеченной неприятной или смешанной ассоциации. Любой вопрос можно пропустить. Личные ответы и записи остаются в текущей вкладке, пока ты не отправишь отдельную копию.</p><div class="actions">'+
     btn('К вопросам','echo-phase:questions','primary')+btn('Мои эмоциональные ассоциации','echo-phase:journal')+
-    btn('Личный отчёт','echo-phase:report')+btn('Ревность и доверие','go:jealousy','bare')+'</div></section>';
+    btn('Личный отчёт','echo-phase:report')+btn('Что делает отношения особенными','echo-phase:unique')+btn('Ревность и доверие','go:jealousy','bare')+'</div></section>';
   const plan=echoPlan();
   const question=plan[echo.index];
   return intro + '<section class="panel narrow"><p class="eyebrow">'+echoGroups[question.group][0]+'</p><p>Вопрос '+(echo.index+1)+' из '+plan.length+' по текущему маршруту</p>'+progressBar(echo.index,plan.length)+
@@ -919,8 +966,15 @@ function researchDetailChart(research, sections) {
   if(research==='echo') {
     const labels=['Приятные','Неприятные','Смешанные'];
     if(!sections.some(section=>section.counts)) return '';
-    return labeledChart('Характер ассоциаций','Число выбранных реакций в основных ситуациях. Уточнения и дневник не учитываются.',
-      labels.map((label,i)=>[label,sections.reduce((sum,section)=>sum+(section.counts?.[i]??0),0)]));
+    const rows=sections.filter(section=>section.counts);
+    const max=Math.max(1,...rows.flatMap(section=>section.counts));
+    const chart=labeledChart('Характер ассоциаций','Число выбранных реакций в основных ситуациях. Уточнения и дневник не учитываются.',
+      labels.map((label,i)=>[label,rows.reduce((sum,section)=>sum+section.counts[i],0)]));
+    return chart+'<figure class="panel"><figcaption><strong>Карта эмоциональных ассоциаций</strong><p class="muted small">По строкам — темы с отмеченной ассоциацией. Более насыщенная ячейка означает больше отмеченных ситуаций.</p></figcaption>'+
+      '<div class="table-scroll"><table class="heatmap"><thead><tr><th scope="col">Тема</th>'+labels.map(label=>'<th scope="col">'+label+'</th>').join('')+
+      '</tr></thead><tbody>'+rows.map(section=>'<tr><th scope="row">'+escape(section.title)+'</th>'+
+        section.counts.map(count=>'<td style="--heat:'+Math.round(30*count/max)+'%">'+count+'</td>').join('')+'</tr>').join('')+
+      '</tbody></table></div></figure>';
   }
   if(research==='jealousy') {
     const counts=new Map();
@@ -934,7 +988,7 @@ function researchDetailChart(research, sections) {
 }
 function insightsView() {
   const sections=researchSections(selectedResearch);
-  const related=analyzeEvidence(analysisInput()).filter(result=>result.researches.includes(selectedResearch));
+  const related=analyzeEvidence(analysisInput()).filter(result=>selectedResearch==='all'||result.researches.includes(selectedResearch));
   const intro=heading('Графики и отчёты','Выбери исследование, открой подробности и собери отчёт из нужных разделов.');
   const selector='<form id="research-select" class="panel"><label class="field">Исследование<select name="research">'+Object.entries(researchTitles).map(([id,title])=>
     '<option value="'+id+'"'+(id===selectedResearch?' selected':'')+'>'+title+'</option>').join('')+
@@ -1077,12 +1131,17 @@ function stopAutomaticSync(text='Автосохранение выключено
   setSyncStatus(text);
 }
 function syncScope() {return profile?.id??null;}
-function serializedSnapshot() {
-  const snapshot=onlineSnapshot();
-  return JSON.stringify({...snapshot,echo:{...snapshot.echo,phase:'intro'}});
+function canonicalSnapshot(snapshot) {
+  function ordered(data) {
+    if(Array.isArray(data)) return data.map(ordered);
+    if(data&&typeof data==='object') return Object.fromEntries(Object.keys(data).sort().map(key=>[key,ordered(data[key])]));
+    return data;
+  }
+  return JSON.stringify(ordered({...snapshot,echo:{...snapshot.echo,phase:'intro'}}));
 }
+function serializedSnapshot() {return canonicalSnapshot(onlineSnapshot());}
 async function automaticSyncTick(sync) {
-  if(sync!==automaticSync||sync.busy||dialog.open||!online.session||!navigator.onLine||document.visibilityState==='hidden') return;
+  if(sync!==automaticSync||sync.busy||online.saveBusy||dialog.open||!online.session||!navigator.onLine||document.visibilityState==='hidden') return;
   if(sync.owner!==syncScope()){stopAutomaticSync('Профиль сменился. Включи автосохранение снова для нужного профиля.');return;}
   sync.busy=true;
   const local=serializedSnapshot();
@@ -1134,13 +1193,13 @@ function startAutomaticSync() {
     const password=fields.get('password');
     const remote=(await cloudRequest('/rest/v1/research_snapshots?select=version,data'))[0];
     if(remote&&online.version!==remote.version) throw new Error('Сначала открой текущую облачную копию.');
-    if(remote) await unseal(JSON.stringify(remote.data),password,'sync');
+    const saved=remote ? canonicalSnapshot(await unseal(JSON.stringify(remote.data),password,'sync')) : null;
     stopAutomaticSync();
-    const sync={password,owner:syncScope(),saved:null,busy:false,timer:null};
+    const sync={password,owner:syncScope(),saved,busy:false,timer:null};
     sync.timer=setInterval(()=>automaticSyncTick(sync),15000);
     automaticSync=sync;
     dialog.close();
-    setSyncStatus('Автосохранение включено. Первая копия готовится.');
+    setSyncStatus('Автосохранение включено.');
     go('account');
     await automaticSyncTick(sync);
   });
@@ -1295,6 +1354,34 @@ async function onlinePublish(recipient,title,sections) {
   });
 }
 function displayedFriendCode(code) { return code.match(/.{1,4}/g).join('-'); }
+function pairOverviews() {
+  const me=online.member?.user_id;
+  if(!me||safetyBlock) return '';
+  const comparisons=online.friends.filter(friend=>friend.accepted).flatMap(friend=>{
+    const reportRows=(owner,recipient)=>{
+      const result=new Map();
+      for(const report of online.reports) {
+        if(report.owner_id!==owner||report.recipient_id!==recipient) continue;
+        for(const section of onlineSections(report.data)) {
+          for(const [question,answer] of section.rows) if(!result.has(question)) result.set(question,answer);
+        }
+      }
+      return result;
+    };
+    const mine=reportRows(me,friend.friend_id);
+    const theirs=reportRows(friend.friend_id,me);
+    const intersection=[...mine].filter(([question])=>theirs.has(question));
+    if(!intersection.length) return [];
+    const matching=intersection.filter(([question,answer])=>theirs.get(question)===answer).length;
+    return ['<details class="panel"><summary>'+escape(friend.display_name)+'</summary>'+
+      labeledChart('Ответы на общие вопросы','Учитываются только одинаковые формулировки в отчётах, которыми вы обменялись. Совпадение означает буквальное равенство ответов.',[
+        ['Одинаковая формулировка ответа',matching],['Разные формулировки ответа',intersection.length-matching]
+      ])+intersection.map(([question,answer])=>'<section><h3>'+escape(question)+'</h3>'+
+        jealousyRenderRows([['Твой предоставленный ответ',answer],['Ответ друга',theirs.get(question)]])+'</section>').join('')+
+      '<p>Если формулировки различаются, уточните, при каких условиях каждый выбрал этот ответ. Даже одинаковые слова могут обозначать разные потребности.</p></details>'];
+  });
+  return comparisons.length?'<section class="panel"><h2>Совместные обзоры</h2>'+comparisons.join('')+'</section>':'';
+}
 function accountView() {
   const intro=heading('Аккаунт и друзья','Доступ с разных устройств, коды дружбы и результаты, которыми ты решил(а) поделиться.');
   if(!online.config) return intro+notice('<p>Облачный проект пока не настроен. Исследования и экспорт доступны в локальном режиме. '+
@@ -1330,7 +1417,7 @@ function accountView() {
         (friend?' · '+escape(friend.display_name):'')+'</summary>'+renderResearchSections(onlineSections(report.data))+
         (sent?btn('Отозвать доступ','cloud-revoke:'+report.id,'bare'):'')+'</details>';
     }).join(''):'<p class="muted">Пока нет отправленных или полученных отчётов.</p>')+'</section>';
-  return intro+settings+friends+sync+reports+onlineRoundsView();
+  return intro+settings+friends+sync+reports+pairOverviews()+onlineRoundsView();
 }
 async function onlineAuth(form, mode) {
   const data=new FormData(form);
@@ -1349,7 +1436,7 @@ async function onlineAuth(form, mode) {
 }
 function onlineSnapshot() {
   selectModuleOwner('echo');selectModuleOwner('jealousy');
-  return {profile,echo,jealousy:jealousyFlow.mode==='solo'?{context:jealousyFlow.context,answers:jealousyFlow.answers,index:jealousyFlow.index}:null};
+  return {profile,echo,favorites:[...activeFavorites()],jealousy:jealousyFlow.mode==='solo'?{context:jealousyFlow.context,answers:jealousyFlow.answers,index:jealousyFlow.index}:null};
 }
 function onlineRestore(data) {
   const nextProfile=data.profile?validateProfile(data.profile):null;
@@ -1369,6 +1456,7 @@ function onlineRestore(data) {
     if(safetyBlock){shared=[null,null];sharedLocal=[false,false];resetTalk();}
   }
   selectModuleOwner('echo');selectModuleOwner('jealousy');
+  reportFavorites.set(profile?.id??null,new Set(Array.isArray(data.favorites)?data.favorites.filter(id=>analysisRules.some(rule=>rule.id===id)):[]));
   echo={phase:'intro',index:0,answers:{},journal:nextEcho.journal.map(entry=>Object.fromEntries(['category',...echoFields.map(([key])=>key)].map(key=>[key,entry[key]])))};
   for(const q of echoQuestions) {
     const value=nextEcho.answers[q.id];
@@ -1462,7 +1550,7 @@ function onlineAction(action,value) {
     if(action==='cloud-logout') {
       stopAutomaticSync();
       try {await cloudRequest('/auth/v1/logout?scope=local',{method:'POST'});} catch { /* Always clear this device. */ }
-      roundDrafts.clear();
+      roundDrafts.clear();reportFavorites.clear();
       Object.assign(online,{session:null,member:null,friends:[],reports:[],rounds:[],version:null});
       leaveProfile();jealousyReset();echo={phase:'intro',index:0,answers:{},journal:[]};
       for(const module of ['echo','jealousy']) {previousModules[module].clear();moduleOwner[module]=undefined;}
@@ -1836,7 +1924,8 @@ function moduleView(chapter,index){
   return '<button class="card module" data-action="section:'+index+'"><span class="module-icon">'+icon(sectionIcons[index])+'</span><strong>'+escape(chapter.title)+'</strong><span class="fig-arrow">'+icon('arrow')+'</span><span class="desc">'+escape(chapter.description)+'</span></button>';
 }
 function homeView() {
-  return '<section class="hero"><div class="hero-copy"><p class="eyebrow">'+icon('moon')+' Пространство для двоих</p><h1>глубже,<br><em>чем слова</em></h1><p>Исследуйте, что помогает вам чувствовать себя услышанными, принимать заботу и оставаться собой рядом друг с другом.</p>'+btn(profile?'Продолжить исследование':'Начать исследование','go:interview','primary','arrow')+'</div></section>'+titled('Ваши профили','Проходите интервью отдельно, каждая в своём темпе.')+profilesView()+titled('Каталог исследований','Самостоятельные модули и темы личного маршрута.')+'<div class="grid three">'+jealousyTile()+echoTile()+chapters.map(moduleView).join('')+'</div>';
+  return '<section class="hero"><div class="hero-copy"><p class="eyebrow">'+icon('moon')+' Пространство для двоих</p><h1>глубже,<br><em>чем слова</em></h1><p>Исследуйте, что помогает вам чувствовать себя услышанными, принимать заботу и оставаться собой рядом друг с другом.</p>'+btn(profile?'Продолжить исследование':'Начать исследование','go:interview','primary','arrow')+'</div></section>'+titled('Ваши профили','Проходите интервью отдельно, каждая в своём темпе.')+profilesView()+titled('Каталог исследований','Самостоятельные модули и темы личного маршрута.')+
+    '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p><div class="grid three" id="research-catalog">'+jealousyTile()+echoTile()+chapters.map(moduleView).join('')+'</div>';
 }
 function matches(rule,answer) {
   if(!answer) return false;
@@ -2247,6 +2336,13 @@ function scienceView(){
 }
 app.addEventListener('input',event=>{
   const field=event.target;
+  if(field.id==='search-catalog') {
+    const query=field.value.trim().toLocaleLowerCase('ru-RU');
+    const cards=[...document.querySelectorAll('#research-catalog .module')];
+    cards.forEach(card=>{card.hidden=!card.textContent.toLocaleLowerCase('ru-RU').includes(query);});
+    document.querySelector('#catalog-count').textContent=query?'Найдено: '+cards.filter(card=>!card.hidden).length:'';
+    return;
+  }
   if(field.id!=='search-results') return;
   const query=field.value.trim().toLocaleLowerCase('ru-RU');
   const records=[...document.querySelectorAll('#main .view > details.panel')];
@@ -2298,10 +2394,17 @@ document.addEventListener('click',event=>{
   if(!button||working) return;
   const [action,value,destination]=button.dataset.action.split(':');
   if(route==='world'&&action==='world-backup'){bundleBackup(value);return;}
+  if(['world','insights'].includes(route)&&action==='favorite'&&analyzeEvidence(analysisInput()).some(item=>item.id===value)){
+    const favorites=activeFavorites();
+    if(favorites.has(value)) favorites.delete(value);
+    else favorites.add(value);
+    go(route);return;
+  }
   if (route==='account'&&action.startsWith('cloud-')) {onlineAction(action,value);return;}
   if (route==='echo'&&action.startsWith('echo-')) {
-    if(action==='echo-phase'&&['intro','questions','report','journal'].includes(value)) echo.phase=value;
+    if(action==='echo-phase'&&['intro','questions','report','journal','unique'].includes(value)) echo.phase=value;
     if(action==='echo-back') echo.index=Math.max(0,echo.index-1);
+    if(action==='echo-unique-first'){echo.phase='questions';echo.index=echoQuestions.findIndex(q=>q.group===5);}
     if(action==='echo-remove') {
       openModal('Удалить запись?','<p>Запись будет удалена из открытого дневника.</p>'+modalActions('Удалить'),async()=>{
         echo.journal.splice(Number(value),1);dialog.close();go('echo');

@@ -6,7 +6,7 @@ const script=html.match(/<script id="report-engine">([\s\S]*?)<\/script>/)[1];
 const {analyzeEvidence,rules}=vm.runInNewContext(script+'\n({analyzeEvidence,rules:analysisRules})');
 const input=value=>({value,prompt:'Синтетический вопрос',answer:'Синтетический ответ'});
 const ids=data=>Array.from(analyzeEvidence(data),item=>item.id);
-assert.equal(rules.length,7);
+assert.equal(rules.length,9);
 assert.deepEqual(ids({}),[]);
 assert.deepEqual(ids({interview:{'2-5':input(5)},jealousy:{'feeling-mix':input([0,5])}}),['trust-and-jealousy']);
 assert.deepEqual(ids({interview:{'2-5':input(5)},jealousy:{'feeling-mix':input([6])}}),[]);
@@ -17,4 +17,7 @@ assert.deepEqual(ids({interview:{'6-0':input([2])},jealousy:{'need-space':input(
 assert.deepEqual(ids({interview:{'5-0':input([4]),'3-3':input([2])}}),['pause-talk']);
 assert.deepEqual(ids({jealousy:{'history-prev':input([0])}}),[]);
 assert.deepEqual(ids({echo:[{research:'echo'},{research:'echo'}],jealousy:{'history-prev':input([0])}}),['distinguish-memory','memory-and-current-relationship']);
-console.log('7 rules: missing, edited, calm, mixed, single-module and cross-module cases passed');
+assert.deepEqual(ids({jealousy:{new:input([0]),attention:input([0]),time:input([0])}}),['calm-across-situations']);
+assert.deepEqual(ids({echoQuestions:{'e1-0':input(3),'e2-0':input(3),'e3-0':input(3)}}),['no-association-in-examples']);
+assert.deepEqual(ids({echoQuestions:{'e1-0':input(3),'e2-0':input(4),'e3-0':input(3)}}),[]);
+console.log('9 rules: missing, edited, calm, mixed, single-module and cross-module cases passed');
