@@ -1,0 +1,48 @@
+import os
+from playwright.sync_api import sync_playwright, expect
+base=os.environ.get('DEEPER_TEST_URL','http://127.0.0.1:3003/')
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+    page=browser.new_page(reduced_motion='reduce')
+    page.goto(base)
+    def click(label):
+        page.get_by_role('button',name=label,exact=True).click()
+    click('Отголоски прошлого')
+    click('К вопросам')
+    click('В закладки')
+    expect(page.get_by_role('button',name='Убрать закладку',exact=True)).to_be_visible()
+    page.get_by_label('Знакомо и неприятно').check()
+    click('Дальше')
+    click('Мой внутренний мир')
+    page.locator('[data-action="world-open-bookmark:0"]').click()
+    expect(page.locator('#echo-answer legend')).to_contain_text('одежда')
+    click('Графики и отчёты')
+    expect(page.locator('.heatmap tbody tr')).to_have_count(1)
+    click('Пройти заново')
+    page.locator('dialog').get_by_role('button',name='Начать заново',exact=True).click()
+    page.get_by_label('Не вызывает ассоциации').check()
+    click('Дальше')
+    click('Мой внутренний мир')
+    history=page.get_by_role('heading',name='История прохождений').locator('..')
+    history.locator('summary').click()
+    expect(history.locator('.vertical-comparison')).to_contain_text('Изменились · 1')
+    expect(history).to_contain_text('Раньше: Знакомо и неприятно / Сейчас: Не вызывает ассоциации')
+    panel=page.locator('[data-action="profile:0:interview"]')
+    page.locator('#navigation [data-action="go:interview"]').click()
+    panel.click()
+    page.get_by_label('Как к тебе обращаться?').fill('Независимый профиль')
+    click('Создать')
+    page.evaluate("""() => {
+      profile.answers['3-2']={type:'s',value:1};
+      profile.answers['4-3']={type:'s',value:4};
+      profile.answers['5-2']={type:'s',value:5};
+    }""")
+    click('Графики и отчёты')
+    page.locator('#research-select select').select_option('interview')
+    click('Открыть отчёт')
+    figure=page.locator('.answer-radar').locator('..')
+    expect(figure.locator('ol li')).to_have_count(3)
+    expect(figure).not_to_contain_text('Отказаться от помощи')
+    click('Мой внутренний мир')
+    expect(page.get_by_role('heading',name='История прохождений')).to_have_count(0)
+    print('Bookmarks, independent repeat history, changed answers, heatmap coverage and radar omitting missing answers passed.')

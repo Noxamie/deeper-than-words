@@ -114,6 +114,11 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 .heatmap{border-collapse:collapse;width:100%;font-size:.875rem}
 .heatmap th,.heatmap td{padding:.5rem;border:1px solid var(--control-border);text-align:left}
 .heatmap td{background:color-mix(in srgb,var(--accent) var(--heat),var(--card));font-variant-numeric:tabular-nums}
+.answer-radar{display:block;width:min(100%,280px);margin:auto}
+.vertical-comparison{display:flex;gap:14px;list-style:none;padding:0}
+.vertical-comparison li{display:grid;gap:5px;text-align:center}
+.vertical-track{height:95px;border:1px solid var(--control-border);border-radius:8px;display:flex;align-items:flex-end;overflow:hidden}
+.vertical-track i{display:block;width:100%;background:var(--accent)}
 </style>
 </head>
 <body>
@@ -348,7 +353,7 @@ function jealousyView() {
     (flow.mode === 'solo' ? '' : (flow.person + 1) + '-я очередь · ') + jealousyGroups[question.group] +
     (question.detail ? ' · Уточнение' : '') + '</p><p class="muted small">Вопрос ' + (flow.index + 1) + ' из ' +
     questions.length + ' по текущему маршруту</p>' + progressBar(flow.index, questions.length) +
-    '<form id="jealousy-answer"><fieldset><legend><h2>' + escape(question.prompt) + '</h2></legend>' +
+    (flow.mode==='solo'?bookmarkButton('jealousy',question.id):'')+'<form id="jealousy-answer"><fieldset><legend><h2>' + escape(question.prompt) + '</h2></legend>' +
     options.map((label, index) => option(label, index, 'answer', multiple ? 'checkbox' : 'radio')).join('') +
     jealousySkip.map((label, index) => option(label, index === 0 ? -1 : -2, multiple ? 'skip' : 'answer', 'radio')).join('') +
     '</fieldset><div class="actions"><button type="submit" class="btn primary">Дальше</button>' +
@@ -716,12 +721,125 @@ function worldView() {
     '<section class="panel"><h2>Как связаны мои ответы</h2><p>Здесь появляются сочетания между исследованиями. Для вывода нужны все ответы, предусмотренные правилом.</p>'+
     (links.length?jealousyRenderRows(links.map(item=>[item.title,item.researches.map(id=>researchTitles[id]).join(' ↔ ')])):'')+'</section>'+
     analysisPanels(links)+'<h2>Наблюдения внутри исследований</h2>'+analysisPanels(results.filter(item=>item.researches.length===1))+
-    (activeFavorites().size?'<h2>Избранное</h2>'+analysisPanels(results.filter(item=>activeFavorites().has(item.id))):'');
+    (activeFavorites().size?'<h2>Избранное</h2>'+analysisPanels(results.filter(item=>activeFavorites().has(item.id))):'')+bookmarksView()+runHistoryView();
 }
 function analysisLibrary() {
   return '<section class="panel"><h2>Источники правил анализа</h2><ul>'+Object.values(analysisSources).map(([title,doi,summary])=>
     '<li>'+link('https://doi.org/'+doi,title)+'<p>'+escape(summary)+'</p></li>').join('')+'</ul></section>';
 }
+const savedRuns=new Map();
+const questionBookmarks=new Map();
+function collectionFor(map,fallback) {
+  const owner=profile?.id??null;
+  if(!map.has(owner)) map.set(owner,fallback);
+  return map.get(owner);
+}
+function radarChart() {
+  if(!profile) return '';
+  const axes=[['3-2','Назвать чувство'],['4-3','Попросить о помощи'],['4-10','Отказаться от помощи'],['5-2','Сказать, что задело']]
+    .filter(([id])=>profile.answers[id]?.type==='s').map(([id,label])=>({id,label,value:profile.answers[id].value}));
+  if(axes.length<3) return '';
+  function point(index,radius) {
+    const angle=Math.PI*2*index/axes.length-Math.PI/2;
+    return (140+radius*Math.cos(angle)).toFixed(1)+','+(140+radius*Math.sin(angle)).toFixed(1);
+  }
+  const rings=[1,2,3,4,5].map(level=>'<polygon points="'+axes.map((_,i)=>point(i,20*level)).join(' ')+'" fill="none" stroke="var(--control-border)" stroke-width="1"/>').join('');
+  return '<figure class="panel"><figcaption><strong>Как легко говорить о чувствах и помощи</strong><p class="muted small">Только отвеченные вопросы с общими якорями шкалы: 1 — «Совсем нет», 5 — «В полной мере». Каждая ось показывает один ответ.</p></figcaption>'+
+    '<svg class="answer-radar" viewBox="0 0 280 280" aria-hidden="true">'+rings+
+    '<polygon points="'+axes.map((axis,i)=>point(i,axis.value*20)).join(' ')+'" fill="var(--accent)" fill-opacity=".26" stroke="var(--accent)" stroke-width="3"/>'+
+    axes.map((_,i)=>'<text x="'+point(i,122).split(',')[0]+'" y="'+point(i,122).split(',')[1]+'" text-anchor="middle" dominant-baseline="middle" fill="var(--ink)">'+(i+1)+'</text>').join('')+
+    '</svg><ol>'+axes.map(axis=>'<li>'+escape(axis.label)+' · '+axis.value+' из 5</li>').join('')+'</ol></figure>';
+}
+function currentRows(id) {
+  if(id==='echo'&&moduleOwnerMatches('echo')) return echoPlan().filter(q=>{
+    const value=echo.answers[q.id];
+    return Number.isInteger(value)&&value<(q.subject?q.options.length-1:4);
+  }).map(q=>[q.text,q.options[echo.answers[q.id]]]);
+  if(id==='jealousy'&&moduleOwnerMatches('jealousy')&&jealousyFlow.mode==='solo'&&jealousyFlow.context)
+    return jealousyPlan().filter(q=>jealousyFlow.answers[q.id]?.every(value=>value>=0)).map(q=>[
+      q.prompt,jealousyFlow.answers[q.id].map(i=>jealousyChoices[q.group][i]).join(', ')
+    ]);
+  return researchSections(id).flatMap(section=>section.rows);
+}
+function runHistoryView() {
+  const runs=collectionFor(savedRuns,[]);
+  if(!runs.length) return '';
+  return '<section class="panel"><h2>История прохождений</h2><p>Здесь только исследования, которые ты сам(а) сохранил(а) перед новым прохождением.</p>'+
+    runs.map((run,i)=>{
+      const current=new Map(currentRows(run.research));
+      const common=run.rows.filter(([prompt])=>current.has(prompt));
+      const same=common.filter(([prompt,answer])=>current.get(prompt)===answer).length;
+      const comparison=common.length?'<figure><figcaption>Сравнение с текущими ответами</figcaption><ul class="vertical-comparison">'+
+        [['Совпали',same],['Изменились',common.length-same]].map(([label,count])=>
+          '<li><span class="vertical-track" aria-hidden="true"><i style="height:'+(count/common.length*100)+'%"></i></span><span>'+label+' · '+count+'</span></li>').join('')+
+        '</ul><p class="muted small">Сравниваются только вопросы с ответами в обоих прохождениях. Совпадение означает буквальное равенство.</p></figure>'+
+        jealousyRenderRows(common.filter(([prompt,answer])=>current.get(prompt)!==answer)
+          .map(([prompt,answer])=>[prompt,'Раньше: '+answer+' / Сейчас: '+current.get(prompt)])) :
+        '<p>Пока нет вопросов с содержательными ответами в обоих прохождениях.</p>';
+      return '<details><summary>'+escape(researchTitles[run.research])+' · '+escape(new Date(run.date).toLocaleString('ru-RU'))+'</summary>'+
+        comparison+btn('Убрать из истории','world-remove-run:'+i,'bare')+'</details>';
+    }).join('')+'</section>';
+}
+function repeatResearch(id) {
+  if(!['interview','echo','jealousy'].includes(id)||!currentRows(id).length) return;
+  if(automaticSync?.busy){say('Дождись завершения текущего сохранения.');return;}
+  openModal('Начать новое прохождение?', '<p>Текущие ответы будут очищены в выбранном исследовании. Их можно оставить в истории и сравнить с новыми. Дневник и другие исследования продолжат работать отдельно.</p>'+
+    '<label class="option"><input type="checkbox" name="archive" checked> Сохранить ответы в истории</label>'+modalActions('Начать заново'),async fields=>{
+    stopAutomaticSync();
+    if(fields.has('archive')) {
+      const runs=collectionFor(savedRuns,[]);
+      runs.unshift({research:id,date:new Date().toISOString(),rows:currentRows(id).slice(0,200)});
+      runs.splice(6);
+    }
+    if(id==='interview'&&profile) {
+      Object.assign(profile,{answers:{},cursor:null,section:null,done:false,selection:[]});
+      questionId='';questionSection=null;
+      await updateProfile();
+    }
+    if(id==='echo') Object.assign(echo,{phase:'questions',index:0,answers:{}});
+    if(id==='jealousy') {const context=jealousyFlow.context;jealousyReset();Object.assign(jealousyFlow,{context,mode:'solo',phase:'questions'});}
+    dialog.close();go(id);
+  });
+}
+function bookmarkButton(module,id) {
+  const has=collectionFor(questionBookmarks,[]).some(item=>item.module===module&&item.id===id);
+  return btn(has?'Убрать закладку':'В закладки','question-bookmark:'+module+'~'+id,'bare');
+}
+function lookupBookmark(item) {
+  if(item.module==='interview'&&profile) return itinerary(profile.answers).includes(item.id)?bank[item.id]?.prompt:null;
+  if(item.module==='echo') return echoPlan().find(q=>q.id===item.id)?.text;
+  if(item.module==='jealousy'&&jealousyFlow.mode==='solo'&&jealousyFlow.context) return jealousyPlan().find(q=>q.id===item.id)?.prompt;
+  return null;
+}
+function bookmarksView() {
+  const marks=collectionFor(questionBookmarks,[]);
+  if(!marks.length) return '';
+  return '<section class="panel"><h2>Закладки</h2><ul>'+marks.map((mark,i)=>{
+    const text=lookupBookmark(mark);
+    return '<li>'+(text?btn(text,'world-open-bookmark:'+i):'<span class="muted">Вопрос пока отсутствует в текущем маршруте.</span>')+
+      ' '+btn('Убрать','world-remove-bookmark:'+i,'bare')+'</li>';
+  }).join('')+'</ul></section>';
+}
+function toggleBookmark(module,id) {
+  if(!lookupBookmark({module,id})) return;
+  const marks=collectionFor(questionBookmarks,[]);
+  const i=marks.findIndex(mark=>mark.module===module&&mark.id===id);
+  if(i>=0) marks.splice(i,1);
+  else if(marks.length<40) marks.push({module,id});
+  else {say('Сначала удали одну из старых закладок.');return;}
+  const existing=document.querySelector('[data-action="question-bookmark:'+CSS.escape(module+'~'+id)+'"]');
+  if(existing) existing.textContent=i>=0?'В закладки':'Убрать закладку';
+  say(i>=0?'Закладка удалена.':'Закладка сохранена.');
+}
+function openBookmark(index) {
+  const mark=collectionFor(questionBookmarks,[])[index];
+  if(!mark||!lookupBookmark(mark)) return;
+  if(mark.module==='interview') {questionSection=null;questionId=mark.id;}
+  if(mark.module==='echo') {echo.phase='questions';echo.index=echoPlan().findIndex(q=>q.id===mark.id);}
+  if(mark.module==='jealousy') {jealousyFlow.phase='questions';jealousyFlow.index=jealousyPlan().findIndex(q=>q.id===mark.id);}
+  go(mark.module);
+}
+
 const moduleOwner = {echo:undefined, jealousy:undefined};
 const previousModules = {echo:new Map(),jealousy:new Map()};
 function moduleOwnerMatches(module) { return moduleOwner[module]===(profile?.id??null); }
@@ -901,7 +1019,7 @@ function echoView() {
   const plan=echoPlan();
   const question=plan[echo.index];
   return intro + '<section class="panel narrow"><p class="eyebrow">'+echoGroups[question.group][0]+'</p><p>Вопрос '+(echo.index+1)+' из '+plan.length+' по текущему маршруту</p>'+progressBar(echo.index,plan.length)+
-    '<form id="echo-answer"><fieldset><legend>'+escape(question.text)+'</legend>' + (question.subject ? '<p class="muted small">'+escape(question.subject)+'</p>' : '<p class="muted small">Что вызывает у тебя это сходство?</p>')+
+    bookmarkButton('echo',question.id)+'<form id="echo-answer"><fieldset><legend>'+escape(question.text)+'</legend>' + (question.subject ? '<p class="muted small">'+escape(question.subject)+'</p>' : '<p class="muted small">Что вызывает у тебя это сходство?</p>')+
     question.options.map((label,i)=>'<label class="option"><input type="radio" name="answer" required value="'+i+'"'+(echo.answers[question.id]===i?' checked':'')+'>'+escape(label)+'</label>').join('') +
     '</fieldset><div class="actions"><button class="btn primary">Дальше</button>'+(echo.index?btn('Назад','echo-back','bare'):'')+btn('Личный отчёт','echo-phase:report','bare')+'</div></form></section>';
 }
@@ -993,9 +1111,11 @@ function insightsView() {
   const selector='<form id="research-select" class="panel"><label class="field">Исследование<select name="research">'+Object.entries(researchTitles).map(([id,title])=>
     '<option value="'+id+'"'+(id===selectedResearch?' selected':'')+'>'+title+'</option>').join('')+
     '</select></label><button class="btn">Открыть отчёт</button></form>';
-  if(!sections.length) return intro+selector+notice('<p>Нет доступных ответов для выбранного исследования.</p>');
+  if(!sections.length) return intro+selector+notice('<p>Нет доступных ответов для выбранного исследования.</p>')+
+    (['interview','echo','jealousy'].includes(selectedResearch)&&currentRows(selectedResearch).length?btn('Пройти заново','research-repeat:'+selectedResearch,'bare'):'');
   const filter='<label class="field">Поиск по результатам<input id="search-results" type="search" placeholder="Например, поддержка"></label><p class="muted small" id="search-result-count" role="status"></p>';
-  return intro+selector+filter+researchChart(sections)+researchDetailChart(selectedResearch,sections)+(related.length?'<h2>Что можно заметить</h2>'+analysisPanels(related):'')+renderResearchSections(sections)+
+  const repeat=['interview','echo','jealousy'].includes(selectedResearch)?btn('Пройти заново','research-repeat:'+selectedResearch,'bare'):'';
+  return intro+selector+filter+repeat+(selectedResearch==='interview'?radarChart():'')+researchChart(sections)+researchDetailChart(selectedResearch,sections)+(related.length?'<h2>Что можно заметить</h2>'+analysisPanels(related):'')+renderResearchSections(sections)+
     '<form id="research-export" class="panel"><h2>Собрать отчёт</h2><p>Выбери разделы. Только они попадут в файл или будут отправлены выбранному другу.</p>'+
     sections.map((section,i)=>'<label class="option"><input type="checkbox" name="section" value="'+i+'">'+escape(section.title)+' · '+section.rows.length+'</label>').join('')+
     '<label class="option"><input type="checkbox" name="anonymous"> Анонимный обзор: оставить темы и числа, убрать тексты, названия заметок и комментарии</label>'+
@@ -1436,7 +1556,7 @@ async function onlineAuth(form, mode) {
 }
 function onlineSnapshot() {
   selectModuleOwner('echo');selectModuleOwner('jealousy');
-  return {profile,echo,favorites:[...activeFavorites()],jealousy:jealousyFlow.mode==='solo'?{context:jealousyFlow.context,answers:jealousyFlow.answers,index:jealousyFlow.index}:null};
+  return {profile,echo,favorites:[...activeFavorites()],runs:collectionFor(savedRuns,[]),bookmarks:collectionFor(questionBookmarks,[]),jealousy:jealousyFlow.mode==='solo'?{context:jealousyFlow.context,answers:jealousyFlow.answers,index:jealousyFlow.index}:null};
 }
 function onlineRestore(data) {
   const nextProfile=data.profile?validateProfile(data.profile):null;
@@ -1456,7 +1576,14 @@ function onlineRestore(data) {
     if(safetyBlock){shared=[null,null];sharedLocal=[false,false];resetTalk();}
   }
   selectModuleOwner('echo');selectModuleOwner('jealousy');
-  reportFavorites.set(profile?.id??null,new Set(Array.isArray(data.favorites)?data.favorites.filter(id=>analysisRules.some(rule=>rule.id===id)):[]));
+  const owner=profile?.id??null;
+  const runs=Array.isArray(data.runs)?data.runs.slice(0,6).filter(run=>run&&['interview','echo','jealousy'].includes(run.research)&&
+    typeof run.date==='string'&&Number.isFinite(Date.parse(run.date))&&Array.isArray(run.rows)&&run.rows.length<=200&&
+    run.rows.every(row=>Array.isArray(row)&&row.length===2&&row.every(value=>typeof value==='string'&&value.length<=5000))):[];
+  savedRuns.set(owner,runs);
+  questionBookmarks.set(owner,Array.isArray(data.bookmarks)?data.bookmarks.slice(0,40).filter(mark=>mark&&
+    ['interview','echo','jealousy'].includes(mark.module)&&typeof mark.id==='string'&&/^[a-z0-9:-]{1,80}$/.test(mark.id)):[]);
+  reportFavorites.set(owner,new Set(Array.isArray(data.favorites)?data.favorites.filter(id=>analysisRules.some(rule=>rule.id===id)):[]));
   echo={phase:'intro',index:0,answers:{},journal:nextEcho.journal.map(entry=>Object.fromEntries(['category',...echoFields.map(([key])=>key)].map(key=>[key,entry[key]])))};
   for(const q of echoQuestions) {
     const value=nextEcho.answers[q.id];
@@ -1550,7 +1677,7 @@ function onlineAction(action,value) {
     if(action==='cloud-logout') {
       stopAutomaticSync();
       try {await cloudRequest('/auth/v1/logout?scope=local',{method:'POST'});} catch { /* Always clear this device. */ }
-      roundDrafts.clear();reportFavorites.clear();
+      roundDrafts.clear();reportFavorites.clear();savedRuns.clear();questionBookmarks.clear();
       Object.assign(online,{session:null,member:null,friends:[],reports:[],rounds:[],version:null});
       leaveProfile();jealousyReset();echo={phase:'intro',index:0,answers:{},journal:[]};
       for(const module of ['echo','jealousy']) {previousModules[module].clear();moduleOwner[module]=undefined;}
@@ -1975,7 +2102,7 @@ function questionView(){
   } else {
     field='<label class="field">Твой ответ<textarea name="text" maxlength="1600" placeholder="Можно ответить в нескольких словах">'+escape(answer?.type==='o'?answer.value:'')+'</textarea></label>';
   }
-  return '<div class="narrow">'+btn('К темам','chapters','bare','back')+'<div class="panel"><div class="row"><p class="eyebrow">'+escape(chapters[q.section].title)+'</p><span class="small muted">'+(index+1)+' / '+ids.length+'</span></div>'+progressBar(index+1,ids.length)+'<form id="question-form"><h1 style="font-size:clamp(26px,4vw,43px);margin-top:20px">'+escape(q.prompt)+'</h1><p class="small muted">'+(q.id.startsWith('f')?'Уточняющий вопрос · ':'Авторский вопрос · ')+(q.kind==='m'?'Можно выбрать несколько ответов':q.kind==='s'?'Выбери число от 1 до 5':'Можно пропустить')+'</p>'+field+
+  return '<div class="narrow">'+btn('К темам','chapters','bare','back')+'<div class="panel"><div class="row"><p class="eyebrow">'+escape(chapters[q.section].title)+'</p><span class="small muted">'+(index+1)+' / '+ids.length+'</span></div>'+progressBar(index+1,ids.length)+bookmarkButton('interview',q.id)+'<form id="question-form"><h1 style="font-size:clamp(26px,4vw,43px);margin-top:20px">'+escape(q.prompt)+'</h1><p class="small muted">'+(q.id.startsWith('f')?'Уточняющий вопрос · ':'Авторский вопрос · ')+(q.kind==='m'?'Можно выбрать несколько ответов':q.kind==='s'?'Выбери число от 1 до 5':'Можно пропустить')+'</p>'+field+
     '<label class="field">Особый ответ<select name="skip"><option value="">Выбрать при необходимости</option>'+special.map(value=>'<option '+(answer?.type==='skip'&&answer.value===value?'selected':'')+'>'+value+'</option>').join('')+'</select></label><div class="row" style="margin-top:19px"><div class="actions">'+(index?btn('Назад','previous','bare','back'):'')+btn('Пауза','pause','bare')+'</div><div class="actions">'+btn('Пропустить','skip','bare')+'<button class="btn primary" type="submit">Дальше '+icon('arrow')+'</button></div></div></form></div></div>';
 }
 function startSection(section){
@@ -2394,6 +2521,20 @@ document.addEventListener('click',event=>{
   if(!button||working) return;
   const [action,value,destination]=button.dataset.action.split(':');
   if(route==='world'&&action==='world-backup'){bundleBackup(value);return;}
+  if(route==='insights'&&action==='research-repeat'){repeatResearch(value);return;}
+  if(['interview','echo','jealousy'].includes(route)&&action==='question-bookmark'){
+    const [module,id]=button.dataset.action.slice('question-bookmark:'.length).split('~');
+    if(module===route) toggleBookmark(module,id);
+    return;
+  }
+  if(route==='world'&&action==='world-open-bookmark'){openBookmark(Number(value));return;}
+  if(route==='world'&&action==='world-remove-bookmark'){collectionFor(questionBookmarks,[]).splice(Number(value),1);go('world');return;}
+  if(route==='world'&&action==='world-remove-run'){
+    openModal('Убрать сохранённое прохождение?', '<p>Из истории будет удалена только выбранная запись.</p>'+modalActions('Убрать'), async()=>{
+      collectionFor(savedRuns,[]).splice(Number(value),1);dialog.close();go('world');
+    });
+    return;
+  }
   if(['world','insights'].includes(route)&&action==='favorite'&&analyzeEvidence(analysisInput()).some(item=>item.id===value)){
     const favorites=activeFavorites();
     if(favorites.has(value)) favorites.delete(value);
