@@ -3,3 +3,6 @@
 *.deeper
 *.pem
 __pycache__/
+
+# Local test account credentials
+.env.test
