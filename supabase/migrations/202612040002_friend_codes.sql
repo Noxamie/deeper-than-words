@@ -54,6 +54,8 @@ begin
   if not coalesce(deeper_internal.allow_code_operation(me,'request',5,interval '15 minutes'),false) then
     return 'limited';
   end if;
+  if p_code is null or char_length(p_code)>80 then return 'invalid'; end if;
+  if not exists(select 1 from public.member_profiles where user_id=me) then return 'invalid'; end if;
   normalized := regexp_replace(lower(btrim(p_code)),'[-[:space:]]','','g');
   if normalized is null or normalized !~ '^([0-9a-f]{16}|[0-9a-f]{32})$' then return 'invalid'; end if;
   select user_id into target from public.member_profiles where friend_code=normalized;

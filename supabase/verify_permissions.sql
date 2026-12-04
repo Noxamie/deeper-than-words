@@ -71,3 +71,32 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 reset role;
+
+-- Audit account-data erasure with real fixture relationships and history, using
+-- a transaction so the other assertions can still be inspected afterward.
+begin;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+select public.open_shared_round('00000000-0000-0000-0000-000000000003','family') as round \gset
+select public.save_snapshot(
+  (select version from public.research_snapshots),
+  '{"format":"deeper-words","version":1,"purpose":"sync","salt":"test","iv":"test","data":"next-version"}'
+);
+do $$ begin
+  if (select count(*) from public.research_snapshot_history)<>1 then raise exception 'Missing prior version'; end if;
+  perform 1 from public.shared_round_answers;
+  raise exception 'Authenticated role can read raw round table';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+delete from auth.users where id='00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if exists(select from public.member_profiles where user_id='00000000-0000-0000-0000-000000000001')
+    or exists(select from public.research_snapshots)
+    or exists(select from public.research_snapshot_history)
+    or exists(select from public.shared_rounds)
+    or exists(select from public.friendships)
+    or exists(select from deeper_internal.friend_code_limits where user_id='00000000-0000-0000-0000-000000000001')
+  then raise exception 'Account deletion left linked data'; end if;
+end $$;
+rollback;
