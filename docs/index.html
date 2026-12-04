@@ -3888,7 +3888,7 @@ function closeCards() {
       '</div><div><h2>'+escape(friend.display_name)+'</h2><p class="muted">Доступно: '+incoming.length+' · Общих: '+mutual.length+'</p>'+
       (incoming.length?'<p>'+escape(catalogById[incoming[0].study].title)+' · '+escape(dateTimeLabel(incoming[0].published_at))+'</p>':'<p>Пока нет доступных исследований.</p>')+
       '<div class="actions">'+btn('Открыть профиль','close-person:'+friend.friend_id,'primary')+
-      btn('Настроить доступ','close-access:'+friend.friend_id)+'</div></div></article>';
+      (closeAvailable()?btn('Настроить доступ','close-access:'+friend.friend_id):'')+'</div></div></article>';
   }).join('')+'</div>';
 }
 function closeFeed() {
@@ -3942,7 +3942,12 @@ function closeStudyView(friend) {
 function closeNetworkView() {
   const intro=heading('Близкие люди','Профили открываются только по разрешению владельца.');
   if(!online.session)return intro+btn('Войти в аккаунт','go:account','primary');
-  if(!closeAvailable())return intro+closeCards()+notice('<p>Доступ к публикациям сейчас выключен.</p>')+btn('Добавить близкого по коду','go:account');
+  if(!closeAvailable()){
+    const person=closePerson(closeNetwork.friend);
+    const unavailable=notice('<p>Доступ к публикациям сейчас выключен.</p>');
+    return person?btn('Все близкие люди','close-list','bare')+heading(escape(person.display_name),'Внутренний мир')+unavailable:
+      intro+closeCards()+unavailable+btn('Добавить близкого по коду','go:account');
+  }
   if(closeNetwork.loading)return intro+'<p role="status">Проверяем доступ…</p>';
   if(closeNetwork.error)return intro+notice('<p>'+escape(closeNetwork.error)+'</p>')+btn('Повторить','close-refresh');
   const person=closePerson(closeNetwork.friend);
@@ -4155,7 +4160,7 @@ function closeNetworkAction(action,value) {
     closeNetwork.study=['close-study','close-feed-study'].includes(action)&&Object.hasOwn(catalogById,value)?value:null;
     closeNetwork.tab='result';
   }
-  refreshCloseNetwork();
+  if(closeAvailable())refreshCloseNetwork();else render();
 }
 
 function accountView() {

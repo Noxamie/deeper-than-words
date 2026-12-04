@@ -82,6 +82,7 @@ with sync_playwright() as pw:
     dialog.get_by_role('checkbox').check()
     button(dialog,'Подтвердить').click()
     expect(dialog).not_to_be_visible()
+    stale=a.evaluate("cloudRequest('/rest/v1/research_snapshots?select=version,data').then(rows=>rows[0])")
     nav(a,'my-data')
     a.locator('#study-reset select').select_option('personality')
     a.locator('#study-reset button').click()
@@ -92,6 +93,9 @@ with sync_playwright() as pw:
     assert a.evaluate("catalogSections(catalogById.personality).length") == 0
     assert a.evaluate("cloudRequest('/rest/v1/research_snapshots?select=version')")==[]
     assert a.evaluate("cloudRequest('/rest/v1/research_snapshot_history?select=version')")==[]
+    assert a.evaluate('''stale=>cloudRpc('save_snapshot',{p_version:stale.version,p_data:stale.data})
+        .then(()=>false,error=>error.message.includes('На другом устройстве'))''',stale)
+    assert a.evaluate("cloudRequest('/rest/v1/research_snapshots?select=version')")==[]
     assert a.evaluate("cloudRequest('/rest/v1/member_profiles?select=user_id').then(rows=>rows[0].user_id)")==identity
     assert a.evaluate("cloudRpc('list_friends').then(rows=>rows.filter(r=>r.accepted).length)")==1
     assert b.evaluate("cloudRpc('list_friends').then(rows=>rows.filter(r=>r.accepted).length)")==1

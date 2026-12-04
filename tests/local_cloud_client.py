@@ -13,6 +13,7 @@ CLOUD = 'https://deepertest.supabase.co'
 PASSWORD = secrets.token_urlsafe(24)
 ENCRYPTION = secrets.token_urlsafe(24)
 nonce = str(time.time_ns())
+local_transport = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 def forward(route):
     request = route.request
@@ -30,10 +31,13 @@ def forward(route):
     local_url = f'http://127.0.0.1:{port}{path}' + (f'?{url.query}' if url.query else '')
     headers = {key: value for key, value in request.headers.items() if key.lower() in ('authorization', 'content-type')}
     try:
-        reply = urllib.request.urlopen(urllib.request.Request(
-            local_url, method=request.method, data=request.post_data_buffer, headers=headers), timeout=5)
+        reply = local_transport.open(urllib.request.Request(
+            local_url, method=request.method, data=request.post_data_buffer, headers=headers), timeout=20)
     except urllib.error.HTTPError as error:
         reply = error
+    except (TimeoutError, urllib.error.URLError):
+        route.fulfill(status=503, headers=cors, json={'message': 'Isolated test backend unavailable'})
+        return
     with reply:
         cache=reply.headers.get('Cache-Control')
         if cache:cors['Cache-Control']=cache

@@ -193,5 +193,9 @@ with sync_playwright() as pw:
         box.locator('button[type=submit]').click()
     expect(a.locator('li').filter(has_text='Учебный В')).to_have_count(0)
     assert read(c,aid)==[]
+    b.evaluate("online.config.researchEnabled=false")
+    open_other(b,'Учебный А')
+    expect(b.get_by_text('Доступ к публикациям сейчас выключен.',exact=True)).to_be_visible()
+    assert b.locator('[data-action^="close-study:"]').count()==0
     assert not errors,errors
     print('Closed defaults, directed grants, automatic publication and pair report, answer scope, versions, revocation and friendship deletion passed.')
