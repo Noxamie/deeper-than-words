@@ -73,7 +73,7 @@ def data(page, study):
 def pdf(page, name, vector=True):
     report=page.locator('#print-report')
     if vector:
-        expect(report.locator('svg circle[stroke-dasharray]').first).to_be_attached()
+        expect(report.locator('svg circle[stroke-dasharray],.score-bars .research-track,svg polygon').first).to_be_attached()
     target=ROOT/name
     page.pdf(path=target,print_background=True)
     words=subprocess.check_output(['pdftotext',str(target),'-'],text=True)
@@ -132,9 +132,19 @@ with sync_playwright() as pw:
             total=sum(count for _,count in group['items'])
             assert total>=group['answered']>0
             if group['unit']=='ответы':assert total==group['answered']
+        # Scenario wording is available through the detail and export routes.
+        visible=a.locator('.score-report').inner_text()
+        assert 'Выборы в жизненных ситуациях' not in visible
+        for metric in sample['metrics']:
+            for entry in metric['entries']:
+                assert entry['prompt'] not in visible,study
+        assert not a.locator('.score-evidence').first.get_attribute('open')
+        check=a.evaluate('''id=>personalScoring(catalogById[id]).distributions.filter(g=>g.title!=='Выборы в жизненных ситуациях').map(g=>scoreUsesBars(g))
+        ''',study)
+        assert a.locator('.score-bars').count()==check.count(True),study
         arcs=a.locator('.score-donut svg').evaluate_all("""svgs=>svgs.map(svg=>Array.from(svg.querySelectorAll('circle'),
             arc=>Number(arc.getAttribute('stroke-dasharray').split(' ')[0])).reduce((x,y)=>x+y,0))""")
-        assert len(arcs)==len(sample['groups']) and all(abs(n-100)<.0001 for n in arcs),(study,arcs)
+        assert len(arcs)==check.count(False) and all(abs(n-100)<.0001 for n in arcs),(study,arcs)
         fill(a,study,1)
         low=data(a,study)
         fill(a,study,5)
@@ -159,6 +169,7 @@ with sync_playwright() as pw:
     fill(a,'personality',1)
     a.evaluate("""()=>collectionFor(savedRuns,[]).unshift({research:'study-personality',date:'2026-10-01',rows:currentRows('study-personality')})""")
     fill(a,'personality',5)
+    a.get_by_text('Почему получился такой вывод',exact=True).click()
     expect(a.get_by_text('Повторные прохождения · Интерес к общению',exact=True)).to_be_visible()
     fill(a,'childhood',5)
     fill(a,'self',5)
@@ -171,12 +182,36 @@ with sync_playwright() as pw:
         ('personality',5,'02-личность-общение.pdf','Активное общение и инициатива'),
         ('jealousy',5,'03-ревность.pdf','Отмеченные чувства'),
         ('echo',1,'04-ассоциации.pdf','Оттенки и отсутствие ассоциаций'),
-        ('thinking',5,'05-проверка-выводов.pdf','Проверка выводов в практических задачах')]
+        ('thinking',5,'05-проверка-выводов.pdf','Проверка выводов в практических задачах'),
+        ('attachment',5,'08-доверие.pdf','Доверие обещаниям')]
     for study,level,name,word in items:
         fill(a,study,level)
         button(a,'Сохранить отчёт в PDF').click()
-        assert word in ' '.join(pdf(a,name).split()),name
+        words=' '.join(pdf(a,name).split())
+        assert word in words,name
+        assert 'Почему получился такой вывод' not in words
+        assert 'Что это может означать в жизни' in words
+        for metric in data(a,study)['metrics']:
+            for entry in metric['entries']:
+                assert entry['prompt'] not in words,(study,entry['id'])
+        if study in {'jealousy','attachment','personality'} and (study!='personality' or level==5):
+            a.locator('.score-report').screenshot(path=ROOT/(study+'-desktop.png'))
         a.evaluate("document.getElementById('print-report')?.remove()")
+    for width in [390,768,1280]:
+        a.set_viewport_size({'width':width,'height':920})
+        for study in ['jealousy','attachment','personality']:
+            fill(a,study,5,seed=SEED)
+            geometry=a.locator('.score-report').evaluate('''node=>{
+              const grids=[...node.querySelectorAll('.score-grid,.score-rings')];
+              return {grids:grids.map(grid=>({cols:getComputedStyle(grid).gridTemplateColumns.split(' ').length,width:grid.clientWidth})),
+                overflow:node.scrollWidth>node.clientWidth+1,
+                documentOverflow:document.documentElement.scrollWidth>innerWidth};
+            }''')
+            assert not geometry['overflow'] and not geometry['documentOverflow'],(width,study,geometry)
+            assert all(item['cols']==(2 if item['width']>=570 else 1) for item in geometry['grids']),geometry
+            if width==390 and study=='jealousy':
+                a.locator('.score-report').screenshot(path=ROOT/'jealousy-mobile.png')
+    a.set_viewport_size({'width':1280,'height':920})
     fill(a,'personality',5)
     with a.expect_download() as card:
         button(a, 'Скачать карточку результата').click()
@@ -206,7 +241,7 @@ with sync_playwright() as pw:
     received=b.locator('details').filter(has=b.locator('summary').get_by_text('Личностные особенности и потребность в общении · получено · Fictional A',exact=True))
     received.locator('summary').click()
     expect(received.locator('.score-ring')).to_have_count(4)
-    expect(received.locator('.score-donut')).to_have_count(1)
+    expect(received.locator('.score-bars')).to_have_count(1)
     expect(received).not_to_contain_text(MARKER)
     share(b,'personality','Fictional A',parts)
     nav(a,'account')
@@ -246,4 +281,4 @@ with sync_playwright() as pw:
       return online.reports.every(report=>report.title!==catalogById.conflict.title);
     }""")
     assert not errors,errors
-    print('16 seeded and opposite profiles, missing/reversed/edited scores, chart arcs, history, portrait, selective sharing, and seven PDFs passed.')
+    print('16 seeded and opposite profiles, missing/reversed/edited scores, chart arcs, history, portrait, selective sharing, and eight PDFs passed.')

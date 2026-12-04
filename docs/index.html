@@ -131,31 +131,55 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 .score-hero{border:1px solid var(--stroke);border-radius:1.35rem;padding:clamp(1.05rem,3vw,2.4rem);background:linear-gradient(135deg,var(--card),var(--card2));margin:1rem 0}
 .score-hero h2{color:var(--muted);font:600 .94rem/1.5 system-ui;margin:0 0 .45rem}
 .score-headline{font:500 clamp(1.7rem,4vw,2.7rem)/1.16 var(--display);margin:.3rem 0;max-width:28ch;overflow-wrap:anywhere}
-.score-rings,.score-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.9rem;margin:1rem 0}
-.score-rings{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
-.score-ring,.score-figure{margin:0;padding:1rem;border-radius:1rem;border:1px solid var(--stroke);background:var(--card);overflow-wrap:anywhere;min-width:0}
-.score-ring{text-align:center}.score-ring svg{width:7.2rem;display:block;margin:auto}.score-ring figcaption>span,.score-ring small{display:block;margin-top:.3rem}
-.score-ring small{color:var(--muted);font-size:.83rem}.score-figure figcaption p{color:var(--muted);font-size:.88rem;margin:.5rem 0}
-.score-donut{display:grid;grid-template-columns:minmax(5.5rem,8rem) minmax(0,1fr);align-items:start;gap:.8rem;margin-block:.6rem}
-.score-donut svg{width:100%;margin:auto}.score-donut ul,.score-columns{padding:0;list-style:none;margin:0}
-.score-donut li{display:grid;grid-template-columns:.7rem minmax(0,1fr) auto;align-items:baseline;gap:.4rem;font-size:.86rem;padding:.23rem 0}
-.score-dot{display:inline-block;width:.62rem;height:.62rem;border-radius:50%;background:var(--swatch)}
-.score-summary,.score-copy p{font-size:1rem;max-width:75ch}.score-reading{padding:.75rem 0;border-bottom:1px solid var(--stroke)}.score-reading h4{font-size:1rem;margin:0}
+.score-report,.score-grid,.score-rings{min-width:0}
+.score-layout{container-type:inline-size}
+.score-grid,.score-rings{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;margin:1rem 0}
+@container (min-width:570px){.score-grid,.score-rings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.score-ring,.score-figure{margin:0;padding:clamp(1rem,2cqw,1.5rem);border-radius:1rem;border:1px solid var(--stroke);background:var(--card);overflow-wrap:anywhere;min-width:0}
+.score-ring{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.9rem;align-items:start}
+.score-ring svg{width:100%;display:block}
+.score-ring figcaption>strong{display:block;font-size:1rem;line-height:1.35}
+.score-ring figcaption p{margin:.45rem 0 0;font-size:.94rem}
+.score-ring figcaption .score-level{display:block;color:var(--accent);font-weight:650;margin-top:.25rem}
+.score-ring small{display:block;color:var(--muted);font-size:.83rem;margin-top:.4rem}
+.score-figure figcaption strong{font-size:1.05rem}
+.score-figure figcaption p{color:var(--muted);font-size:.9rem;margin:.5rem 0}
+.score-donut{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;margin-block:.6rem}
+.score-donut svg{display:block;width:min(100%,13rem);margin:auto}
+.score-donut ul,.score-columns,.score-bars{padding:0;list-style:none;margin:0}
+.score-donut li,.score-bars li{display:grid;grid-template-columns:.75rem minmax(0,1fr) auto;align-items:baseline;gap:.45rem;font-size:.9rem;padding:.25rem 0}
+.score-bars li{grid-template-columns:minmax(0,1fr) auto;gap:.3rem .6rem}
+.score-bars .research-track{grid-column:1/-1;margin-block:0 .45rem}
+.score-dot{display:inline-block;width:.65rem;height:.65rem;border-radius:50%;background:var(--swatch)}
+.score-summary,.score-copy p{font-size:1rem;max-width:70ch;text-wrap:pretty}
+.score-summary{margin:1rem 0 0}
+.score-study{color:var(--muted);font-size:1rem;margin:.5rem 0}
+.score-detail-list{display:grid;gap:.6rem;margin:0}
+.score-detail-list>div{border-top:1px solid var(--stroke);padding-top:.6rem}
+.score-detail-list dt{font-weight:650;margin-bottom:.3rem}
+.score-detail-list dd{margin:0;max-width:70ch}
+.score-report h3{margin-block:1.25rem .55rem}
+.score-report .score-copy h3:first-child{margin-top:0}
+.score-evidence{margin-block:1rem}
 .score-columns{display:grid;grid-template-columns:repeat(var(--columns),minmax(5.2rem,1fr));gap:.75rem;overflow:auto;text-align:center;padding-bottom:.3rem}
 .score-columns li{display:grid;align-content:start;justify-items:center;gap:.25rem;font-size:.83rem}.score-column{display:flex;align-items:end;justify-content:center;gap:4px;width:100%;height:7rem;border-bottom:1px solid var(--control-border)}
 .score-column i{background:#788FC0;width:1.3rem;border-radius:4px 4px 0 0}.score-paired i+ i{background:repeating-linear-gradient(45deg,#946EAA 0 4px,#D2C0E3 4px 7px)}
 .score-preview fieldset{margin-block:1rem}.score-copy{white-space:normal}.score-text{white-space:pre-line}
 .score-figure:focus-within,.score-ring:focus-within{outline:2px solid var(--accent)}
-@media(max-width:480px){.score-donut{grid-template-columns:1fr}.score-donut svg{width:7rem}}
+
 @media print{
   #print-report{--ink:#202B40;--muted:#354C70;--card:white;--card2:#E9EEF8;--stroke:#B2BED2}
   #print-report .score-ring,#print-report .score-figure{break-inside:avoid}
   #print-report .score-hero,#print-report .score-column,#print-report .score-donut svg,#print-report .score-dot{print-color-adjust:exact}
   #print-report .score-hero{padding:10pt}#print-report .score-headline{font-size:21pt;color:#202B40}
-  #print-report .score-report{animation:none}#print-report .score-copy{break-inside:auto}
+  #print-report .score-report{animation:none}#print-report .score-print-brand{color:#354C70;font-weight:650}#print-report .score-copy{break-inside:auto}
   #print-report .score-copy .score-reading{break-inside:avoid}
   #print-report .score-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #print-report .score-rings{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #print-report .score-rings{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #print-report .score-layout{container-type:normal}
+  #print-report .score-ring{grid-template-columns:3.8rem minmax(0,1fr);padding:8pt;gap:7pt}
+  #print-report .score-donut svg{max-width:9rem}
+  #print-report .score-bars .research-track i{print-color-adjust:exact}
   #print-report .pair-report .panel{break-inside:auto}
 }
 </style>
@@ -1514,7 +1538,7 @@ function reportProjection(sections,mode,comment,observationId){
   return [];
 }
 function sharedSectionsView(sections) {
-  return sections.map(section=>section.kind==='score-metric'||section.kind==='score-donut'?scoreSectionView(section):
+  return sections.map(section=>section.kind==='score-metric'||section.kind==='score-donut'?'<div class="score-layout">'+scoreSectionView(section)+'</div>':
     section.kind==='chart'?labeledChart(section.title,'Показаны только количества выбранных записей.',
     section.rows.filter(([,value])=>/^\d{1,4}$/.test(value)).map(([label,value])=>[label,Number(value)])):
     renderResearchSections([section])).join('');
@@ -1973,42 +1997,80 @@ function scoreValue(metric) {
   if(type==='tasks')return stats.sum+' из '+stats.count;
   return scoreNumber(stats.average)+' из '+max;
 }
+function scoreLevel(metric) {
+  const {level,count,sum}=metric.stats;
+  if(count===1)return 'Одна ситуация';
+  if(metric.type==='tasks')return sum===count?'Уверенная проверка':sum?'Разные стратегии':'Косвенные признаки';
+  return {low:'Слабая выраженность',middle:'Умеренная выраженность',high:'Выражено заметно',mixed:'Зависит от ситуации'}[level];
+}
+const scoreMiddle={
+ react:'Напряжение может появляться в отдельных ситуациях. Его сила зависит от того, насколько понятно, что происходит.',
+ thought:'Сравнение и сомнения могут возникать время от времени, особенно когда неясно, насколько ты значим(а) для другого человека.',
+ loss:'Страх отдаления может усиливаться при неопределённости. В ясной ситуации он может почти не мешать общению.',
+ control:'В тревоге иногда хочется узнать больше или повлиять на ситуацию. Само желание ничего не говорит о том, что ты сделаешь.',
+ promise:'Доверие к обещаниям может зависеть от того, насколько понятен план и насколько близкий человек последователен.',
+ opening:'Готовность делиться личным может меняться в зависимости от темы, момента и того, как собеседник тебя встречает.',
+ uncertainty:'Ясность помогает чувствовать себя спокойнее. При неполной информации напряжение может появляться, но не всегда выходит на первый план.',
+ extra:'Общение и время наедине могут по-разному восстанавливать силы. Роль играют компания и обстановка.',
+ novel:'Интерес к новому может сочетаться с потребностью сначала понять, что тебя ждёт.',
+ consider:'Внимание к чужой точке зрения может меняться в зависимости от темы и того, насколько важны собственные интересы.',
+ organize:'Планирование может быть полезным в одних задачах, а в других удобнее подстраиваться по ходу.',
+ negative:'После неожиданностей иногда нужно время, чтобы переключиться. Продолжительность реакции может зависеть от нагрузки.',
+ autonomy:'Самостоятельность важна в некоторых решениях, а в других может быть удобно разделить выбор.',
+ kind:'Отношение к себе после ошибки может зависеть от её последствий и от того, как о ней говорят.'
+};
+function scoreLabel(metric) {
+  return {react:'Эмоциональная ревность в ситуациях',thought:'Когнитивная ревность'}[metric.id]??metric.label;
+}
+const scoreMixed={
+  react:'Одни ситуации почти не задевают, а другие вызывают заметное напряжение.',
+  thought:'В одних обстоятельствах сравнение или сомнения возникают легко, в других почти не появляются.',
+  promise:'Доверие к обещаниям зависит от контекста и может заметно меняться.',
+  extra:'В одних обстоятельствах больше заряжает общение, в других — время наедине.'
+};
 function scoreReading(metric) {
   if(!metric.stats)return 'Пока мало ответов';
-  const {level,count}=metric.stats;
-  const {label}=metric;
-  if(count===1)return 'Одна ситуация · '+metric.entries[0].answer;
-  if(metric.type==='tasks'){
-    if(metric.stats.sum===0)return metric.low;
-    if(metric.stats.sum===count)return metric.high;
-    return 'В задачах чередуются способы проверки';
-  }
+  const {level,count,sum}=metric.stats;
+  if(count===1)return level==='high'?metric.high:level==='low'?metric.low:
+    'По этой ситуации ответ находится между крайними вариантами.';
+  if(metric.type==='tasks')return sum===count?metric.high:sum===0?metric.low:
+    'В одних задачах ты выбираешь прямую проверку, в других опираешься на косвенные признаки.';
   if(level==='high')return metric.high;
   if(level==='low')return metric.low;
-  if(level==='mixed')return label+' заметно меняется от ситуации к ситуации';
-  return label+' проявляется неоднозначно или близко к середине вариантов';
+  if(level==='mixed')return scoreMixed[metric.id]??(scoreLabel(metric)+' · выраженность заметно меняется от ситуации к ситуации');
+  return scoreMiddle[metric.id]??'По этому показателю ответы находятся между крайними вариантами. В повседневной жизни многое может зависеть от условий.';
 }
 const scoringColors=['#647EA8','#8075AA','#527E96','#946E8C','#66799A','#6D8095'];
 function scoreRing(metric,reading=scoreReading(metric)) {
   const {stats,min,max,type}=metric;
   const value=type==='tasks'?stats.average:(stats.average-min)/(max-min);
-  const title=metric.label+' · '+scoreValue(metric);
+  const title=scoreLabel(metric)+' · '+scoreValue(metric);
   return '<figure class="score-ring"><svg viewBox="0 0 124 124" role="img" aria-label="'+escape(title)+'"><title>'+escape(title)+'</title>'+
     '<circle cx="62" cy="62" r="48" stroke="#BBC8D9" stroke-opacity=".33" stroke-width="9" fill="none"/>'+
     '<circle cx="62" cy="62" r="48" stroke="#788FC0" stroke-width="9" stroke-linecap="round" fill="none" pathLength="100" stroke-dasharray="'+
     (value*100).toFixed(3)+' 100" transform="rotate(-90 62 62)"'+(value===0?' opacity="0"':'')+'/>'+
     '<text x="62" y="64" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="16" font-weight="680">'+escape(scoreValue(metric))+'</text></svg>'+
-    '<figcaption><strong>'+escape(metric.label)+'</strong><span>'+escape(reading)+'</span><small>'+stats.count+' из '+stats.total+
-    ' вопросов · '+(type==='tasks'?'решённые задачи':'описательный балл')+'</small></figcaption></figure>';
+    '<figcaption><strong>'+escape(scoreLabel(metric))+'</strong><span class="score-level">'+escape(scoreLevel(metric))+'</span><p>'+
+    escape(scoreSentence(reading))+'</p></figcaption></figure>';
+}
+function scoreUsesBars(group) {
+  return group.items.length>6||group.items.some(([label])=>label.length>65);
 }
 function scoreDonut(group) {
   const total=group.items.reduce((sum,[,n])=>sum+n,0);
   const pie=group.unit==='отмеченные варианты';
   const geometry=pie?'r="30" stroke-width="60"':'r="53" stroke-width="22"';
+  const caption=pie?'Количество отметок по вариантам. В одном вопросе можно было выбрать несколько.':'Количество ответов по вариантам.';
+  const title='<figure class="score-figure"><figcaption><strong>'+escape(group.title)+'</strong><p>'+caption+'</p></figcaption>';
+  if(scoreUsesBars(group)) {
+    const max=Math.max(...group.items.map(([,value])=>value));
+    return title+'<ul class="score-bars">'+group.items.map(([label,count])=>
+      '<li><span>'+escape(label)+'</span><strong>'+count+'</strong><span class="research-track" aria-hidden="true"><i style="width:'+
+      (count/max*100)+'%"></i></span></li>').join('')+'</ul><p class="muted small">Всего '+total+
+      (pie?' отмеченных вариантов.':' ответов.')+'</p></figure>';
+  }
   let offset=0;
-  return '<figure class="score-figure"><figcaption><strong>'+escape(group.title)+'</strong><p>'+
-    (group.unit==='отмеченные варианты'?'Знаменатель — все выбранные варианты. В одном вопросе можно было выбрать несколько.':'Каждая часть — ответы одной категории. Один ответ на вопрос.')+
-    '</p></figcaption><div class="score-donut"><svg viewBox="0 0 140 140" role="img" aria-label="'+escape(group.title)+'">'+
+  return title+'<div class="score-donut"><svg viewBox="0 0 140 140" role="img" aria-label="'+escape(group.title)+'">'+
     group.items.map(([label,count],i)=>{
       const start=offset;
       offset+=count/total*100;
@@ -2045,48 +2107,70 @@ function scoreHistory(result) {
       'Сравниваются только одинаковые вопросы с ответами. Для заданий сравнивается доля ответов с непосредственной проверкой.'):'';
   }).join('');
 }
-function evidenceSentence(metric) {
-  const sorted=[...metric.entries].sort((a,b)=>a.value-b.value);
-  const sample=sorted.length>1?[sorted[0],sorted.at(-1)]:sorted;
-  return sample.map(item=>'«'+item.prompt+'» — «'+item.answer+'»').join('; ')+'.';
+function scoreSentence(text) {
+  return /[.!?]$/.test(text)?text:text+'.';
 }
+const scoreMeaning={
+ react:{
+   low:'Неопределённость или внимание к другим людям в описанных ситуациях обычно не выбивают тебя из равновесия.',
+   high:'Когда трудно понять своё место в отношениях, эмоциональная реакция может быть сильной даже до того, как станет ясно, что произошло.'
+ },
+ promise:{
+   low:'Тебе может быть проще опираться на ясные договорённости и опыт их выполнения. Одних заверений иногда недостаточно, чтобы снять сомнения.',
+   high:'Если близкий человек ясно говорит, что собирается сделать, тебе обычно легче дать ему время и дождаться этого.'
+ },
+ extra:{
+   low:'В новом кругу может быть комфортнее сначала освоиться. После насыщенного общения собственный ритм помогает восстановиться.',
+   high:'Знакомства и участие в разговоре могут давать энергию. В новой группе тебе часто проще самому начать контакт.'
+ }
+};
 function scoreInsight(result) {
   const {study,metrics,distributions}=result;
   const scored=metrics.filter(metric=>metric.stats);
-  const clear=scored.filter(metric=>metric.stats.count>1);
-  const order=[...clear].sort((a,b)=>{
-    const strength=m=>m.stats.mixed?1:Math.abs((m.stats.average-m.min)/(m.max-m.min)-.5);
+  const focus={jealousy:'react',attachment:'promise',personality:'extra'}[study.id];
+  const order=scored.filter(metric=>metric.stats.count>1).sort((a,b)=>{
+    const strength=m=>m.id===focus?2:m.stats.mixed?1:Math.abs((m.stats.average-m.min)/(m.max-m.min)-.5);
     return strength(b)-strength(a);
   });
   const lead=order[0];
-  const scenario=distributions.find(group=>group.title==='Выборы в жизненных ситуациях');
-  const thought=scenario?.items[0]?.[0].split(' · ');
-  const main=lead?scoreReading(lead):thought?thought[0]+' — «'+thought[1]+'»':
-    scored[0]?scoreReading(scored[0]):distributions.length?'Результат по отмеченным вариантам':'Пока недостаточно ответов для результата';
-  const next=lead?(lead.stats.level==='high'?lead.nextHigh:lead.nextLow):study.practice;
-  const summary=lead?(lead.stats.mixed?'Баллы заметно различаются между ситуациями. Среднее показывает только положение между ответами. ':
-    lead.type==='tasks'?'Итог относится к решённым заданиям. ':
-    'На показатель «'+lead.label.toLocaleLowerCase('ru')+'» ответили в '+lead.stats.count+' из '+lead.total+' ситуаций. ')+
-    (thought?'Отдельно в ситуации «'+thought[0]+'» подходит «'+thought[1]+'».':''):
-    thought?'Это выбранный способ в конкретной ситуации. Чтобы получить более общий вывод, ответь на вопросы показателей.':
-      'Здесь появятся показатели, если хватит содержательных ответов. Пропущенные вопросы не дают баллов.';
-  return {main,summary,scored,details:order.length?order:scored,next};
+  const second=order[1];
+  const main=lead?(lead.type==='tasks'||['low','high'].includes(lead.stats.level)?scoreReading(lead):
+    scoreLabel(lead)+' · '+scoreLevel(lead).toLocaleLowerCase('ru')):
+    scored.length?'Результат по отдельным ситуациям':distributions.length?'Профиль предпочтений':'Пока недостаточно ответов для результата';
+  const strong=lead?.type==='tasks'?lead.stats.sum===lead.stats.count:lead?.stats.level==='high';
+  const next=lead?(strong?lead.nextHigh:lead.nextLow):study.practice;
+  const meaning=lead&&scoreMeaning[lead.id]?.[lead.stats.level];
+  const summary=lead?[...new Set([
+    meaning??(lead.type!=='tasks'&&['mixed','middle'].includes(lead.stats.level)?scoreReading(lead):study.alternative),
+    second?scoreReading(second):next
+  ].map(scoreSentence))].join(' '):
+    scored.length||distributions.length?'Результат описывает несколько отдельных ситуаций и предпочтений. Для более общего вывода нужны дополнительные ответы.':
+      'Ответь на несколько вопросов, чтобы здесь появился личный итог.';
+  return {main,summary,scored,details:order,next};
+}
+function scoreLife(result,insight) {
+  const {study}=result;
+  const strength=insight.details.find(m=>m.stats.level==='high'&&['support','opening','recognize','request','voice','repair','ask','refuse','hear','balance','orient','talk','consider','organize','tasks','revise','kind','promise'].includes(m.id));
+  const challenge=insight.details.find(m=>m.stats.mixed||m.stats.level==='high'&&['critique','feedback','uncertainty','control','loss','negative'].includes(m.id));
+  return [
+    ['На что можно опереться',strength?scoreSentence(scoreReading(strength)):study.resource],
+    ['Что может задевать или создавать трудности',challenge?scoreSentence(scoreReading(challenge))+' '+study.alternative:study.alternative],
+    ['Что может помочь',insight.next],
+    ['На что обратить внимание в общении',study.discuss]
+  ];
 }
 function scoreReportText(result,insight) {
-  const {study}=result;
-  const details=insight.details;
-  if(!details.length&&!result.distributions.length)return '';
-  const strength=details.find(m=>m.stats.level==='high'&&['support','opening','recognize','request','voice','repair','ask','refuse','hear','balance','orient','talk','consider','organize','tasks','revise','kind','promise'].includes(m.id));
-  const challenge=details.find(m=>m.stats.mixed||m.stats.level==='low'||m.stats.level==='high'&&['critique','feedback','uncertainty','control','loss','negative'].includes(m.id));
-  const preferences=result.distributions.filter(group=>group.title!=='Выборы в жизненных ситуациях').slice(0,2);
-  return '<section class="panel score-copy"><h3>Подробный личный вывод</h3>'+
-    details.map(metric=>'<div class="score-reading"><h4>'+escape(scoreReading(metric))+'</h4><p>'+escape(evidenceSentence(metric))+'</p>'+
-      '<p>'+escape(metric.stats.level==='high'?metric.nextHigh:metric.stats.level==='mixed'?'Отметь, чем отличаются эти ситуации. '+metric.nextLow:metric.nextLow)+'</p></div>').join('')+
-    (preferences.length?'<h3>Отклики в отношениях и поведении</h3>'+preferences.map(group=>'<p><strong>'+escape(group.title)+
-      '.</strong> '+escape(group.items.slice(0,3).map(([label,count])=>label+' ('+count+')').join(', '))+'.</p>').join(''):'')+
-    '<h3>На что можно опереться</h3><p>'+escape(strength?scoreReading(strength)+'. '+strength.nextHigh:study.resource)+'</p>'+
-    '<h3>Что может затруднять ситуацию</h3><p>'+escape(challenge?scoreReading(challenge)+'. '+study.alternative:study.alternative)+'</p>'+
-    '<h3>Что попробовать</h3><p>'+escape(insight.next)+'</p><p>'+escape(study.discuss)+'</p></section>';
+  if(!insight.scored.length&&!result.distributions.length)return '';
+  return '<section class="panel score-copy"><h3>Что это может означать в жизни</h3><dl class="score-detail-list">'+
+    scoreLife(result,insight).map(([title,text])=>'<div><dt>'+escape(title)+'</dt><dd>'+escape(text)+'</dd></div>').join('')+
+    '</dl></section>';
+}
+function scoreEvidence(result) {
+  const withAnswers=result.metrics.filter(metric=>metric.entries.length);
+  const items=withAnswers.map(metric=>'<details><summary>'+escape(metric.label)+' · '+metric.entries.length+' из '+metric.total+
+    '</summary>'+jealousyRenderRows(metric.entries.map(item=>[item.prompt,item.answer]))+'</details>').join('');
+  return '<p>Здесь собраны вопросы показателей. Пропуски исключаются. Для нескольких вопросов итог — среднее учтённых баллов, а для практических заданий — число решений с прямой проверкой. Одна ситуация показана отдельно.</p>'+
+    items+'<p>'+link('https://github.com/Noxamie/deeper-than-words/blob/main/SCORING.md','Вопросы и правила расчёта')+'</p>';
 }
 function scoringSources(study) {
   const extra=study.id==='jealousy'?['Pfeiffer & Wong (1989). Multidimensional Jealousy','10.1177/026540758900600203',
@@ -2096,29 +2180,29 @@ function scoringSources(study) {
   return catalogSourceLinks(study)+[extra,trust].filter(Boolean).map(([title,doi,summary])=>
     '<p>'+link('https://doi.org/'+doi,title)+'</p><p>'+escape(summary)+'</p>').join('');
 }
+function scoreCards(result,insight) {
+  if(!result.metrics.length)return '';
+  return '<section aria-label="Основные шкалы"><h3>Основные шкалы</h3><div class="score-rings">'+
+    insight.scored.map(metric=>scoreRing(metric)).join('')+
+    result.metrics.filter(metric=>!metric.stats).map(metric=>'<div class="score-figure"><strong>'+escape(scoreLabel(metric))+
+      '</strong><p class="muted">Пока мало ответов</p></div>').join('')+'</div></section>';
+}
 function scoreGraphs(result,insight) {
+  const groups=result.distributions.filter(group=>group.title!=='Выборы в жизненных ситуациях');
   const scales=insight.scored.filter(metric=>metric.type==='scale'&&metric.stats.count>=2);
-  return (insight.scored.length?'<div class="score-rings">'+insight.scored.map(metric=>scoreRing(metric)).join('')+'</div>':'')+
-    '<p class="score-summary">'+escape(insight.summary)+'</p>'+
-    (result.distributions.length?'<div class="score-grid">'+result.distributions.map(scoreDonut).join('')+'</div>':'')+
-    scoreRadar(scales.map(metric=>({label:metric.label,a:metric.stats.average,min:metric.min,max:metric.max})))+
-    (insight.scored.filter(metric=>metric.type!=='tasks').length>1?labeledChart('Показатели на шкале ответов',
-      'На каждой полосе указана исходная шкала показателя. При разных границах сравнивай подписи.',
-      insight.scored.filter(metric=>metric.type!=='tasks').map(metric=>[metric.label+' · '+scoreValue(metric),metric.stats.average]),5):'')+
-    (insight.scored.length?labeledChart('Покрытие вопросов показателей','Число отвеченных вопросов в каждом показателе. Ноль на графике не ставится вместо пропуска.',
-      insight.scored.map(metric=>[metric.label,metric.stats.count])):'');
+  const radar=scoreRadar(scales.map(metric=>({label:metric.label,a:metric.stats.average,min:metric.min,max:metric.max})));
+  return (groups.length?'<div class="score-grid">'+groups.map(group=>scoreDonut(group)).join('')+'</div>':'')+radar;
 }
 function scoringScreen(result,interactive=true) {
   const insight=scoreInsight(result);
-  return '<article class="score-report"><header class="score-hero"><h2>Личный отчёт</h2><p class="score-headline">'+escape(insight.main)+'</p>'+
+  return '<article class="score-report score-layout"><header class="score-hero"><h2>Личный отчёт</h2><p class="score-study">'+escape(result.study.title)+
+    '</p><p class="score-headline">'+escape(insight.main)+'</p><p class="score-summary">'+escape(insight.summary)+'</p>'+
     (catalogEntry(result.study).completed?'':'<p class="muted">Предварительный результат</p>')+'</header>'+
-    scoreGraphs(result,insight)+(interactive?scoreHistory(result):'')+scoreReportText(result,insight)+
-    '<section class="panel"><h3>Научные источники</h3>'+scoringSources(result.study)+
-    '<h3>Что означает результат</h3><p>Это авторские показатели самоотчёта и результаты конкретных заданий. Баллы показывают ответы на подходящие вопросы. Норм населения и диагностических границ здесь нет. Пропущенные вопросы исключены. Уточнения и текстовые записи помогают понять ситуацию и не дают баллов.</p>'+
-    '<p>'+link('https://github.com/Noxamie/deeper-than-words/blob/main/SCORING.md','Вопросы и правила расчёта')+'</p>'+
-    (result.metrics.some(metric=>!metric.stats)?'<details><summary>Показатели, для которых пока мало ответов</summary><ul>'+
-      result.metrics.filter(metric=>!metric.stats).map(m=>'<li>'+escape(m.label)+' · '+m.entries.length+'/'+m.total+'</li>').join('')+'</ul></details>':'')+
-    '</section></article>';
+    scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+
+    (interactive?'<details class="panel score-evidence"><summary>Почему получился такой вывод</summary>'+scoreEvidence(result)+
+      scoreHistory(result)+'</details>':'')+
+    '<section class="panel score-sources"><h3>Научные источники</h3>'+scoringSources(result.study)+
+    '<h3>Как читать результат</h3><p>Это авторские показатели ответов и практических заданий. Словесные уровни показывают положение на шкале ответов. Клиническая оценка и сравнение с населением требуют отдельных методик.</p></section></article>';
 }
 
 function scoreWireMetric(result,metric) {
@@ -2167,14 +2251,14 @@ function scoreSections(result,parts) {
   add('outline',{title:'Краткое резюме',note:insight.summary});
   for(const metric of insight.scored) {
     add('metric-'+metric.id,{title:metric.label,kind:'score-metric',score:scoreWireMetric(result,metric),
-      note:scoreReading(metric)+'. '+scoreValue(metric)+'.'});
+      note:scoreSentence(scoreReading(metric))});
   }
   for(const group of result.distributions) {
+    if(!parts&&group.title==='Выборы в жизненных ситуациях')continue;
     add('chart-'+group.id,{title:group.title,kind:'score-donut',chart:validScoreGroup(group),
       rows:group.items.map(([label,count])=>[label,String(count)]),note:'Единица подсчёта — '+group.unit+'.'});
   }
-  add('conclusion',{title:'Подробный личный вывод',note:insight.details.map(metric=>scoreReading(metric)+'. '+
-    evidenceSentence(metric)+' '+(metric.stats.level==='high'?metric.nextHigh:metric.nextLow)).join('\n\n')});
+  add('conclusion',{title:'Подробный личный вывод',note:scoreLife(result,insight).map(([title,text])=>title+' · '+text).join('\n\n')});
   add('resources',{title:'Опоры, условия и рекомендации',note:[study.resource,study.alternative,insight.next,study.discuss].join(' ')});
   add('sources',{title:'Научные источники',kind:'score-bibliography',note:'Публикации помогают понять тему. Показатели этого приложения авторские.',
     rows:[catalogSources[study.source],catalogExtraSources[study.id]].filter(Boolean).map(([title,doi])=>[title,'https://doi.org/'+doi])});
@@ -2238,6 +2322,15 @@ function scoreVector(title,sections,card,portrait) {
     }
     for(const chart of charts) {
       text(chart.title,48,46,26,680);
+      if(scoreUsesBars(chart)) {
+        const max=Math.max(...chart.items.map(([,count])=>count));
+        for(const [label,count] of chart.items) {
+          text(label+' · '+count,48,68,18);
+          body.push('<rect x="48" y="'+(y-5)+'" width="'+(650*count/max)+'" height="6" rx="3" fill="#A5B6CE"/>');
+          y+=8;
+        }
+        continue;
+      }
       const start=y;
       body.push(scoreDonut(chart).match(/<svg[\s\S]*?<\/svg>/)[0]
         .replace('<svg ','<svg x="42" y="'+y+'" width="115" height="115" color="#E5EAF1" '));
@@ -2378,7 +2471,7 @@ function pairScoreView(rows,mine,theirs) {
       return metric&&!catalogById[metric.study].private&&!axes.some(axis=>axis.study===metric.study&&axis.first.id===metric.id);
     }).slice(0,8).map(scoreSectionView).join('');
     const charts=sections.filter(part=>part.kind==='score-donut').slice(0,4).map(scoreSectionView).join('');
-    return rings||charts?'<section class="panel"><h3>'+label+'</h3>'+
+    return rings||charts?'<section class="panel score-layout"><h3>'+label+'</h3>'+
       (rings?'<div class="score-rings">'+rings+'</div>':'')+(charts?'<div class="score-grid">'+charts+'</div>':'')+'</section>':'';
   };
   const groups=new Map();
@@ -2411,7 +2504,7 @@ function scorePortrait(finished,print=false) {
   const links=allResearchObservations(finished.some(study=>study.private)).filter(item=>
     item.researches.length>1&&item.researches.every(id=>completed.has(id))).slice(0,3);
   const overview=ready.filter(({insight})=>insight.scored.some(metric=>metric.stats.count>1)).slice(0,3);
-  return '<section class="panel"><h2>Главное в твоём портрете</h2><p>Портрет охватывает '+finished.length+
+  return '<div class="score-layout"><section class="panel"><h2>Главное в твоём портрете</h2><p>Портрет охватывает '+finished.length+
     ' завершённых исследований. В каждой теме свой набор вопросов и отдельные показатели.</p>'+
     (overview.length?'<h3>Общий вывод</h3>'+overview.map(({result,insight})=>'<p><strong>'+
       escape(result.study.title)+'.</strong> '+escape(insight.main+'. '+insight.summary+' '+insight.next)+'</p>').join(''):'')+
@@ -2420,8 +2513,9 @@ function scorePortrait(finished,print=false) {
     ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+
       escape(insight.main)+'</strong></p><p>'+escape(insight.summary)+'</p></section>').join('')+'</div></section>'+
     criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel"'+(print||i===0?' open':'')+'><summary><strong>'+
-      escape(result.study.title)+'</strong></summary>'+scoreGraphs(result,insight)+scoreReportText(result,insight)+portraitHighlights(result.study)+
-      btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare')+'</details>').join('');
+      escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+
+      (print?'':'<details><summary>Частные наблюдения</summary>'+portraitHighlights(result.study)+'</details>'+
+      btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare'))+'</details>').join('')+'</div>';
 }
 
 const catalogById = Object.fromEntries(catalogStudies.map(study=>[study.id,study]));
@@ -2784,7 +2878,7 @@ function catalogReport(study) {
   const context=catalogState().combined?catalogNext(study):null;
 
   const result=personalScoring(study);
-  return scoringScreen(result)+analysisPanels(results,false)+
+  return scoringScreen(result)+
     '<section class="panel"><div class="actions">'+
       (sections.length?btn('Сохранить отчёт в PDF','catalog-result-pdf','primary')+
         btn('Скачать карточку результата','catalog-result-card')+
@@ -2792,7 +2886,9 @@ function catalogReport(study) {
       btn('Проверить и обновить ответы','catalog-review')+(entry.completed?btn('Пройти заново','catalog-repeat','bare'):'')+
       (entry.mode!=='deep'?btn('Добавить углублённые вопросы','catalog-mode:deep'):'')+
       (context?btn('Дальше по общему маршруту: '+context.title,'catalog-next:'+context.id,'primary'):'')+
-      btn('Мой внутренний мир','go:world','bare')+'</div></section>'+renderResearchSections(sections);
+      btn('Мой внутренний мир','go:world','bare')+'</div></section>'+
+    (sections.length?'<details class="panel score-evidence"><summary>Исходные ответы и дополнительные наблюдения</summary>'+
+      analysisPanels(results,false)+renderResearchSections(sections)+'</details>':'');
 }
 function catalogChart(study) {
   if(!profile||!canDisplayStudy(study)||!catalogReady(study))return '';
@@ -2892,7 +2988,7 @@ function catalogAction(action,value) {
   if(action==='catalog-result-pdf'||action==='catalog-result-card'){
     const run=()=>{
       const result=personalScoring(study);
-      if(action==='catalog-result-pdf')researchPrint(study.title,[],scoringScreen(result,false));
+      if(action==='catalog-result-pdf')researchPrint(study.title,[],scoringScreen(result,false),true);
       else downloadScoreImage(study.title,scoreSections(result,new Set(['headline'])),'card','square');
     };
     if(study.private)explicitIntimateTransfer(run,'Сохранение интимного результата');else run();
@@ -3077,7 +3173,10 @@ function insightsView() {
     (['interview','echo','jealousy'].includes(selectedResearch)&&currentRows(selectedResearch).length?btn('Пройти заново','research-repeat:'+selectedResearch,'bare'):'');
   const filter='<label class="field">Поиск по результатам<input id="search-results" type="search" placeholder="Например, поддержка"></label><p class="muted small" id="search-result-count" role="status"></p>';
   const repeat=['interview','echo','jealousy'].includes(selectedResearch)?btn('Пройти заново','research-repeat:'+selectedResearch,'bare'):'';
-  return intro+selector+filter+repeat+(selectedResearch==='interview'?radarChart():'')+(result?scoringScreen(result):researchChart(sections)+researchDetailChart(selectedResearch,sections))+(related.length?'<h2>Что можно заметить</h2>'+analysisPanels(related):'')+renderResearchSections(sections)+
+  const records=(related.length?'<h2>Что можно заметить</h2>'+analysisPanels(related):'')+renderResearchSections(sections);
+  return intro+selector+(result?'':filter)+repeat+(selectedResearch==='interview'?radarChart():'')+
+    (result?scoringScreen(result)+'<details class="panel"><summary>Исходные ответы и дополнительные наблюдения</summary>'+records+'</details>':
+      researchChart(sections)+researchDetailChart(selectedResearch,sections)+records)+
     '<form id="research-export" class="panel"><h2>Собрать отчёт</h2><p>Выбери разделы. Только они попадут в файл или будут отправлены выбранному другу.</p>'+
     resultFields+'<fieldset><legend>Исходные ответы</legend>'+sections.map((section,i)=>'<label class="option"><input type="checkbox" name="section" value="'+i+'">'+escape(section.title)+' · '+section.rows.length+'</label>').join('')+'</fieldset>'+
     singleAnswers+'<label class="option"><input type="checkbox" name="anonymous"> Анонимный обзор: убрать исходные тексты, названия заметок и комментарии</label>'+
@@ -3088,16 +3187,19 @@ function insightsView() {
     '<button name="format" value="card" class="btn">Карточка PNG</button><button name="format" value="txt" class="btn">Текст</button></div>'+
     onlineShareFields()+'</form>';
 }
-function researchPrint(title,sections,visuals='') {
+function researchPrint(title,sections,visuals='',compact=false) {
   document.getElementById('print-report')?.remove();
   const report=document.createElement('article');
   report.id='print-report';
-  report.innerHTML='<header class="report-cover"><p>глубже, чем слова</p><h1>'+escape(title)+'</h1><p>Личный отчёт по выбранным разделам</p><p>'+new Intl.DateTimeFormat('ru-RU').format(new Date())+'</p></header>'+
-    (sections.length?'<section><h2>Содержание</h2><ol>'+sections.map(section=>'<li>'+escape(section.title)+'</li>').join('')+'</ol></section>':'<section><h2>Содержание</h2><p>Результаты, графики и пояснения.</p></section>')+
+  const date=new Intl.DateTimeFormat('ru-RU').format(new Date());
+  report.innerHTML=(compact?'<header class="score-print-brand">глубже, чем слова · '+date+'</header>':
+    '<header class="report-cover"><p>глубже, чем слова</p><h1>'+escape(title)+'</h1><p>Личный отчёт по выбранным разделам</p><p>'+date+'</p></header>')+
+    (compact?'':sections.length?'<section><h2>Содержание</h2><ol>'+sections.map(section=>'<li>'+escape(section.title)+'</li>').join('')+'</ol></section>':'<section><h2>Содержание</h2><p>Результаты, графики и пояснения.</p></section>')+
     (visuals||(!sections.some(section=>section.score||section.chart)&&sections.length?researchChart(sections):''))+sections.map(section=>'<section><h2>'+escape(section.title)+'</h2>'+scoreSectionView(section)+
       (section.kind==='score-bibliography'?'<ul>'+section.rows.map(([label,doi])=>
         '<li>'+(/^https:\/\/doi\.org\//.test(doi)?link(doi,label):escape(label))+'</li>').join('')+'</ul>':'')+
-      (section.note?'<p class="score-text">'+escape(section.note)+'</p>':'')+(section.rows.length&&section.kind!=='score-bibliography'?jealousyRenderRows(section.rows):section.count!==undefined?'<p>Записей в разделе: '+section.count+'</p>':'')+'</section>').join('')+
+      (section.note&&section.kind!=='score-metric'?'<p class="score-text">'+escape(section.note)+'</p>':'')+
+    (section.rows.length&&!['score-bibliography','score-donut'].includes(section.kind)?jealousyRenderRows(section.rows):section.count!==undefined?'<p>Записей в разделе: '+section.count+'</p>':'')+'</section>').join('')+
     '<section><h2>Источники и ограничения</h2><p>Авторские вопросы предназначены для самоанализа. По ним нельзя установить диагноз, причину реакции или степень совместимости.</p>'+
     '<p>Список публикаций и правила анализа: '+link('https://github.com/Noxamie/deeper-than-words/blob/main/docs/SOURCES.md','Научная библиотека')+'</p></section>';
   document.body.append(report);

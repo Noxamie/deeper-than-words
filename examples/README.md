@@ -23,3 +23,9 @@
 - [Проверка выводов](scored-results/05-thinking.pdf)
 - [Совместный отчёт · личностные особенности](scored-results/06-pair-personality.pdf)
 - [Совместный отчёт · конфликт и пауза](scored-results/07-pair-conflict.pdf)
+
+### Обновлённые экраны
+
+- [Ревность, доверие и страх потери · компьютер](result-screens/jealousy-desktop.png) · [телефон](result-screens/jealousy-mobile.png)
+- [Привязанность, доверие и близость](result-screens/attachment-desktop.png) · [PDF](scored-results/08-attachment.pdf)
+- [Личностные особенности](result-screens/personality-desktop.png)
