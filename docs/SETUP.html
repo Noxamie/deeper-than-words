@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ru" xml:lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Как настроить приложение</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Как настроить приложение</h1>
+</header>
+<h1 id="как-пользоваться-и-подключить-аккаунты">Как пользоваться и
+подключить аккаунты</h1>
+<h2 id="для-пользователя">Для пользователя</h2>
+<ol type="1">
+<li>Открой <a
+href="https://noxamie.github.io/deeper-than-words/">«глубже, чем
+слова»</a> на телефоне или компьютере.</li>
+<li>Выбери исследование на главной. Для локального интервью укажи имя
+или псевдоним при создании профиля. Зашифрованное сохранение этого
+интервью включается в «Конфиденциальности».</li>
+<li>В «Графиках и отчётах» выбери исследование, отметь нужные разделы и
+выбери формат. Для PDF в системном окне печати выбери «Сохранить как
+PDF». Для PNG-карточки отметь один раздел.</li>
+<li>После подключения облака открой «Аккаунт и друзья», укажи email и
+создай аккаунт. Подтверди email, войди и сохрани имя. Скопируй код
+дружбы. Друг вводит код, а ты принимаешь запрос. У каждого должен быть
+свой аккаунт.</li>
+<li>Если облачное хранение включено владельцем сайта, в «Графиках и
+отчётах» можно выбрать получателя, отметить разделы и подтвердить
+отправку. Получатель открывает их в «Аккаунте и друзьях». Там же можно
+отозвать доступ. Удаление друга отзывает все отчёты в рамках этой связи.
+Уже скачанные копии невозможно удалить с чужого устройства.</li>
+<li>Для переноса личных ответов выбери «Отправить копию» и задай
+отдельный пароль шифрования. На втором устройстве войди в свой аккаунт,
+нажми «Открыть копию» и введи тот же пароль. После изменений отправь
+обновлённую копию вручную. При конфликте сначала открой свежую копию,
+чтобы случайно не затереть работу другого устройства.</li>
+</ol>
+<h2 id="для-владельца-сайта">Для владельца сайта</h2>
+<h3 id="включить-регистрацию-и-дружбу-без-хранения-ответов">Включить
+регистрацию и дружбу без хранения ответов</h3>
+<ol type="1">
+<li><p>В <a href="https://supabase.com/dashboard">панели Supabase</a>
+нажми <strong>New project</strong>, выбери свою организацию и регион.
+Пароль базы храни у себя.</p></li>
+<li><p>В <strong>SQL Editor → New query</strong> вставь содержимое <a
+href="https://github.com/Noxamie/deeper-than-words/blob/main/supabase/migrations/202612040001_accounts.sql">миграции</a>
+и нажми <strong>Run</strong> один раз в новом проекте. По умолчанию
+запись исследований на сервере отключена.</p></li>
+<li><p>Открой <strong>Authentication → URL Configuration</strong> и
+укажи в <strong>Site URL</strong> адрес
+<code>https://noxamie.github.io/deeper-than-words/</code>. Добавь этот
+же точный URL в <strong>Redirect URLs</strong>. В настройках Email
+включи подтверждение адреса. Для рассылки реальным пользователям настрой
+<strong>Authentication → SMTP Settings</strong> с собственным
+SMTP.</p></li>
+<li><p>Возьми <strong>Project URL</strong> и <strong>Publishable
+key</strong> из <strong>Connect</strong> или <strong>Project Settings →
+API Keys</strong>. Допустим старый публичный ключ <code>anon</code>.
+Ключи <code>service_role</code>, <code>sb_secret_</code> и пароль базы в
+GitHub не добавляй.</p></li>
+<li><p>В репозитории открой <code>docs/cloud-config.json</code>, нажми
+карандаш и впиши параметры. Оставь
+<code>researchEnabled: false</code>.</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;url&quot;</span><span class="fu">:</span> <span class="st">&quot;https://ВАШ-ИДЕНТИФИКАТОР.supabase.co&quot;</span><span class="fu">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;key&quot;</span><span class="fu">:</span> <span class="st">&quot;sb_publishable_ВАШ_ПУБЛИЧНЫЙ_КЛЮЧ&quot;</span><span class="fu">,</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;researchEnabled&quot;</span><span class="fu">:</span> <span class="kw">false</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div></li>
+<li><p>Нажми <strong>Commit changes</strong>. В <strong>Settings →
+Pages</strong> выбери <strong>Deploy from a branch</strong>, ветку
+<strong>main</strong> и папку <strong>/docs</strong>, затем
+<strong>Save</strong>, если Pages ещё не настроен. Дождись успешного
+деплоя во вкладке <strong>Actions</strong>. На опубликованном сайте
+проверь регистрацию и дружбу с двумя тестовыми email.</p></li>
+</ol>
+<h3 id="проверить-безопасность-перед-включением-хранения">Проверить
+безопасность перед включением хранения</h3>
+<p>Используй отдельный тестовый проект и вымышленные ответы. В тестовом
+проекте после миграции разреши запись командой ниже и выставь
+<code>researchEnabled: true</code> только в тестовой копии
+фронтенда.</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode sql"><code class="sourceCode sql"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">update</span> deeper_internal.settings <span class="kw">set</span> research_enabled <span class="op">=</span> <span class="kw">true</span> <span class="kw">where</span> singleton;</span></code></pre></div>
+<p>Проверь три аккаунта A, B и C в отдельных браузерных профилях.
+Аккаунт A отправляет отчёт B. B видит выбранные разделы, C не видит
+отчёт, оба не видят личную копию A. Отзыв доступа и удаление друга
+должны убрать отчёт у B после обновления. Войди под A на втором
+устройстве и открой копию с тем же паролем. Проверь, что устаревшая
+вкладка не может перезаписать новые данные. В репозитории есть
+автоматическая проверка SQL-политик в чистой PostgreSQL с тестовыми
+ролями, а эти действия дополнительно проверяют реальные Auth, PostgREST,
+письмо и деплой.</p>
+<p>Только после успешной проверки на Supabase выполни ту же команду в
+рабочем проекте и измени параметр <code>researchEnabled</code> в GitHub
+на <code>true</code>. Зашифрованные личные копии используют отдельный
+пароль и AES-GCM. Выбранные отчёты для друзей хранятся на сервере с
+разграничением прав и доступны оператору базы. Объясни это участникам до
+начала обмена. При необходимости остановить новый приём снова установи
+<code>research_enabled = false</code> и
+<code>researchEnabled = false</code>.</p>
+<h3 id="удаление-данных">Удаление данных</h3>
+<p>Пользователь может удалить облачную копию и отозвать отчёты в
+интерфейсе. Для удаления самого аккаунта оператор находит пользователя в
+Supabase через <strong>Authentication → Users</strong> и удаляет его по
+запросу. Внешние ключи удаляют связанный профиль, дружбу, копии и
+отчёты. Обработай отдельно уже скачанные файлы и резервные копии
+инфраструктуры согласно правилам проекта.</p>
+</body>
+</html>

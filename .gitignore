@@ -1,0 +1,5 @@
+.env
+.env.*
+*.deeper
+*.pem
+__pycache__/
