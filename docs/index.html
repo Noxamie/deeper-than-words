@@ -595,8 +595,20 @@ function echoSections() {
         '. Сравни, что именно повторяется в этих ситуациях и что отличает их от прежнего опыта.'};
   }).filter(Boolean);
   const details = echoPlan().filter(q => q.subject && Number.isInteger(echo.answers[q.id]) && echo.answers[q.id] < q.options.length - 1);
-  if (details.length) result.push({title:'Одна ассоциация подробнее', rows: [[details[0].subject, 'Ситуация для уточнения'], ...details.map(q => [q.text,q.options[echo.answers[q.id]]])],
-    note:'Проверь, что ты заметил(а) в настоящем, какая часть оказалась воспоминанием и какая поддержка тебе подходит. Можно попросить об одном действии, сохранив подробности личными.'});
+  if (details.length) {
+    const getDetail=index=>{
+      const question=details.find(q=>q.id.endsWith(':detail:'+index));
+      return question?.options[echo.answers[question.id]]??'';
+    };
+    const remarks=[
+      getDetail(2)?'В этом эпизоде ты отметил(а) чувство: '+getDetail(2).toLowerCase()+'.':'',
+      getDetail(3)?'Первая замеченная мысль: «'+getDetail(3)+'». Сопоставь её с тем, что действительно произошло.':'',
+      getDetail(10)?'На вопрос о том, что помогает, ты выбрал(а): «'+getDetail(10)+'».':'',
+      getDetail(12)?'Желаемый отклик: «'+getDetail(12)+'». Можно рассказать об этом пожелании, сохранив сам эпизод личным.':''
+    ].filter(Boolean);
+    result.push({title:'Одна ассоциация подробнее', rows:[[details[0].subject,'Ситуация для уточнения'],...details.map(q=>[q.text,q.options[echo.answers[q.id]]])],
+      note:remarks.join(' ')||'Раздели в этом эпизоде наблюдаемое событие, знакомую деталь и реакцию на неё.'});
+  }
   return result;
 }
 function echoTile() {
@@ -672,11 +684,33 @@ function renderResearchSections(sections) {
   return sections.map(({title,rows,note})=>'<details class="panel"><summary><strong>'+escape(title)+'</strong></summary>'+
     (note?'<p>'+escape(note)+'</p>':'')+jealousyRenderRows(rows)+'</details>').join('');
 }
+function labeledChart(title, description, entries) {
+  const max=Math.max(1,...entries.map(([,value])=>value));
+  return '<figure class="panel research-chart"><figcaption><strong>'+escape(title)+'</strong><p class="muted small">'+
+    escape(description)+'</p></figcaption><ul>'+entries.map(([label,value])=>
+      '<li><span>'+escape(label)+' · '+value+'</span><span class="research-track" aria-hidden="true"><i style="width:'+
+      (100*value/max)+'%"></i></span></li>').join('')+'</ul></figure>';
+}
 function researchChart(sections) {
-  const values=sections.map(section=>section.rows.length);
-  const max=Math.max(1,...values);
-  return '<figure class="panel research-chart"><figcaption><strong>Ответы по темам</strong><p class="muted small">Количество записей в отчёте. Длина полосы показывает число ответов, а не выраженность психологического признака.</p></figcaption><ul>'+
-    sections.map((section,i)=>'<li><span>'+escape(section.title)+' · '+values[i]+'</span><span class="research-track" aria-hidden="true"><i style="width:'+(100*values[i]/max)+'%"></i></span></li>').join('')+'</ul></figure>';
+  return labeledChart('Ответы по темам','Количество записей в отчёте. Длина полосы показывает число ответов, а не выраженность психологического признака.',
+    sections.map(section=>[section.title,section.rows.length]));
+}
+function researchDetailChart(research, sections) {
+  if(research==='echo') {
+    const labels=['Приятные','Неприятные','Смешанные'];
+    if(!sections.some(section=>section.counts)) return '';
+    return labeledChart('Характер ассоциаций','Число выбранных реакций в основных ситуациях. Уточнения и дневник не учитываются.',
+      labels.map((label,i)=>[label,sections.reduce((sum,section)=>sum+(section.counts?.[i]??0),0)]));
+  }
+  if(research==='jealousy') {
+    const counts=new Map();
+    for(const answer of jealousyPlan().filter(q=>q.group==='feelings').flatMap(q=>jealousyFlow.answers[q.id]??[])) {
+      if(answer>=0) counts.set(answer,(counts.get(answer)??0)+1);
+    }
+    return counts.size ? labeledChart('Отмеченные чувства','В одном вопросе можно было выбрать несколько чувств. График считает упоминания, а не силу эмоции.',
+      [...counts].sort((a,b)=>b[1]-a[1]).map(([id,count])=>[jealousyChoices.feelings[id],count])) : '';
+  }
+  return '';
 }
 function insightsView() {
   const sections=researchSections(selectedResearch);
@@ -685,7 +719,7 @@ function insightsView() {
     '<option value="'+id+'"'+(id===selectedResearch?' selected':'')+'>'+title+'</option>').join('')+
     '</select></label><button class="btn">Открыть отчёт</button></form>';
   if(!sections.length) return intro+selector+notice('<p>Нет доступных ответов для выбранного исследования.</p>');
-  return intro+selector+researchChart(sections)+renderResearchSections(sections)+
+  return intro+selector+researchChart(sections)+researchDetailChart(selectedResearch,sections)+renderResearchSections(sections)+
     '<form id="research-export" class="panel"><h2>Собрать отчёт</h2><p>Выбери разделы. Только они попадут в файл или будут отправлены выбранному другу.</p>'+
     sections.map((section,i)=>'<label class="option"><input type="checkbox" name="section" value="'+i+'">'+escape(section.title)+' · '+section.rows.length+'</label>').join('')+
     '<div class="actions"><button name="format" value="pdf" class="btn primary">Печать / сохранить PDF</button><button name="format" value="chart" class="btn">График PNG</button>'+

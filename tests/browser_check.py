@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='Графики и экспорт').click()
     page.locator('#research-select select').select_option('echo')
     page.get_by_role('button',name='Открыть отчёт').click()
-    expect(page.locator('.research-chart')).to_be_visible()
+    expect(page.locator('.research-chart').first).to_be_visible()
     page.locator('#research-export input[type=checkbox]').first.check()
     for button in ['График PNG','Карточка PNG','Текст']:
         with page.expect_download() as downloaded:
