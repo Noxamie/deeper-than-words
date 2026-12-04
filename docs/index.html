@@ -119,6 +119,11 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 .vertical-comparison li{display:grid;gap:5px;text-align:center}
 .vertical-track{height:95px;border:1px solid var(--control-border);border-radius:8px;display:flex;align-items:flex-end;overflow:hidden}
 .vertical-track i{display:block;width:100%;background:var(--accent)}
+#catalog-question fieldset{margin-block:12px;padding:0;border:0;min-width:0}
+#catalog-question legend{font:22px/1.3 var(--display);overflow-wrap:anywhere}
+.catalog-picks{list-style:none;padding-inline-start:0;display:grid;gap:12px}
+.catalog-picks li{display:flex;align-items:flex-start;gap:12px}
+.catalog-picks li>span{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -384,6 +389,7 @@ function jealousyAccept(form) {
     flow.index = nextPlan.length - 1;
     flow.phase = 'report';
   }
+  if(flow.mode==='solo') persist();
   go('jealousy');
 }
 function jealousyCards() {
@@ -463,6 +469,17 @@ function jealousyJoint() {
     '</div><section class="panel"><h2>Вопросы для разговора</h2><ul>' +
     prompts.map(prompt => '<li>' + prompt + '</li>').join('') + '</ul></section>' + jealousyClose();
 }
+function clearJealousyRun() {
+  const personal=jealousyFlow.mode==='solo';
+  const saved=profile?.catalog?.personal.jealousy;
+  jealousyReset();
+  if(personal&&profile?.catalog) {
+    delete profile.catalog.personal.jealousy;
+    for(const id of Object.keys(profile.catalog.answers)) if(id.startsWith('jealousy-')) delete profile.catalog.answers[id];
+    delete profile.catalog.progress.jealousy;
+  } else if(saved) Object.assign(jealousyFlow,structuredClone(saved));
+  persist();
+}
 function jealousyAction(action, value) {
   const flow = jealousyFlow;
   switch (action) {
@@ -484,11 +501,12 @@ function jealousyAction(action, value) {
     case 'jealousy-report': flow.phase = 'report'; break;
     case 'jealousy-resume': flow.phase = 'questions'; break;
     case 'jealousy-decline': jealousyFinishPerson([]); return;
-    case 'jealousy-reset': jealousyReset(); break;
+    case 'jealousy-reset':
+      clearJealousyRun();break;
     case 'jealousy-close':
       openModal('Удалить ответы исследования?', '<p>Ответы и выбранные фрагменты в этой вкладке будут удалены.</p>' +
         modalActions('Удалить'), async () => {
-        jealousyReset();
+        clearJealousyRun();
         dialog.close();
         go('jealousy');
       });
@@ -711,14 +729,14 @@ function bundleBackup(action) {
   });
 }
 function worldView() {
-  const results=analyzeEvidence(analysisInput());
+  const results=allResearchObservations();
   const links=results.filter(item=>item.researches.length>1);
   return heading('Мой внутренний мир','Посмотри, какие потребности, границы и способы поддержки связаны с отмеченными ситуациями.')+
     '<section class="panel"><h2>Маршрут исследований</h2><p>Можно открыть любой модуль отдельно. Чтобы связать ответы разных модулей, начни их из одного личного профиля.</p><div class="actions">'+
-    btn('Знакомство с собой','go:interview')+btn(jealousyTitle,'go:jealousy')+btn(echoTitle,'go:echo')+btn('Графики и отчёты','go:insights')+'</div></section>'+
+    btn('Общий углублённый маршрут','catalog-combined','primary')+btn('Знакомство с собой','go:interview')+btn(jealousyTitle,'go:jealousy')+btn(echoTitle,'go:echo')+btn('Графики и отчёты','go:insights')+'</div></section>'+
     '<section class="panel"><h2>Личная резервная копия</h2><p>Зашифрованный файл открывается на другом устройстве с тем же паролем.</p><div class="actions">'+
     btn('Скачать копию','world-backup:save')+btn('Открыть копию','world-backup:open')+'</div></section>'+
-    '<section class="panel"><h2>Как связаны мои ответы</h2><p>Здесь появляются сочетания между исследованиями. Для вывода нужны все ответы, предусмотренные правилом.</p>'+
+    catalogWorld()+'<section class="panel"><h2>Как связаны мои ответы</h2><p>Здесь появляются сочетания между исследованиями. Для вывода нужны все ответы, предусмотренные правилом.</p>'+
     (links.length?jealousyRenderRows(links.map(item=>[item.title,item.researches.map(id=>researchTitles[id]).join(' ↔ ')])):'')+'</section>'+
     analysisPanels(links)+'<h2>Наблюдения внутри исследований</h2>'+analysisPanels(results.filter(item=>item.researches.length===1))+
     (activeFavorites().size?'<h2>Избранное</h2>'+analysisPanels(results.filter(item=>activeFavorites().has(item.id))):'')+bookmarksView()+runHistoryView();
@@ -849,12 +867,12 @@ function selectModuleOwner(module) {
   if(previous===next) return;
   if(module==='echo') {
     if(previous!==undefined) previousModules.echo.set(previous,echo);
-    echo=previousModules.echo.get(next)??{phase:'intro',index:0,answers:{},journal:[]};
+    echo=previousModules.echo.get(next)??(profile?.catalog?.personal.echo?structuredClone(profile.catalog.personal.echo):null)??{phase:'intro',index:0,answers:{},journal:[]};
     previousModules.echo.delete(next);
   } else {
     if(previous!==undefined) previousModules.jealousy.set(previous,structuredClone(jealousyFlow));
     jealousyReset();
-    const saved=previousModules.jealousy.get(next);
+    const saved=previousModules.jealousy.get(next)??(profile?.catalog?.personal.jealousy?structuredClone(profile.catalog.personal.jealousy):null);
     if(saved) Object.assign(jealousyFlow,saved);
     previousModules.jealousy.delete(next);
   }
@@ -1039,13 +1057,672 @@ function echoSubmit(form) {
     if(echo.index+1<next.length) echo.index++;
     else echo.phase='report';
   }
+  persist();
   go('echo');
 }
-const researchTitles = {all:'Все исследования',interview:'Знакомство с собой',jealousy:jealousyTitle,echo:echoTitle,journal:'Мои эмоциональные ассоциации'};
+const catalogStudies = [
+ {id:'childhood',title:'Детство и семья',icon:'roots',focus:'Семейные правила, отклик взрослых и опоры, которые хочется сохранить.',
+  learn:'В каких детских ситуациях было легче обратиться за помощью и какие способы поддержки пригодились позже.',
+  axis:'Опоры и возможность говорить',source:'pce',
+  resource:'Способность замечать, у кого и в каких обстоятельствах можно было получить поддержку.',
+  alternative:'В разных семьях, с разными взрослыми и в разном возрасте опыт может отличаться. На воспоминание также влияет нынешний контекст.',
+  practice:'Запиши один способ поддержки, которого тебе хотелось в конкретной ситуации, и один пример, когда он уже был доступен.',
+  discuss:'Как нам отвечать друг другу, когда одному важно рассказать о неприятности, а решение пока не нужно?',
+  scenarios:[
+    ['Когда в детстве у тебя что-то не получалось, взрослый спрашивал, что случилось. Как это обычно воспринималось?','Отклик взрослого',
+      ['Можно было рассказать и попросить помощи','Я старался(ась) сначала решить всё сам(а)','С разными взрослыми было по-разному'],
+      'Какой признак подсказывал, что взрослый сейчас готов выслушать?'],
+    ['Вспомни семейное правило, которое относилось к твоим чувствам. Что из него хочется сохранить сейчас?','Семейные правила',
+      ['Возможность прямо говорить о чувствах','Право подумать и вернуться позже','Хочется выработать собственное правило'],
+      'В какой обычной ситуации ты заметил(а), что пользуешься этим правилом?']]},
+ {id:'self',title:'Восприятие себя и самооценка',icon:'spark',focus:'Самокритика, сравнение себя с другими и отношение к себе после ошибки.',
+  learn:'Когда внутренняя оценка помогает исправить ошибку, а когда мешает заметить удачные шаги.',
+  axis:'Оценка поступка и отношение к себе',source:'compassion',
+  resource:'Различать оценку поступка и оценку себя как человека.',
+  alternative:'Реакция может зависеть от последствий ошибки, тона замечания и того, насколько важна задача в этот день.',
+  practice:'Опиши конкретную ошибку, её последствия и один исправимый шаг отдельными фразами.',
+  discuss:'Как тебе лучше сказать, что что-то пошло не так, чтобы у тебя осталось пространство ответить?',
+  scenarios:[
+    ['Ты сделал(а) заметную ошибку, и близкий человек обратил на неё внимание. Какая мысль чаще появляется первой?','Что приходит на ум после ошибки',
+      ['Хочу понять, что поправить','Мне трудно отделить ошибку от оценки себя','Зависит от того, как мне об этом сказали'],
+      'Какая фраза помогла бы обсудить последствия ошибки без общей оценки тебя?'],
+    ['Кто-то знакомый достиг цели, к которой ты тоже идёшь. Что обычно происходит с отношением к себе?','Реакция на сравнение',
+      ['Это может дать идею для моего следующего шага','Становится трудно замечать собственный прогресс','Я сравниваю только то, что зависит от схожих условий'],
+      'Какой показатель своего продвижения ты мог(ла) бы выбрать независимо от чужого результата?']]},
+ {id:'attachment',title:'Привязанность, доверие и близость',icon:'pair',focus:'Ожидания в близких отношениях, предсказуемость и возможность открываться.',
+  learn:'Какие действия дают тебе основание доверять и когда тебе помогает уточнение вместо догадки.',
+  axis:'Отклик на неопределённость',source:'attachment',
+  resource:'Называть конкретный признак, по которому в этой ситуации становится спокойнее.',
+  alternative:'Ожидания могут относиться к конкретному человеку и меняться вслед за его поведением или условиями общения.',
+  practice:'Сопоставь один наблюдаемый факт с одной догадкой и сформулируй вопрос, который их различает.',
+  discuss:'Что нам помогает доверять обещанию вернуться к разговору, если сейчас нужна пауза?',
+  scenarios:[
+    ['Друг или партнёр отменил встречу и сразу предложил другое время. Что для тебя важнее всего?','Опора при смене планов',
+      ['Конкретное новое время','Короткое объяснение причины','То, что в других ситуациях договорённости соблюдались'],
+      'Как тебе хотелось бы уточнить новую договорённость?'],
+    ['Ты рассказал(а) близкому человеку о личной тревоге. Он не сразу понял, какой поддержки ты ждёшь. Как тебе легче продолжить?','Когда проще открываться',
+      ['Сказать словами, какой отклик нужен','Дождаться, пока он сам спросит','Пока отложить разговор и выбрать подходящий момент'],
+      'Какая первая фраза или вопрос помогли бы почувствовать себя услышанным человеком?']]},
+ {id:'stress',title:'Эмоциональные реакции и стресс',icon:'wave',focus:'Ранние признаки перегрузки, время реакции и доступные способы прийти в себя.',
+  learn:'Что ты замечаешь до пика напряжения и какое действие подходит на разных его этапах.',
+  axis:'Первые признаки и момент вмешательства',source:'regulation',
+  resource:'Замечать признаки перегрузки до того, как выбирать способ справиться.',
+  alternative:'Отклик может меняться при усталости, боли, дефиците времени и в зависимости от того, есть ли возможность уйти на паузу.',
+  practice:'Заранее выбери небольшой шаг для первых минут и отдельный шаг для возвращения к разговору.',
+  discuss:'По какому признаку тебе можно предложить паузу и как спросить об этом без давления?',
+  scenarios:[
+    ['За короткое время пришло несколько срочных просьб. Как ты первым делом замечаешь напряжение?','Первый сигнал перегрузки',
+      ['По телу или дыханию','По скорости мыслей и трудности сосредоточиться','По тому, как меняется мой тон или движение'],
+      'Какое короткое действие можно сделать прямо после этого сигнала?'],
+    ['Сложный разговор уже прервали, а напряжение всё ещё держится. Что обычно больше подходит в этот момент?','Восстановление после разговора',
+      ['Побыть в тишине или подвигаться','Разобрать один конкретный факт','Созвониться с человеком, который выслушает'],
+      'Как ты понимаешь, что этот способ сработал и к теме можно вернуться?']]},
+ {id:'care',title:'Забота, помощь и подарки',icon:'gift',focus:'Как замечать добровольную поддержку и сохранять право выбирать.',
+  learn:'В каких условиях помощь ощущается как забота и в каких нужен разговор о цене или взаимности.',
+  axis:'Условия поддержки и принятия',source:'support',
+  resource:'Замечать конкретные условия, облегчающие принятие заботы.',
+  alternative:'Можно ценить жест и оценивать его последствия отдельно. Реакция зависит от стоимости, срочности и свободы отказаться.',
+  practice:'Подбери короткий вариант предложения помощи, на который удобно ответить «да», «нет» или «позже».',
+  discuss:'Как мы узнаем, что помощь или подарок предложены без ожидания ответной услуги?',
+  scenarios:[
+    ['После тяжёлого дня знакомый предлагает забрать у тебя одну бытовую задачу. Как ему лучше начать?','Как предложить помощь',
+      ['Спросить, нужна ли помощь именно сейчас','Предложить несколько небольших вариантов','Сначала выслушать и дать мне самому(ой) попросить'],
+      'Как звучал бы конкретный вопрос, в котором тебе оставляют свободу выбора?'],
+    ['Близкий человек хочет подарить вещь, цена которой может повлиять на ваши планы. Что важнее выяснить?','Условия дорогого подарка',
+      ['Сумма и её влияние на бюджет','Можно ли отказаться или выбрать другое','Что человек хочет выразить этим подарком'],
+      'Есть ли другой способ передать то же внимание при комфортных условиях?']]},
+ {id:'conflict',title:'Конфликты и коммуникация',icon:'chat',focus:'Способы начать трудный разговор, взять паузу и восстановить связь.',
+  learn:'В какой момент тебе легче говорить и что помогает продолжить разговор после разногласия.',
+  axis:'Начало разговора и возвращение к нему',source:'conflict',
+  resource:'Различать готовность обсуждать тему и готовность обсуждать её прямо сейчас.',
+  alternative:'Стиль разговора зависит от срочности, безопасности и реальной возможности потом вернуться к теме.',
+  practice:'Попробуй назвать одну конкретную тему и предлагаемый момент возвращения к разговору.',
+  discuss:'Что каждый мог бы сказать или сделать, чтобы после паузы разговор действительно продолжился?',
+  scenarios:[
+    ['В переписке расходится понимание одной фразы. Как тебе легче проверить, что имелось в виду?','Прояснение недоразумения',
+      ['Коротко уточнить в сообщении','Договориться о разговоре голосом','Сначала дать себе паузу и затем вернуться с вопросом'],
+      'Как спросить о смысле фразы, не приписывая человеку намерение?'],
+    ['После ссоры вы снова готовы говорить. Что помогает получить ощущение, что дело сдвинулось?','Признак восстановления',
+      ['Кто-то признал конкретный поступок','Оба смогли пересказать, что услышали','Появилась понятная договорённость о следующем шаге'],
+      'Какой небольшой знак покажет, что следующая договорённость выполнена?']]},
+ {id:'love',title:'Любовь и эмоциональные потребности',icon:'moon',focus:'Какие признаки внимания и отзывчивости значимы именно для тебя.',
+  learn:'Что помогает почувствовать близость в обычный день и в момент уязвимости.',
+  axis:'Отклик на разные знаки внимания',source:'intimacy',
+  resource:'Выражать потребность через понятное действие вместо ожидания догадки.',
+  alternative:'Одни и те же слова или жесты могут восприниматься по-разному в зависимости от отношений и момента.',
+  practice:'Скажи, какой знак внимания сейчас имеет значение и как его можно предложить без обязательств.',
+  discuss:'Какие два небольших проявления внимания нам обоим легко предложить и принять?',
+  scenarios:[
+    ['Ты поделился(ась) важным переживанием, и близкий человек хочет откликнуться. Что для тебя было бы наиболее заметным знаком заботы?','Отклик после личного разговора',
+      ['Он пересказывает, что услышал, и уточняет','Он остаётся рядом и даёт время','Он предлагает конкретное маленькое действие'],
+      'Как дать человеку понять, что именно этот отклик тебе сейчас подошёл?'],
+    ['В обычную занятую неделю у вас мало времени вместе. Что лучше помогает почувствовать контакт?','Близость в повседневности',
+      ['Заранее запланированное время вместе','Короткие сообщения или знаки внимания','Уважение к личному времени и согласование связи'],
+      'Какой вариант реалистичен даже в занятую неделю?']]},
+ {id:'boundaries',title:'Личные границы и самостоятельность',icon:'shield',focus:'Кто принимает решения, когда участие приветствуется и как обозначить отказ.',
+  learn:'Где проходит твоя граница между самостоятельностью, советом и совместным решением.',
+  axis:'Распределение права решать',source:'autonomy',
+  resource:'Различать просьбу о мнении и передачу решения другому человеку.',
+  alternative:'Граница может быть разной для личных и общих решений. Важны последствия для обоих.',
+  practice:'Назови часть решения, которую хочешь оставить себе, и часть, которую готов(а) обсудить.',
+  discuss:'Как предупредить друг друга, что сейчас нужна консультация, а окончательный выбор остаётся личным?',
+  scenarios:[
+    ['Ты обсуждаешь с другом своё обучение или работу. Он начинает планировать шаги за тебя. Какой формат тебе подошёл бы?','Личное решение и совет',
+      ['Хочу самостоятельно выбрать дальнейшие действия','Готов(а) услышать варианты и выбрать сам(а)','Хочу вместе обдумать следующий шаг'],
+      'Какая фраза помогла бы уточнить, какого участия ты хочешь?'],
+    ['У тебя просят время или вещь, которой сейчас неудобно делиться. Как проще отказать?','Форма отказа',
+      ['Коротко сказать, что сейчас не могу','Объяснить только то, что готов(а) раскрыть','Предложить другой вариант, если действительно хочу'],
+      'Как звучит отказ без оправдания и без обещаний, к которым ты не готов(а)?']]},
+ {id:'resources',title:'Сильные стороны и внутренние ресурсы',icon:'leaf',focus:'Доступные опоры, навыки и реальные условия, в которых они помогают.',
+  learn:'Какие действия ты уже использовал(а) в трудные периоды и что поможет снова к ним обратиться.',
+  axis:'Опоры для посильного действия',source:'resilience',
+  resource:'Распознавать уже использованные способы справляться и подходящие внешние опоры.',
+  alternative:'Доступность ресурса зависит от сил, времени, денег и людей рядом. Она может меняться.',
+  practice:'Выбери один небольшой доступный ресурс и придумай, как воспользоваться им в ближайшей похожей ситуации.',
+  discuss:'Как ты можешь помочь мне воспользоваться тем, что у меня уже получается, не заменяя мой выбор своим?',
+  scenarios:[
+    ['Вспомни недавнюю трудную неделю, когда удалось сделать хотя бы небольшой шаг. Что сделало этот шаг возможным?','Источник работающего ресурса',
+      ['Собственное планирование или навык','Поддержка конкретного человека','Условия, в которых появилась передышка'],
+      'Какой элемент этих условий реально повторить в следующий раз?'],
+    ['Ты устал(а) и заметил(а), что привычная опора сейчас недоступна. Какой следующий шаг кажется посильным?','Запасной способ справиться',
+      ['Уменьшить задачу до одного небольшого действия','Попросить о конкретной помощи','Выделить время на отдых, если это возможно'],
+      'Как понять, что выбранный шаг действительно посильный, а не ещё одна обязанность?']]},
+ {id:'jealousy',title:'Ревность, доверие и страх потери',icon:'pair',focus:'Когда сравнение, неопределённость или угроза связи вызывают реакцию.',
+  learn:'Какие ситуации задевают, какие чувства в них возникают и что помогает получить ясность.',
+  axis:'Эмоции и следующий шаг при неопределённости',source:'jealousy',
+  resource:'Отличать задетое чувство от следующего действия и от выводов о другом человеке.',
+  alternative:'Одинаковая ситуация может задеть из-за нарушения договорённости, неопределённости или усталости.',
+  practice:'Сначала назови то, что заметил(а), затем выбери вопрос о ситуации, на который близкий человек может ответить свободно.',
+  discuss:'Какая договорённость помогает сохранять ясность, не ограничивая отношения и самостоятельность друг друга?',
+  scenarios:[
+    ['В ленте оказалось старое фото близкого человека, которое вызвало сравнение. Через несколько минут стало спокойнее. Что помогло?','Когда слабеет сравнение',
+      ['Понять контекст фотографии','Переключиться на то, что происходит сейчас','Назвать чувство и дать ему время'],
+      'Что помогает отличить полезное уточнение от повторного поиска подтверждений?'],
+    ['Ты заметил(а), что тревога заставляет мысленно додумывать причины. Какой следующий шаг кажется приемлемым?','Реакция на неизвестность',
+      ['Сформулировать один открытый вопрос','Взять паузу и вернуться к разговору','Оставить тему, если прояснять сейчас нечего'],
+      'Как понять, что выбранный шаг возвращает ясность, не нарушая чьи-то границы?']]},
+ {id:'echo',title:'Отголоски прошлого и эмоциональные триггеры',icon:'moon',focus:'Знакомые слова, места и детали, которые вызывают ассоциации.',
+  learn:'Что напоминает тебе о прошлом и чем наблюдаемая ситуация сегодня отличается от него.',
+  axis:'Признаки настоящего и способы ориентироваться',source:'memory',
+  resource:'Замечать конкретную деталь и отдельно отмечать, что происходит рядом сейчас.',
+  alternative:'На реакцию одновременно могут влиять знакомая деталь, нынешняя обстановка и то, как человек повёл себя сейчас.',
+  practice:'Попробуй записать две строки: «что напомнило» и «что происходит сейчас».',
+  discuss:'Как тебя поддержать, если деталь неожиданно вызывает ассоциацию и обсуждать само воспоминание ты не хочешь?',
+  scenarios:[
+    ['Знакомая фраза прозвучала спокойно, но в первый момент напомнила тебе прежний спор. Что помогает сориентироваться?','Ориентир в настоящем',
+      ['Тон и слова собеседника сейчас','Возможность уточнить смысл','То, что я могу взять паузу'],
+      'Какой наблюдаемый признак помог бы отличить нынешний разговор от прошлого?'],
+    ['Знакомая мелодия неожиданно вызвала приятное воспоминание. Что тебе ближе сделать с этим переживанием?','Положительная ассоциация',
+      ['Сохранить воспоминание для себя','Поделиться только тем, что стало тепло','Рассказать историю человеку, которому доверяю'],
+      'Как лучше обозначить границу между тем, что хочется рассказать, и тем, что останется личным?']]},
+ {id:'unique',title:'Уникальность отношений',icon:'spark',focus:'Традиции, значение общих жестов и возможность придумать что-то своё.',
+  learn:'Что делает связь особенной для тебя и когда сходство с другими отношениями не мешает создавать новое.',
+  axis:'Как формируются общие смыслы',source:'unique',
+  resource:'Называть конкретные жесты или события, которые уже имеют значение для тебя.',
+  alternative:'Один человек может ценить новизну ритуала, другой — повторяемость и надёжность. Смысл зависит и от согласия обоих.',
+  practice:'Предложи маленький взаимно удобный ритуал, оставив возможность отказаться или изменить его.',
+  discuss:'Какие существующие традиции хочется сохранить и какой новой традиции было бы место у нас?',
+  scenarios:[
+    ['Вам предложили повторить прогулку, которую кто-то из вас раньше часто совершал с другим близким человеком. Каким условиям ты бы отдал(а) предпочтение?','Повторение и новый смысл',
+      ['Сохранить знакомый маршрут и придумать свой ритуал','Выбрать новое место, если хочется новизны','Поговорить о значении места прежде, чем решать'],
+      'Какая деталь сделала бы прогулку вашей, если вы оба захотите пойти?'],
+    ['У вас появилось смешное обращение, понятное только вам. Когда оно особенно приятно?','Смысл общего обращения',
+      ['Когда его используют только с моего согласия','Когда оно напоминает приятный общий эпизод','Когда можно заменить его, если кому-то стало неуютно'],
+      'Как лучше сказать, что обращение нравится, или попросить обойтись без него?']]}
+];
+const catalogSources = {
+ pce:['Bethell и соавт. (2019). Positive Childhood Experiences and Adult Mental and Relational Health','10.1001/jamapediatrics.2019.3007','В ретроспективном опросе взрослых воспоминания о положительном детском опыте были связаны с доступностью эмоциональной поддержки. Это связь в группе, без вывода о причине у отдельного человека.'],
+ compassion:['Breines & Chen (2012). Self-Compassion Increases Self-Improvement Motivation','10.1177/0146167212445599','В четырёх экспериментах авторы изучали, как доброжелательное отношение к себе после ошибки связано с готовностью работать над ней. Результат не измеряет самооценку участника приложения.'],
+ attachment:['Bartholomew & Horowitz (1991). Attachment Styles Among Young Adults','10.1037/0022-3514.61.2.226','Исследователи рассматривали представления о себе и других в отношениях и отдельно измеряли отношения со сверстниками и семьёй. Вопросы приложения не определяют стиль привязанности.'],
+ regulation:['Troy и соавт. (2010). Seeing the Silver Lining','10.1037/a0020262','В исследовании женщин, переживших стрессовые события, способность переоценивать ситуацию наблюдалась в специально организованной задаче. Связи зависели от выраженности стресса. Это не предписание применять переоценку при любой трудности.'],
+ support:['Feeney & Collins (2015). A New Look at Social Support','10.1177/1088868314544222','Теоретическая модель различает поддержку в трудностях и поддержку самостоятельных возможностей. Это основание спрашивать об условиях помощи, а не утверждать эффект конкретного предложения.'],
+ conflict:['Overall & McNulty (2017). What Type of Communication During Conflict Is Beneficial for Intimate Relationships?','10.1016/j.copsyc.2016.03.002','Авторы обзора показывают, что отклик зависит от серьёзности и разрешимости проблемы. Исследования не выделяют один лучший способ говорить о любом конфликте.'],
+ intimacy:['Gable и соавт. (2006). Will You Be There for Me When Things Go Right?','10.1037/0022-3514.91.5.904','В наблюдении за 79 парами авторы изучали, чувствовал ли рассказчик понимание, поддержку и внимание в ответ на важные события. Работа не устанавливает один предпочтительный отклик для всех.'],
+ autonomy:['Deci & Ryan (2000). The “What” and “Why” of Goal Pursuits','10.1207/S15327965PLI1104_01','Теория самодетерминации выделяет автономию, компетентность и связь с другими. Она помогает различить согласованный совет и возможность распоряжаться решением.'],
+ resilience:['Masten (2001). Ordinary Magic: Resilience Processes in Development','10.1037/0003-066X.56.3.227','Обзор исследований развития связывает устойчивость с обычными ресурсами человека и среды. Вопросы предлагают назвать доступную опору. Они не измеряют уровень устойчивости.'],
+ jealousy:['Frampton & Fox (2018). Social Media’s Role in Romantic Partners’ Retroactive Jealousy','10.1177/2056305118800317','В 36 интервью участники описывали сравнения, цифровые следы и неопределённость. По интервью нельзя определить, что именно стало причиной конкретной реакции.'],
+ memory:['Andersen & Chen (2002). The Relational Self','10.1037/0033-295X.109.4.619','Социально-когнитивная модель описывает, как детали ситуации могут напомнить о значимом человеке и прежних ожиданиях. Модуль уточняет различия, замеченные самим пользователем.'],
+ unique:['Aron и соавт. (2000). Couples’ Shared Participation in Novel and Arousing Activities','10.1037/0022-3514.78.2.273','Опросы и краткие эксперименты рассматривали совместную новизну и воспринимаемое качество связи у пар. Из этого нельзя заключить, что людям необходимо менять привычные ритуалы.']
+};
+const catalogCore = [
+ [0,2,7,10],[0,2,5,8],[0,2,5,8],[0,1,3,7],[0,2,6,9],[0,1,2,9],[0,1,4,9],[1,2,5,9],[0,2,6,8]
+];
+
+const catalogExtraSources = {
+ childhood:['Fosco & Grych (2008). Emotional, Cognitive, and Family Systems Mediators of Children’s Adjustment to Interparental Conflict','10.1037/a0013809','Работа отдельно исследовала переживание угрозы, обвинение себя и вовлечённость в спор родителей. Она не позволяет вычислить причины реакций взрослого человека по ретроспективному ответу.'],
+ care:['Bolger, Zuckerman & Kessler (2000). Invisible Support and Adjustment to Stress','10.1037/0022-3514.79.6.953','Дневниковое исследование пар различало помощь и то, как её заметил получатель. Результат не оправдывает передачу решения без его согласия.'],
+ boundaries:['Kluwer и соавт. (2020). Autonomy in Relatedness','10.1177/0146167219867964','В трёх исследованиях связь близости с готовностью учитывать партнёра зависела от того, насколько люди одновременно ощущали автономию. Участники приложения отмечают предпочтения, а не получают оценку автономии.'],
+ jealousy:['Sharpsteen & Kirkpatrick (1997). Romantic Jealousy and Adult Romantic Attachment','10.1037/0022-3514.72.3.627','Работа рассматривает различия мыслей, эмоций и поступков при романтической ревности. По отдельной мысли или эмоции нельзя определять тип привязанности.'],
+ echo:['Berntsen (2010). The Unbidden Past','10.1177/0963721410370301','Обзор рассматривает непроизвольное вспоминание как обычный способ извлечения автобиографической памяти. Появление ассоциации не устанавливает травму.']
+};
+function catalogSourceLinks(study) {
+  return [catalogSources[study.source],catalogExtraSources[study.id]].filter(Boolean).map(([title,doi,summary])=>
+    '<p>'+link('https://doi.org/'+doi,title)+'</p><p>'+escape(summary)+'</p>'
+  ).join('');
+}
+
+const catalogById = Object.fromEntries(catalogStudies.map(study=>[study.id,study]));
+let catalogFocus = null;
+let catalogReview = false;
+let catalogPendingCombined = false;
+
+function emptyCatalog() {return {answers:{},progress:{},combined:false,personal:{}};}
+function catalogState() {return profile.catalog??=emptyCatalog();}
+function catalogEntry(study) {return catalogState().progress[study.id]??={mode:'short',cursor:null,view:'intro'};}
+function catalogFixed(study,index) {
+  const [prompt,axis,options,follow]=study.scenarios[index];
+  return {id:study.id+'-'+index,store:'catalog',kind:'choice',prompt,axis,options,follow};
+}
+function catalogGet(q) {
+  if(q.store==='legacy') return profile.answers[q.id];
+  if(q.store==='echo') return echo.answers[q.id];
+  if(q.store==='jealousy') return jealousyFlow.answers[q.id];
+  return catalogState().answers[q.id];
+}
+function catalogAnswered(q) {return catalogGet(q)!==undefined;}
+function catalogSkipped(q) {
+  const value=catalogGet(q);
+  if(q.store==='legacy') return value?.type==='skip';
+  if(q.store==='jealousy') return value?.some(i=>i<0);
+  if(q.store==='echo') return value===q.options.length-1||(!q.subject&&value===4);
+  return value===-1;
+}
+function catalogLabel(q) {
+  const value=catalogGet(q);
+  if(value===undefined||catalogSkipped(q)) return '';
+  if(q.store==='legacy') return answerText(q,value);
+  if(q.kind==='open') return value;
+  return Array.isArray(value)?value.map(i=>q.options[i]).join(' · '):q.options[value];
+}
+function catalogPlan(study,mode) {
+  const short=mode==='short';
+  const position=catalogStudies.indexOf(study);
+  let existing=[];
+  if(position<9) {
+    const core=catalogCore[position].map(index=>position+'-'+index);
+    const ids=itinerary(profile.answers,position);
+    const allowed=short?new Set(core.flatMap(id=>[id,...(branchMap.get(id)??[]).map(q=>q.id)])):null;
+    existing=ids.filter(id=>!allowed||allowed.has(id)).map(id=>({...bank[id],store:'legacy',kind:bank[id].kind}));
+  } else if(study.id==='jealousy'&&jealousyFlow.context) {
+    const core=['feed','silence','feeling-mix','need-clarity','cope-talk'];
+    existing=jealousyPlan().filter(q=>!short||core.includes(q.id.replace(/-detail$/,'')))
+      .map(q=>({...q,store:'jealousy',kind:q.group==='feelings'?'multi':'choice',options:jealousyChoices[q.group]}));
+  } else if(study.id==='echo'||study.id==='unique') {
+    const core=study.id==='unique'?['e5-0','e5-2','e5-3','e5-5']:['e0-1','e1-0','e2-0','e3-1','e4-0','e6-2'];
+    existing=echoPlan().filter(q=>{
+      const root=q.id.split(':')[0];
+      return (q.group===5)===(study.id==='unique')&&(!short||core.includes(root));
+    }).map(q=>({...q,store:'echo',kind:'choice',prompt:q.text}));
+  }
+  const scenarios=study.scenarios.slice(0,short?1:study.scenarios.length).flatMap((_,i)=>{
+    const main=catalogFixed(study,i);
+    if(!catalogAnswered(main)||catalogSkipped(main)) return [main];
+    return [main,{id:main.id+'-follow',kind:'open',store:'catalog',prompt:main.follow,subject:catalogLabel(main)}];
+  });
+  return [...existing,...scenarios];
+}
+function catalogSet(q,value) {
+  if(q.store==='legacy') {
+    profile.answers[q.id]=value;
+    const valid=new Set(itinerary(profile.answers));
+    for(const id of Object.keys(profile.answers)) if(!valid.has(id)) delete profile.answers[id];
+    profile.selection=profile.selection.filter(id=>substantive(profile.answers[id]));
+    localWithdraw(active);
+  } else if(q.store==='echo') {
+    echo.answers[q.id]=value;
+    const valid=new Set(echoPlan().map(question=>question.id));
+    for(const id of Object.keys(echo.answers)) if(!valid.has(id)) delete echo.answers[id];
+    echo.index=Math.min(echo.index,echoPlan().length-1);
+  } else if(q.store==='jealousy') {
+    jealousyFlow.answers[q.id]=value;
+    const valid=new Set(jealousyPlan().map(question=>question.id));
+    for(const id of Object.keys(jealousyFlow.answers)) if(!valid.has(id)) delete jealousyFlow.answers[id];
+    jealousyFlow.index=Math.min(jealousyFlow.index,jealousyPlan().length-1);
+  } else {
+    const answers=catalogState().answers;
+    if(q.kind==='choice'&&value!==answers[q.id]) delete answers[q.id+'-follow'];
+    answers[q.id]=value;
+  }
+}
+function catalogCapture() {
+  if(!profile) return;
+  const state=catalogState();
+  if(moduleOwnerMatches('echo')) state.personal.echo=structuredClone(echo);
+  if(moduleOwnerMatches('jealousy')&&jealousyFlow.mode==='solo'&&jealousyFlow.context) {
+    const {mode,phase,context,index,answers}=jealousyFlow;
+    state.personal.jealousy=structuredClone({mode,phase,context,index,answers});
+  }
+}
+function catalogValidate(input) {
+  const state=emptyCatalog();
+  if(!input||typeof input!=='object') return state;
+  state.combined=input.combined===true;
+  for(const study of catalogStudies) {
+    const entry=input.progress?.[study.id];
+    if(entry) state.progress[study.id]={
+      mode:entry.mode==='deep'?'deep':'short',
+      cursor:typeof entry.cursor==='string'&&/^[a-z0-9:-]{1,70}$/.test(entry.cursor)?entry.cursor:null,
+      view:['context','questions','report'].includes(entry.view)?entry.view:'intro',
+      completed:['short','deep'].includes(entry.completed)?entry.completed:null
+    };
+    study.scenarios.forEach((scenario,i)=>{
+      const key=study.id+'-'+i;
+      const value=input.answers?.[key], follow=input.answers?.[key+'-follow'];
+      if(Number.isInteger(value)&&value>=-1&&value<scenario[2].length) {
+        state.answers[key]=value;
+        if(value>=0&&(follow===-1||typeof follow==='string'&&follow.length<=1600)) state.answers[key+'-follow']=follow;
+      }
+    });
+  }
+  const savedEcho=input.personal?.echo;
+  if(savedEcho&&Array.isArray(savedEcho.journal)) {
+    const allowed=new Map(echoQuestions.map(q=>[q.id,q.options.length]));
+    const answers={};
+    for(const [id,value] of Object.entries(savedEcho.answers??{})) {
+      if(Number.isInteger(value)&&value>=0&&value<(allowed.get(id)??0)) answers[id]=value;
+    }
+    const first=echoQuestions.find(q=>[1,2].includes(answers[q.id]));
+    if(first) echoDetails.forEach((item,i)=>{
+      const id=first.id+':detail:'+i, value=savedEcho.answers?.[id];
+      if(Number.isInteger(value)&&value>=0&&value<=item[1].length) answers[id]=value;
+    });
+    const journal=savedEcho.journal.slice(0,100).filter(entry=>typeof entry?.category==='string'&&entry.category.length<=80&&
+      echoFields.every(([key])=>typeof entry[key]==='string'&&entry[key].length<=1000));
+    const total=echoQuestions.length+(first?echoDetails.length:0);
+    state.personal.echo={phase:['intro','journal','questions','report','unique'].includes(savedEcho.phase)?savedEcho.phase:'intro',
+      index:Number.isInteger(savedEcho.index)?Math.min(Math.max(0,savedEcho.index),total-1):0,answers,journal};
+  }
+  const savedJealousy=input.personal?.jealousy;
+  if(Object.hasOwn(jealousyContext,savedJealousy?.context??'')) {
+    const questions=[...Object.entries(jealousyGeneral).flatMap(([group,items])=>items.map(([id])=>[id,group])),
+      ...jealousyContext[savedJealousy.context].map(([id,group])=>[id,group])];
+    const answers={};
+    const copy=(id,group)=>{
+      const value=savedJealousy.answers?.[id];
+      if(Array.isArray(value)&&value.length&&value.length<=8&&value.every(i=>Number.isInteger(i)&&i>=-2&&i<jealousyChoices[group].length)) answers[id]=value;
+    };
+    questions.forEach(([id,group])=>copy(id,group));
+    const branches=questions.filter(([id])=>jealousyBranches[id]&&[2,3].includes(answers[id]?.[0]));
+    branches.forEach(([id])=>copy(id+'-detail',jealousyBranches[id][0]));
+    state.personal.jealousy={mode:'solo',phase:savedJealousy.phase==='report'?'report':'questions',context:savedJealousy.context,
+      index:Number.isInteger(savedJealousy.index)?Math.min(Math.max(0,savedJealousy.index),questions.length+branches.length-1):0,answers};
+  }
+  return state;
+}
+function catalogReady(study) {
+  if(study.id==='jealousy') {
+    if(jealousyFlow.mode&&jealousyFlow.mode!=='solo') return false;
+    return Boolean(jealousyFlow.context);
+  }
+  return true;
+}
+function catalogTime(study) {
+  if(study.id==='jealousy'||study.id==='echo') return '5–10 мин · до 35 мин';
+  if(study.id==='unique') return '4–8 мин · до 18 мин';
+  return '4–8 мин · до 20 мин';
+}
+function catalogTile(study) {
+  return '<button class="card module" data-action="catalog-open:'+study.id+'"><span class="module-icon">'+icon(study.icon)+
+    '</span><strong>'+escape(study.title)+'</strong><span class="fig-arrow">'+icon('arrow')+'</span><span class="desc">'+escape(study.focus)+
+    '<br><small>'+catalogTime(study)+'</small></span></button>';
+}
+function catalogGrid(){return '<div class="grid three" id="research-catalog">'+catalogStudies.map(catalogTile).join('')+'</div>';}
+function catalogOpen(id) {
+  if(!Object.hasOwn(catalogById,id)) return;
+  catalogFocus=id;
+  catalogPendingCombined=false;
+  catalogReview=false;
+  go('catalog');
+}
+function catalogBegin(mode) {
+  const study=catalogById[catalogFocus];
+  if(!profile||!study||!['short','deep'].includes(mode))return;
+  const entry=catalogEntry(study);
+  entry.mode=mode;
+  if(!catalogReady(study)) {
+    entry.view='context';
+  } else {
+    const plan=catalogPlan(study,mode);
+    entry.cursor=plan.find(q=>!catalogAnswered(q))?.id??null;
+    entry.view=entry.cursor?'questions':'report';
+    if(!entry.cursor&&entry.completed!=='deep') entry.completed=mode;
+  }
+  persist();
+  go('catalog');
+}
+function catalogComplete(study,entry) {
+  entry.view='report';
+  entry.cursor=null;
+  if(entry.completed!=='deep') entry.completed=entry.mode;
+  persist();
+  go('catalog');
+}
+function catalogAdvance(skip,form) {
+  const study=catalogById[catalogFocus], entry=catalogEntry(study);
+  const plan=catalogPlan(study,entry.mode);
+  const q=plan.find(item=>item.id===entry.cursor);
+  if(!q) return;
+  const data=form?new FormData(form):null;
+  let value;
+  if(skip==='reuse'&&catalogAnswered(q)) value=catalogGet(q);
+  else if(skip){
+    if(q.store==='legacy') value={type:'skip',value:special[3]};
+    else if(q.store==='echo') value=q.options.length-1;
+    else if(q.store==='jealousy') value=[-2];
+    else value=-1;
+  } else if(q.kind==='o'||q.kind==='open') {
+    const text=data.get('text').trim();
+    if(text) value=q.store==='legacy'?{type:'o',value:text}:text;
+  } else {
+    const choices=data.getAll('option').map(Number);
+    const custom=q.store==='legacy'&&q.kind==='m'?data.get('custom').trim():'';
+    if(choices.length||custom) {
+      if(q.store==='legacy') value=q.kind==='s'?{type:'s',value:choices[0]}:{type:'m',value:choices,custom};
+      else if(q.store==='jealousy') value=choices;
+      else value=choices[0];
+    }
+  }
+  if(value===undefined){say('Выбери ответ или пропусти этот вопрос.');return;}
+  if(JSON.stringify(value)!==JSON.stringify(catalogGet(q))) catalogSet(q,value);
+  const updated=catalogPlan(study,entry.mode);
+  const i=updated.findIndex(question=>question.id===q.id);
+  const next=catalogReview?updated[i+1]:updated.slice(i+1).find(question=>!catalogAnswered(question))??updated.find(question=>!catalogAnswered(question));
+  if(!next){catalogComplete(study,entry);return;}
+  entry.cursor=next.id;
+  persist();
+  go('catalog');
+}
+function catalogOptions(q) {
+  const answer=catalogGet(q);
+  if(q.kind==='o'||q.kind==='open') {
+    const text=q.store==='legacy'?answer?.type==='o'?answer.value:'':typeof answer==='string'?answer:'';
+    return '<label class="field">Твой ответ<textarea name="text" maxlength="1600">'+escape(text)+'</textarea></label>';
+  }
+  const multi=q.kind==='m'||q.kind==='multi';
+  const options=q.kind==='s'?[1,2,3,4,5]:q.options;
+  const selected=q.store==='legacy'?(answer?.type===q.kind?(multi?answer.value:[answer.value]):[])
+    :Array.isArray(answer)?answer:[answer];
+  return options.map((label,i)=>{
+    const value=q.kind==='s'?label:i;
+    return '<label class="option"><input name="option" type="'+(multi?'checkbox':'radio')+'" value="'+value+'"'+
+      (selected.includes(value)?' checked':'')+'>'+escape(label)+'</label>';
+  }).join('')+(q.kind==='s'?'<p class="muted small">'+(q.prompt.includes('часто')?'1 — никогда · 5 — очень часто':'1 — совсем нет · 5 — в полной мере')+'</p>':'')+
+    (q.store==='legacy'&&q.kind==='m'?'<label class="field">Свой вариант<input name="custom" maxlength="400" value="'+escape(answer?.custom)+'"></label>':'');
+}
+function catalogSections(study) {
+  if(!profile||!catalogReady(study))return [];
+  const plan=catalogPlan(study,'deep');
+  const rows=questions=>questions.filter(q=>catalogLabel(q)).map(q=>[q.prompt,catalogLabel(q)]);
+  const result=[];
+  const existing=rows(plan.filter(q=>q.store!=='catalog'));
+  if(existing.length) {
+    const ids=new Set(plan.filter(q=>q.store==='legacy').map(q=>q.id));
+    const observations=patterns.filter(rule=>rule.ids.every(id=>ids.has(id))&&rule.test(rule.ids.map(id=>profile.answers[id])));
+    result.push({title:'Ответы на основные и уточняющие вопросы',rows:existing,
+      note:observations.map(rule=>[rule.observation,rule.explanation,rule.trial].join(' ')).join(' ')});
+  }
+  study.scenarios.forEach((scenario,i)=>{
+    const q=catalogFixed(study,i), values=rows(plan.filter(item=>item.id===q.id||item.id===q.id+'-follow'));
+    if(values.length) result.push({title:scenario[1],rows:values,
+      note:'Для описанной ситуации выбран вариант «'+catalogLabel(q)+'». Возможные условия: '+study.alternative+
+        ' Что можно попробовать: '+study.practice+' Вопрос для близкого человека: '+study.discuss});
+  });
+  return result;
+}
+function catalogReport(study) {
+  const entry=catalogEntry(study);
+  const sections=catalogSections(study);
+  const results=allResearchObservations().filter(item=>item.researches.includes('study-'+study.id)||
+    (study.id==='jealousy'&&item.researches.includes('jealousy'))||(study.id==='echo'&&item.researches.includes('echo')));
+  const context=catalogState().combined?catalogNext(study):null;
+  const own=study.scenarios.map((_,i)=>catalogFixed(study,i)).filter(q=>catalogLabel(q));
+  const evidence=own.map(q=>[q.axis,catalogLabel(q)]);
+  return '<section class="panel"><h2>Личный отчёт</h2>'+
+    (sections.length?'<p>Отвечено ситуаций и уточнений: '+sections.reduce((n,section)=>n+section.rows.length,0)+'.</p>':
+      '<p>Здесь пока нет содержательных ответов. Пропуски не показывают отсутствие переживания или навыка.</p>')+
+    (catalogState().combined&&catalogStudies.every(item=>catalogEntry(item).completed==='deep')?
+      '<p><strong>Общий углублённый маршрут завершён.</strong></p>':'')+
+    (evidence.length?'<h3>'+escape(study.axis)+'</h3>'+jealousyRenderRows(evidence)+
+      '<p><strong>На что можно опереться.</strong> '+escape(study.resource)+'</p><p><strong>Что ещё может объяснять ответ.</strong> '+escape(study.alternative)+'</p>'+
+      '<p><strong>Что попробовать.</strong> '+escape(study.practice)+'</p><p><strong>Вопрос для обсуждения.</strong> '+escape(study.discuss)+'</p>':'')+
+    '<details><summary>Научное основание и ограничения</summary>'+catalogSourceLinks(study)+'<p>Авторские вопросы описывают твой опыт. Они не определяют диагноз, происхождение травмы или совместимость.</p></details>'+
+    '<div class="actions">'+(sections.length?btn('Скачать или выбрать материалы для друга','catalog-export','primary'):'')+
+      btn('Проверить и обновить ответы','catalog-review')+(entry.mode!=='deep'?btn('Добавить углублённые вопросы','catalog-mode:deep'):'')+
+      (context?btn('Дальше по общему маршруту: '+context.title,'catalog-next:'+context.id,'primary'):'')+
+      btn('Мой внутренний мир','go:world','bare')+'</div></section>'+
+    catalogChart(study)+analysisPanels(results,false)+renderResearchSections(sections);
+}
+function catalogChart(study) {
+  if(!profile||!catalogReady(study))return '';
+  const usable=catalogPlan(study,'deep').filter(q=>catalogLabel(q));
+  const scaled=usable.filter(q=>q.kind==='s').map(q=>[q.prompt,catalogGet(q).value]);
+  const existingChoice=usable.filter(q=>q.store!=='catalog'&&q.kind!=='s'&&q.kind!=='o');
+  const scenarios=study.scenarios.map((_,i)=>catalogFixed(study,i)).filter(q=>catalogLabel(q));
+  const picks=[...scenarios,...existingChoice.slice(0,4)].map(q=>[q.axis??q.prompt,catalogLabel(q)]);
+  const plot=scaled.length?labeledChart(study.title+' · Оценки по отдельным ситуациям',
+    'Длина полосы соответствует ответу от 1 до 5. Шкала отдельных вопросов указана рядом с исходным ответом. Общий балл не вычисляется.',scaled,5):'';
+  const specialized=study.id==='echo'?researchDetailChart('echo',echoSections().filter(section=>section.title!==echoGroups[5][0])):
+    study.id==='jealousy'?researchDetailChart('jealousy',[]):'';
+  const fallback=usable.length&&!plot&&!picks.length?labeledChart(study.axis,'Число содержательных текстовых ответов в теме. Длина полосы показывает охват темы, а не выраженность реакции.',[['Текстовые ответы',usable.length]]):'';
+  return picks.length?specialized+plot+'<figure class="panel"><figcaption><strong>'+escape(study.axis)+'</strong><p class="muted small">Точки — разные выбранные ответы. Положение точки не означает силу реакции.</p></figcaption><ul class="catalog-picks">'+
+    picks.map(([label,value])=>'<li><span aria-hidden="true">●</span><div><strong>'+escape(label)+'</strong><br>'+escape(value)+'</div></li>').join('')+
+    '</ul></figure>':specialized+plot+fallback;
+}
+function catalogNext(study) {
+  const index=catalogStudies.indexOf(study);
+  return catalogStudies.slice(index+1).find(item=>catalogEntry(item).completed!=='deep');
+}
+function catalogView() {
+  const study=catalogById[catalogFocus];
+  if(!study) return heading('Каталог исследований','Выбери самостоятельное исследование или пройди общий маршрут.')+
+    catalogControls()+catalogGrid();
+  const intro=heading(study.title,study.focus)+btn('К каталогу','catalog-list','bare');
+  const full=(study.id==='jealousy'||study.id==='echo')?btn(study.id==='echo'?'Открыть дневник и исходный маршрут':'Открыть исходный маршрут и парный обзор','go:'+study.id,'bare'):'';
+  const pairs=study.id==='jealousy'&&(!jealousyFlow.mode||jealousyFlow.mode==='solo')?
+    btn('Совместно: романтические отношения','catalog-paired:romantic','bare')+
+    btn('Совместно: дружба или семья','catalog-paired:close','bare'):'';
+  if(!profile) return intro+'<section class="panel"><h2>Что можно узнать</h2><p>'+escape(study.learn)+'</p><p>'+catalogTime(study)+'</p>'+
+    '<p>Открой личный профиль, чтобы продолжить и использовать сохранённые ответы этой версии.</p></section>'+profilesView('catalog')+full+pairs;
+  const entry=catalogEntry(study);
+  if(entry.view==='context') {
+    if(jealousyFlow.mode&&jealousyFlow.mode!=='solo') return intro+notice('<p>Во вкладке открыт совместный маршрут ревности. Его ответы останутся отдельно. Закончи или закрой его перед началом личной части.</p>')+full;
+    return intro+'<section class="panel"><h2>О каких отношениях идёт речь?</h2>'+
+      btn('О романтических','catalog-context:romantic','primary')+btn('О дружеских или семейных','catalog-context:close')+'</section>';
+  }
+  if(entry.view==='report')return intro+catalogReport(study);
+  if(entry.view==='questions'&&catalogReady(study)) {
+    const plan=catalogPlan(study,entry.mode), q=plan.find(item=>item.id===entry.cursor);
+    if(q) return intro+'<section class="panel narrow"><p>'+plan.filter(catalogAnswered).length+' из '+plan.length+' отмечено в '+(entry.mode==='short'?'коротком':'углублённом')+' режиме</p>'+
+      progressBar(plan.filter(catalogAnswered).length,plan.length)+
+      '<p class="muted small">'+(diskEnabled?'Зашифрованное сохранение в браузере включено.':'Ответы записываются во вкладке. Для продолжения после закрытия включи зашифрованное сохранение в настройках.')+'</p>'+
+      (catalogAnswered(q)?'<p class="muted">Сохранённый ответ. Можно оставить его или обновить.</p>':'')+
+      '<form id="catalog-question"><fieldset><legend>'+escape(q.prompt)+'</legend>'+
+      (q.subject?'<p class="muted small">'+escape(q.subject)+'</p>':'')+catalogOptions(q)+'</fieldset><div class="actions">'+
+      '<button class="btn primary">Дальше</button>'+btn('Пропустить','catalog-skip','bare')+
+      (catalogAnswered(q)?btn('Оставить сохранённый ответ','catalog-reuse','bare'):'')+
+      (plan[0].id!==q.id?btn('Предыдущий вопрос','catalog-back','bare'):'')+btn('Посмотреть отчёт','catalog-report','bare')+
+      '</div></form></section>';
+  }
+  return intro+'<section class="panel"><h2>Что можно узнать</h2><p>'+escape(study.learn)+'</p><p>'+catalogTime(study)+'</p>'+
+    '<p>Сохранённые ответы на те же вопросы учитываются автоматически. Любой вопрос можно пропустить. После включения зашифрованного хранения прогресс записывается после каждого ответа.</p><div class="actions">'+
+    btn('Короткий режим','catalog-mode:short','primary')+btn('Углублённый режим','catalog-mode:deep')+btn('Открыть отчёт','catalog-report','bare')+
+    full+pairs+'</div></section>';
+}
+function catalogControls(){
+  return '<section class="panel"><h2>Общий углублённый маршрут</h2><p>Все 12 исследований по порядку. Уже сохранённые ответы используются повторно. Можно остановиться после любой темы.</p>'+
+    btn('Продолжить общий маршрут','catalog-combined','primary')+'</section>';
+}
+function catalogAction(action,value) {
+  if(action==='catalog-open'){catalogOpen(value);return;}
+  if(action==='catalog-list'){catalogFocus=null;catalogReview=false;catalogPendingCombined=false;go('catalog');return;}
+  if(action==='catalog-combined') {
+    if(!profile){catalogPendingCombined=true;catalogFocus=catalogStudies[0].id;go('catalog');return;}
+    catalogState().combined=true;
+    const next=catalogStudies.find(item=>catalogEntry(item).completed!=='deep');
+    if(!next){go('world');return;}
+    catalogFocus=next.id;catalogReview=false;catalogBegin('deep');return;
+  }
+  if(action==='catalog-paired'&&catalogFocus==='jealousy'&&Object.hasOwn(jealousyContext,value)&&!safetyBlock&&(!jealousyFlow.mode||jealousyFlow.mode==='solo')){
+    if(profile) catalogCapture();
+    jealousyReset();Object.assign(jealousyFlow,{mode:value,context:value,phase:'questions'});go('jealousy');return;
+  }
+  if(!profile||!catalogFocus) return;
+  const study=catalogById[catalogFocus],entry=catalogEntry(study);
+  if(action==='catalog-next'){
+    if(!Object.hasOwn(catalogById,value))return;
+    catalogFocus=value;catalogReview=false;catalogBegin('deep');return;
+  }
+  if(action==='catalog-mode'){catalogReview=false;catalogBegin(value);return;}
+  if(action==='catalog-report'){entry.view='report';persist();go('catalog');return;}
+  if(action==='catalog-skip'){catalogAdvance(true);return;}
+  if(action==='catalog-reuse'){catalogAdvance('reuse');return;}
+  if(action==='catalog-back'){
+    const plan=catalogPlan(study,entry.mode);
+    const previous=plan[plan.findIndex(q=>q.id===entry.cursor)-1];
+    if(previous){entry.cursor=previous.id;catalogReview=true;persist();go('catalog');}
+    return;
+  }
+  if(action==='catalog-export'){selectedResearch='study-'+study.id;go('insights');return;}
+  if(action==='catalog-review'&&catalogReady(study)) {
+    catalogReview=true;entry.cursor=catalogPlan(study,entry.mode)[0]?.id;entry.view='questions';persist();go('catalog');
+  }
+  if(action==='catalog-context'&&study.id==='jealousy'&&!jealousyFlow.mode&&Object.hasOwn(jealousyContext,value)) {
+    Object.assign(jealousyFlow,{mode:'solo',phase:'questions',context:value});catalogBegin(entry.mode);
+  } else if(action==='catalog-context'&&study.id==='jealousy'&&jealousyFlow.mode==='solo'&&Object.hasOwn(jealousyContext,value)) {
+    jealousyFlow.context=value;catalogBegin(entry.mode);
+  }
+}
+function catalogLibrary() {
+  return '<section class="panel"><h2>Публикации по 12 направлениям</h2>'+catalogStudies.map(study=>{
+    return '<details><summary>'+escape(study.title)+'</summary>'+catalogSourceLinks(study)+'</details>';
+  }).join('')+'</section>';
+}
+
+const catalogBridgeRules = [
+ ['family-resources','childhood',0,0,'resources',0,1,'В двух разных периодах ты выделяешь возможность получить поддержку',
+  'В детской ситуации можно было попросить помощи. В недавней трудной неделе шагу помог конкретный человек. Ответы показывают две описанные опоры.',
+  'Какая часть сегодняшней поддержки напоминает полезный отклик из прошлого, а какая появилась позже?'],
+ ['stress-conflict','stress',1,0,'conflict',0,2,'Тишина после напряжения и пауза перед прояснением',
+  'После прерванного разговора тебе подходит тишина или движение. В переписке перед уточнением ты тоже выбираешь паузу.',
+  'Как обозначить паузу так, чтобы было понятно, когда разговор можно продолжить?'],
+ ['attachment-jealousy','attachment',0,0,'jealousy',1,0,'В двух ситуациях ты выбираешь договариваться о ясности',
+  'При переносе встречи ты выделяешь конкретное время. При догадках о причинах тебе подходит открытый вопрос. Это разные способы сделать ситуацию понятнее.',
+  'Как спросить о времени или фактах, не предполагая заранее намерения другого человека?'],
+ ['care-boundaries','care',0,1,'boundaries',0,1,'Поддержка через варианты и самостоятельный выбор',
+  'Когда предлагают помощь, тебе подходят несколько небольших вариантов. Обсуждая личное решение, ты тоже готов(а) выслушать варианты и выбирать самостоятельно.',
+  'Какая фраза поможет попросить варианты, сохранив право отказаться от всех?'],
+ ['self-conflict','self',0,0,'conflict',1,2,'После ошибки и спора ты ищешь конкретный следующий шаг',
+  'В ответе об ошибке ты хочешь понять, что поправить. После ссоры признаком сдвига для тебя служит понятная договорённость.',
+  'Что можно исправить одной посильной договорённостью и когда вы сможете проверить её?'],
+ ['love-boundaries','love',1,2,'boundaries',0,0,'Контакт в занятую неделю и право на личное решение',
+  'Для сохранения контакта в занятую неделю ты выделяешь уважение личного времени. В вопросе о работе или обучении выбираешь решать дальнейшие шаги самостоятельно.',
+  'О чём нужно договариваться вместе, а какие решения каждому удобно оставить себе?'],
+ ['echo-unique','echo',0,0,'unique',0,0,'Знакомому можно придать новый смысл, замечая настоящее',
+  'В разговоре, напоминающем прошлый спор, тебя ориентирует нынешний тон. В вопросе о знакомом маршруте ты допускаешь собственный ритуал.',
+  'Что в нынешнем эпизоде прямо сейчас отличается от прошлого и чего вам хотелось бы добавить?'],
+ ['love-resources','love',0,1,'resources',1,2,'В сложный момент может подойти присутствие без спешки',
+  'После личного разговора ты выбираешь присутствие и время. Когда привычная опора недоступна, посильным шагом считаешь отдых, если он возможен.',
+  'Как попросить побыть рядом, оставив возможность отдохнуть и ответить позже?']
+];
+function catalogBridgeEvidence(answers) {
+  return catalogBridgeRules.filter(([,a,i,x,b,j,y])=>answers[a+'-'+i]===x&&answers[b+'-'+j]===y);
+}
+function catalogBridgeObservations() {
+  if(!profile)return [];
+  return catalogBridgeEvidence(catalogState().answers).map(([id,a,i,x,b,j,y,title,observation,step])=>{
+    const first=catalogById[a],second=catalogById[b];
+    return {id,title,observation,step,context:first.axis+' и '+second.axis,
+      needs:first.focus+' '+second.focus,
+      resource:'В обеих ситуациях ты указал(а) понятный вариант действия или желаемого отклика.',
+      alternative:'Ситуации могут относиться к разным людям или периодам. '+first.alternative,
+      researches:['study-'+a,'study-'+b],sources:['catalog-'+first.source,'catalog-'+second.source],
+      evidence:[[first,i,x],[second,j,y]].map(([study,index,choice])=>({
+        research:'study-'+study.id,id:study.id+'-'+index,prompt:study.scenarios[index][0],answer:study.scenarios[index][2][choice]
+      }))};
+  });
+}
+function allResearchObservations() {
+  return [...analyzeEvidence(analysisInput()),...catalogBridgeObservations()];
+}
+function catalogWorld() {
+  if(!profile)return '';
+  const done=catalogStudies.filter(study=>catalogEntry(study).completed);
+  if(!done.length)return '';
+  return '<section class="panel"><h2>Завершённые исследования</h2><ul>'+done.map(study=>
+    '<li>'+btn(study.title,'catalog-open:'+study.id,'bare')+' · '+(catalogEntry(study).completed==='deep'?'углублённый':'короткий')+'</li>'
+  ).join('')+'</ul></section>';
+}
+Object.assign(analysisSources,Object.fromEntries(Object.entries(catalogSources).map(([id,entry])=>['catalog-'+id,entry])));
+
+const researchTitles = {...Object.fromEntries(catalogStudies.map(study=>['study-'+study.id,study.title])),all:'Все исследования',interview:'Знакомство с собой',jealousy:jealousyTitle,echo:echoTitle,journal:'Мои эмоциональные ассоциации'};
 let selectedResearch = 'interview';
 function researchSections(research) {
-  if(research==='all') return Object.keys(researchTitles).filter(id=>id!=='all').flatMap(id=>
+  if(research==='all') return (profile?Object.keys(researchTitles).filter(id=>id.startsWith('study-')||id==='journal'):['jealousy','echo','journal']).flatMap(id=>
     researchSections(id).map(section=>({...section,title:researchTitles[id]+' / '+section.title, research:id})));
+  if(research.startsWith('study-')) {
+    const study=catalogById[research.slice(6)];
+    return study?catalogSections(study):[];
+  }
   if(research === 'echo') return moduleOwnerMatches('echo')?echoSections():[];
   if(research === 'journal') return (moduleOwnerMatches('echo')?echo.journal:[]).map((entry,i)=>({
     title:entry.category + ' · запись ' + (i+1), rows:echoFields.filter(([id])=>entry[id]).map(([id,label])=>[label,entry[id]])
@@ -1069,8 +1746,8 @@ function renderResearchSections(sections) {
   return sections.map(({title,rows,note})=>'<details class="panel"><summary><strong>'+escape(title)+'</strong></summary>'+
     (note?'<p>'+escape(note)+'</p>':'')+jealousyRenderRows(rows)+'</details>').join('');
 }
-function labeledChart(title, description, entries) {
-  const max=Math.max(1,...entries.map(([,value])=>value));
+function labeledChart(title, description, entries, ceiling=0) {
+  const max=Math.max(1,ceiling,...entries.map(([,value])=>value));
   return '<figure class="panel research-chart"><figcaption><strong>'+escape(title)+'</strong><p class="muted small">'+
     escape(description)+'</p></figcaption><ul>'+entries.map(([label,value])=>
       '<li><span>'+escape(label)+' · '+value+'</span><span class="research-track" aria-hidden="true"><i style="width:'+
@@ -1081,6 +1758,7 @@ function researchChart(sections) {
     sections.map(section=>[section.title,sectionCount(section)]));
 }
 function researchDetailChart(research, sections) {
+  if(research.startsWith('study-')) return catalogChart(catalogById[research.slice(6)]);
   if(research==='echo') {
     const labels=['Приятные','Неприятные','Смешанные'];
     if(!sections.some(section=>section.counts)) return '';
@@ -1106,7 +1784,7 @@ function researchDetailChart(research, sections) {
 }
 function insightsView() {
   const sections=researchSections(selectedResearch);
-  const related=analyzeEvidence(analysisInput()).filter(result=>selectedResearch==='all'||result.researches.includes(selectedResearch));
+  const related=allResearchObservations().filter(result=>selectedResearch==='all'||result.researches.includes(selectedResearch));
   const intro=heading('Графики и отчёты','Выбери исследование, открой подробности и собери отчёт из нужных разделов.');
   const selector='<form id="research-select" class="panel"><label class="field">Исследование<select name="research">'+Object.entries(researchTitles).map(([id,title])=>
     '<option value="'+id+'"'+(id===selectedResearch?' selected':'')+'>'+title+'</option>').join('')+
@@ -1556,12 +2234,13 @@ async function onlineAuth(form, mode) {
 }
 function onlineSnapshot() {
   selectModuleOwner('echo');selectModuleOwner('jealousy');
+  catalogCapture();
   return {profile,echo,favorites:[...activeFavorites()],runs:collectionFor(savedRuns,[]),bookmarks:collectionFor(questionBookmarks,[]),jealousy:jealousyFlow.mode==='solo'?{context:jealousyFlow.context,answers:jealousyFlow.answers,index:jealousyFlow.index}:null};
 }
 function onlineRestore(data) {
   const nextProfile=data.profile?validateProfile(data.profile):null;
   const nextEcho=data.echo;
-  const nextJealousy=data.jealousy;
+  const nextJealousy=data.jealousy??nextProfile?.catalog?.personal.jealousy??null;
   const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   if(!plain(nextEcho)||!plain(nextEcho.answers)||!Array.isArray(nextEcho.journal)||
     nextEcho.journal.length>100||nextEcho.journal.some(entry=>!plain(entry)||typeof entry.category!=='string'||
@@ -1583,7 +2262,7 @@ function onlineRestore(data) {
   savedRuns.set(owner,runs);
   questionBookmarks.set(owner,Array.isArray(data.bookmarks)?data.bookmarks.slice(0,40).filter(mark=>mark&&
     ['interview','echo','jealousy'].includes(mark.module)&&typeof mark.id==='string'&&/^[a-z0-9:-]{1,80}$/.test(mark.id)):[]);
-  reportFavorites.set(owner,new Set(Array.isArray(data.favorites)?data.favorites.filter(id=>analysisRules.some(rule=>rule.id===id)):[]));
+  reportFavorites.set(owner,new Set(Array.isArray(data.favorites)?data.favorites.filter(id=>(analysisRules.some(rule=>rule.id===id)||catalogBridgeRules.some(rule=>rule[0]===id))):[]));
   echo={phase:'intro',index:0,answers:{},journal:nextEcho.journal.map(entry=>Object.fromEntries(['category',...echoFields.map(([key])=>key)].map(key=>[key,entry[key]])))};
   for(const q of echoQuestions) {
     const value=nextEcho.answers[q.id];
@@ -1829,7 +2508,7 @@ const heading = (title, description, label='') => '<header class="intro">'+(labe
 const titled = (title, description='') => '<div class="section-title"><div><h2>'+title+'</h2>'+(description?'<p class="muted small">'+description+'</p>':'')+'</div></div>';
 const notice = content => '<div class="notice">'+content+'</div>';
 const routes = {
-  home:['Главная','home'], interview:['Знакомство с собой','book'], report:['Мои результаты','file'],
+  home:['Главная','home'], catalog:['Каталог исследований','book'], interview:['Знакомство с собой','book'], report:['Мои результаты','file'],
   share:['Как меня понимать','share'], together:['Наш общий мир','pair'], talk:['Разговор вдвоём','chat'],
   jealousy:[jealousyTitle,'pair'], echo:[echoTitle,'moon'], world:['Мой внутренний мир','moon'], insights:['Графики и отчёты','file'], account:['Аккаунт и друзья','pair'], science:['Научная база','leaf'], settings:['Конфиденциальность','lock']
 };
@@ -1946,6 +2625,7 @@ async function unseal(raw,password,purpose) {
   }
 }
 function persist() {
+  catalogCapture();
   if (!profile || !diskEnabled) return Promise.resolve(true);
   const snapshot = structuredClone(profile), password=storagePassword, slot=active;
   pendingSaves++;
@@ -1977,6 +2657,7 @@ function leaveProfile() {
 async function lockWith(password, action) {
   working = true;
   try {
+    catalogCapture();
     const snapshot = await seal(profile,password,'private');
     if(diskEnabled){
       await saveQueue;
@@ -2008,6 +2689,9 @@ function useProfile(slot, destination='interview') {
     profile=record;active=slot;questionId=profile.cursor ?? '';questionSection=profile.section ?? null;
     safetyBlock ||= profile.unsafe===true;
     if(safetyBlock){shared=[null,null];sharedLocal=[false,false];resetTalk();}
+    if(destination==='catalog'&&catalogPendingCombined){
+      catalogPendingCombined=false;selectModuleOwner('echo');selectModuleOwner('jealousy');catalogAction('catalog-combined');return;
+    }
     if(destination==='interview'&&requestedSection!==null){
       const section=requestedSection;requestedSection=null;startSection(section);
     }else go(destination);
@@ -2035,14 +2719,14 @@ function go(next, keepFocus=false) {
   if(next==='insights'&&['echo','jealousy','report'].includes(route))
     selectedResearch=route==='report'?'interview':route;
   if(next==='echo'||next==='jealousy') selectModuleOwner(next);
-  if(['world','insights','share'].includes(next)) {selectModuleOwner('echo');selectModuleOwner('jealousy');}
+  if(['catalog','world','insights','share'].includes(next)) {selectModuleOwner('echo');selectModuleOwner('jealousy');}
   route=next;phoneMenu=false;render();
   if(next==='account'&&!online.checked) configureOnline().then(()=>{if(route==='account')render();});
   if(!keepFocus){document.querySelector('#main')?.focus();window.scrollTo(0,0);}
 }
 function render() {
-  const views = {world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
-  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo">'+icon('moon')+'</span><span>глубже,<br>чем слова<small>Пространство для двоих</small></span></button><nav class="nav" aria-label="Основное меню">'+navEntry('home')+'<p class="nav-label">Личное</p>'+['interview','echo','jealousy','world','report','insights','share'].map(navEntry).join('')+'<p class="nav-label">Для двоих</p>'+['together','talk'].map(navEntry).join('')+'<p class="nav-label">Справка</p>'+['account','science','settings'].map(navEntry).join('')+'</nav><div class="side-end"><div class="private">'+icon('lock')+' Ответы остаются у вас</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Закрыть профиль','lock','bare close-profile','lock'):'')+btn('Нужна пауза','safety','bare')+'<button class="btn icon-only" data-action="theme" aria-label="Переключить тему">'+icon(document.documentElement.dataset.theme==='dark'?'sun':'moon')+'</button></div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div><footer class="foot">глубже, чем слова · Авторские вопросы для самоанализа</footer></main></div></div>';
+  const views = {catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
+  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo">'+icon('moon')+'</span><span>глубже,<br>чем слова<small>Пространство для двоих</small></span></button><nav class="nav" aria-label="Основное меню">'+navEntry('home')+'<p class="nav-label">Личное</p>'+['catalog','interview','echo','jealousy','world','report','insights','share'].map(navEntry).join('')+'<p class="nav-label">Для двоих</p>'+['together','talk'].map(navEntry).join('')+'<p class="nav-label">Справка</p>'+['account','science','settings'].map(navEntry).join('')+'</nav><div class="side-end"><div class="private">'+icon('lock')+' Ответы остаются у вас</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Закрыть профиль','lock','bare close-profile','lock'):'')+btn('Нужна пауза','safety','bare')+'<button class="btn icon-only" data-action="theme" aria-label="Переключить тему">'+icon(document.documentElement.dataset.theme==='dark'?'sun':'moon')+'</button></div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div><footer class="foot">глубже, чем слова · Авторские вопросы для самоанализа</footer></main></div></div>';
 }
 function profilesView(destination='interview') {
   return '<div class="grid profiles">'+names.map((name,slot)=>'<article class="card"><div class="profile"><div class="avatar '+(slot?'alt':'')+'">'+escape((active===slot?profile.name:name).slice(0,1))+'</div><div class="info"><h3>'+escape(active===slot?profile.name:name)+'</h3><span class="pill">'+profileStatus(slot)+'</span></div>'+btn(active===slot?'Продолжить':'Открыть','profile:'+slot+':'+destination,'','arrow')+'</div>'+(active===slot?progressBar(base.filter(q=>q.id in profile.answers).length,base.length):'')+'</article>').join('')+'</div>';
@@ -2052,7 +2736,7 @@ function moduleView(chapter,index){
 }
 function homeView() {
   return '<section class="hero"><div class="hero-copy"><p class="eyebrow">'+icon('moon')+' Пространство для двоих</p><h1>глубже,<br><em>чем слова</em></h1><p>Исследуйте, что помогает вам чувствовать себя услышанными, принимать заботу и оставаться собой рядом друг с другом.</p>'+btn(profile?'Продолжить исследование':'Начать исследование','go:interview','primary','arrow')+'</div></section>'+titled('Ваши профили','Проходите интервью отдельно, каждая в своём темпе.')+profilesView()+titled('Каталог исследований','Самостоятельные модули и темы личного маршрута.')+
-    '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p><div class="grid three" id="research-catalog">'+jealousyTile()+echoTile()+chapters.map(moduleView).join('')+'</div>';
+    '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+catalogGrid()+catalogControls();
 }
 function matches(rule,answer) {
   if(!answer) return false;
@@ -2088,7 +2772,7 @@ function interviewView(){
   if(questionId && itinerary(profile.answers,questionSection).includes(questionId)) return questionView();
   const count=base.filter(q=>q.id in profile.answers).length;
   return heading('Знакомство с собой','Выбери тему или пройди личный маршрут по порядку.',escape(profile.name))+
-    '<div class="panel"><div class="row"><div><h2>Личный маршрут</h2><p class="muted">'+count+' из '+base.length+' основных вопросов просмотрено</p></div><div class="actions">'+btn(count?'Продолжить по порядку':'Первый вопрос','section:all','primary','arrow')+(count?btn('Завершить маршрут','finish','bare'):'')+'</div></div>'+progressBar(count,base.length)+'</div><div class="grid three">'+jealousyTile()+echoTile()+chapters.map(moduleView).join('')+'</div>';
+    '<div class="panel"><div class="row"><div><h2>Личный маршрут</h2><p class="muted">'+count+' из '+base.length+' основных вопросов просмотрено</p></div><div class="actions">'+btn(count?'Продолжить по порядку':'Первый вопрос','section:all','primary','arrow')+(count?btn('Завершить маршрут','finish','bare'):'')+'</div></div>'+progressBar(count,base.length)+'</div>'+catalogGrid()+catalogControls();
 }
 function questionView(){
   const q=bank[questionId], ids=itinerary(profile.answers,questionSection), index=ids.indexOf(q.id), answer=profile.answers[q.id];
@@ -2337,7 +3021,7 @@ function validateProfile(input){
   for (const id of Object.keys(answers)) if(!ids.has(id)) delete answers[id];
   const guide=validateGuide(input.guide);
   const section=Number.isInteger(input.section)&&chapters[input.section]?input.section:null;
-  return {version:1,id:input.id,name:input.name,answers,guide,section,
+  return {version:1,id:input.id,name:input.name,answers,guide,section,catalog:catalogValidate(input.catalog),
     cursor:itinerary(answers,section).includes(input.cursor)?input.cursor:null, done:input.done===true, unsafe:input.unsafe===true,
     selection:Array.isArray(input.selection)?[...new Set(input.selection.filter(id=>typeof id==='string'&&Object.hasOwn(answers,id)&&substantive(answers[id])))]:[],
     guideSelection:Array.isArray(input.guideSelection)?[...new Set(input.guideSelection.filter(i=>Number.isInteger(i)&&Object.hasOwn(guide,i)&&guide[i]))]:[]};
@@ -2366,6 +3050,7 @@ function importBox(sharedFile,slot=active){
       const restored=validateProfile(payload);
       localWithdraw(slot);
       profile=restored;
+      for(const module of ['echo','jealousy']) {previousModules[module].delete(restored.id);moduleOwner[module]=undefined;selectModuleOwner(module);}
       questionId=profile.cursor??'';questionSection=profile.section;
       if(profile.unsafe){safetyBlock=true;shared=[null,null];sharedLocal=[false,false];resetTalk();}
       await persist();
@@ -2386,6 +3071,7 @@ function enableDisk(){
   openModal('Включить зашифрованное сохранение','<p>После подтверждения новые ответы будут сохраняться в этом браузере. При следующем открытии понадобится пароль.</p>'+passwordField('Пароль для профиля',12,'new-password')+
     '<label class="option"><input type="checkbox" required> Разрешаю локальное сохранение зашифрованной копии</label>'+modalActions('Включить сохранение'),async data=>{
     const password=data.get('password');
+    catalogCapture();
     const box=await seal(profile,password,'private');
     try{putDisk(profileKey(active),box);}catch{throw new Error('Браузер заблокировал сохранение. Можно скачать зашифрованный файл.');}
     storagePassword=password;diskEnabled=true;sessionVault[active]=null;dialog.close();say('Зашифрованное сохранение включено.');go('settings');
@@ -2403,12 +3089,21 @@ function removePrivate(){
     sessionVault[active]=null;
     localWithdraw(active);
     if(shared[active]?.id===profile.id){shared[active]=null;resetTalk();}
+    for(const module of ['echo','jealousy']) {
+      previousModules[module].delete(profile.id);
+      if(moduleOwner[module]===profile.id){
+        moduleOwner[module]=undefined;
+        if(module==='echo') echo={phase:'intro',index:0,answers:{},journal:[]};
+        else jealousyReset();
+      }
+    }
     profile=fresh(active);diskEnabled=false;storagePassword='';questionId='';questionSection=null;
     dialog.close();say('Ответы профиля удалены.');go('settings');
   });
 }
 function privateExport(){
   openModal('Скачать личную копию','<p>В зашифрованном файле будут все личные ответы и черновики. Для обмена выбранными записями воспользуйся разделом «Как меня понимать».</p>'+passwordField('Пароль файла',12,'new-password')+modalActions('Скачать'),async data=>{
+    catalogCapture();
     download('личная-копия-'+(active+1)+'.deeper',await seal(profile,data.get('password'),'private'));dialog.close();
   });
 }
@@ -2456,7 +3151,7 @@ function saveTalk(text,consent){
   go('talk');
 }
 function scienceView(){
-  return heading('Научная база','Вопросы для самоанализа составлены с опорой на исследования развития, эмоциональной регуляции и отношений.')+analysisLibrary()+jealousyLibrary()+
+  return heading('Научная база','Вопросы для самоанализа составлены с опорой на исследования развития, эмоциональной регуляции и отношений.')+catalogLibrary()+analysisLibrary()+jealousyLibrary()+
     '<section class="panel"><h2>'+echoTitle+'</h2><ul>'+echoSources.map(([title,doi,note])=>'<li>'+link('https://doi.org/'+encodeURI(doi).replaceAll('<','%3C').replaceAll('>','%3E'),title)+'<p class="muted small">'+escape(note)+'</p></li>').join('')+'</ul></section>'+
     '<div class="panel"><h2>Как читать результаты</h2><p>Исследования обычно описывают связи на уровне группы. В личном отчёте твои ответы служат примерами для дальнейшего разговора. Выбор числа относится к одному вопросу. Детский опыт обсуждается по желанию и с учётом ресурсов и среды.</p><p>Вопросы авторские. Здесь отсутствуют официальные шкалы, клинические пороги и типы привязанности.</p></div>'+
     '<div class="panel"><h2>Источники по темам</h2><ul>'+refs.map(([title,url])=>'<li>'+link(url,title)+'</li>').join('')+'</ul><p class="muted small">Ссылки на публикации открываются по запросу и требуют интернета. Расширенная библиография, сведения о русскоязычных версиях и правила анализа входят в комплект приложения.</p></div>';
@@ -2492,6 +3187,7 @@ app.addEventListener('submit',event=>{
   const form=event.target;
   event.preventDefault();
   if(working) return;
+  if(form.id==='catalog-question'){catalogAdvance(false,form);return;}
   if(form.id==='echo-answer'||form.id==='echo-journal') echoSubmit(form);
   if(form.id==='research-select'){
     const id=new FormData(form).get('research');
@@ -2520,6 +3216,8 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||working) return;
   const [action,value,destination]=button.dataset.action.split(':');
+  if(action==='go'&&value==='catalog'){catalogFocus=null;catalogReview=false;go('catalog');return;}
+  if(action.startsWith('catalog-')){catalogAction(action,value);return;}
   if(route==='world'&&action==='world-backup'){bundleBackup(value);return;}
   if(route==='insights'&&action==='research-repeat'){repeatResearch(value);return;}
   if(['interview','echo','jealousy'].includes(route)&&action==='question-bookmark'){
@@ -2535,7 +3233,7 @@ document.addEventListener('click',event=>{
     });
     return;
   }
-  if(['world','insights'].includes(route)&&action==='favorite'&&analyzeEvidence(analysisInput()).some(item=>item.id===value)){
+  if(['world','insights'].includes(route)&&action==='favorite'&&allResearchObservations().some(item=>item.id===value)){
     const favorites=activeFavorites();
     if(favorites.has(value)) favorites.delete(value);
     else favorites.add(value);
@@ -2548,7 +3246,7 @@ document.addEventListener('click',event=>{
     if(action==='echo-unique-first'){echo.phase='questions';echo.index=echoQuestions.findIndex(q=>q.group===5);}
     if(action==='echo-remove') {
       openModal('Удалить запись?','<p>Запись будет удалена из открытого дневника.</p>'+modalActions('Удалить'),async()=>{
-        echo.journal.splice(Number(value),1);dialog.close();go('echo');
+        echo.journal.splice(Number(value),1);persist();dialog.close();go('echo');
       });
       return;
     }

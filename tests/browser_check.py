@@ -8,7 +8,8 @@ with sync_playwright() as pw:
     errors=[]
     page.on('pageerror', lambda e:errors.append(str(e)))
     page.goto(base)
-    page.locator('.module[data-action="go:echo"]').click()
+    page.locator('[data-action="menu"]').click()
+    page.locator('#navigation [data-action="go:echo"]').click()
     page.get_by_role('button',name='К вопросам').click()
     count=0
     while page.locator('#echo-answer').count():
@@ -43,7 +44,8 @@ with sync_playwright() as pw:
     page.get_by_label('Как к тебе обращаться?').fill('Новый профиль')
     page.get_by_role('button',name='Создать',exact=True).click()
     expect(page.locator('.intro')).to_contain_text('Новый профиль')
-    page.locator('.module[data-action="go:echo"]').click()
+    page.locator('[data-action="menu"]').click()
+    page.locator('#navigation [data-action="go:echo"]').click()
     page.get_by_role('button',name='Мои эмоциональные ассоциации').click()
     page.get_by_label('Своя категория').fill('Моя категория')
     page.get_by_label('Что произошло').fill('Синтетическая запись')

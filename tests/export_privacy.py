@@ -10,7 +10,8 @@ with sync_playwright() as pw:
     page.goto(base)
     page.get_by_label('Найти исследование').fill('Отголоски')
     expect(page.locator('#catalog-count')).to_have_text('Найдено: 1')
-    page.locator('#research-catalog [data-action="go:echo"]').click()
+    page.locator('#research-catalog [data-action="catalog-open:echo"]').click()
+    page.get_by_role('button',name='Открыть дневник и исходный маршрут').click()
     page.get_by_role('button',name='Мои эмоциональные ассоциации',exact=True).click()
     for category, event in [('Безопасный раздел', '<script>unsafe()</script>'), ('Закрытый раздел', 'Скрытый текст')]:
         page.get_by_label('Своя категория').fill(category)
