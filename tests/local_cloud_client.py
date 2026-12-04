@@ -1,4 +1,5 @@
 """Integration with local GoTrue/PostgREST, using a synthetic configured origin."""
+import hashlib
 import os
 import secrets
 import time
@@ -34,6 +35,8 @@ def forward(route):
     except urllib.error.HTTPError as error:
         reply = error
     with reply:
+        cache=reply.headers.get('Cache-Control')
+        if cache:cors['Cache-Control']=cache
         route.fulfill(status=reply.code, body=reply.read(), headers={**cors, 'Content-Type': 'application/json'})
 
 def device(browser, who, register=True, mobile=None, pending_mfa=False):
@@ -46,7 +49,9 @@ def device(browser, who, register=True, mobile=None, pending_mfa=False):
     if mobile: page.locator('[data-action=menu]').click()
     page.locator('#navigation [data-action="go:account"]').click()
     def credentials():
-        page.get_by_label('Email',exact=True).fill(who.lower().replace(' ','-')+nonce+'@example.com')
+        local_name=who.lower().replace(' ','-')
+        if not local_name.isascii():local_name='synthetic-'+hashlib.sha256(who.encode()).hexdigest()[:16]
+        page.get_by_label('Email',exact=True).fill(local_name+nonce+'@example.com')
         page.get_by_label('Пароль',exact=True).fill(PASSWORD)
     if register:
         credentials()

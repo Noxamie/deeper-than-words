@@ -29,3 +29,13 @@
 - [Ревность, доверие и страх потери · компьютер](result-screens/jealousy-desktop.png) · [телефон](result-screens/jealousy-mobile.png)
 - [Привязанность, доверие и близость](result-screens/attachment-desktop.png) · [PDF](scored-results/08-attachment.pdf)
 - [Личностные особенности](result-screens/personality-desktop.png)
+
+## Закрытые профили
+
+Синтетические аккаунты и ответы из изолированной тестовой среды.
+
+- [Раздел «Близкие люди»](close-people/close-people.png)
+- [Психологический профиль друга](close-people/friend-profile.png)
+- [Опубликованное исследование](close-people/friend-study.png)
+- [Разрешённые исходные ответы](close-people/friend-answers.png)
+- [Совместные диаграммы](close-people/pair-charts.png)

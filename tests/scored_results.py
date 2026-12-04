@@ -143,7 +143,7 @@ with sync_playwright() as pw:
         ''',study)
         assert a.locator('.score-bars').count()==check.count(True),study
         arcs=a.locator('.score-donut svg').evaluate_all("""svgs=>svgs.map(svg=>Array.from(svg.querySelectorAll('circle'),
-            arc=>Number(arc.getAttribute('stroke-dasharray').split(' ')[0])).reduce((x,y)=>x+y,0))""")
+            arc=>Number(arc.dataset.share)).reduce((x,y)=>x+y,0))""")
         assert len(arcs)==check.count(False) and all(abs(n-100)<.0001 for n in arcs),(study,arcs)
         fill(a,study,1)
         low=data(a,study)

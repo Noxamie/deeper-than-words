@@ -1,0 +1,197 @@
+"""End-to-end closed profiles on isolated GoTrue/PostgREST, using synthetic data."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+from local_cloud_client import device
+
+OUT=Path(os.environ.get('DEMO_ARTIFACTS','/tmp/deeper-close-demo'))
+OUT.mkdir(parents=True,exist_ok=True)
+MARKER='Вымышленный ответ для проверки доступа'
+
+def button(scope,text):
+    return scope.get_by_role('button',name=text,exact=True)
+
+def nav(page,name):
+    page.locator('#navigation [data-action="go:'+name+'"]').click()
+
+def connect(a,b):
+    nav(a,'account')
+    nav(b,'account')
+    a.get_by_label('Код друга').fill(b.locator('#cloud-name code').inner_text())
+    button(a,'Отправить запрос').click()
+    expect(a.locator('#status')).to_contain_text('Запрос отправлен')
+    button(b,'Обновить список').click()
+    button(b,'Принять').click()
+    expect(button(b,'Удалить друга').first).to_be_visible()
+    button(a,'Обновить список').click()
+
+def local_profile(page):
+    nav(page,'catalog')
+    page.locator('[data-action="catalog-open:personality"]').click()
+    page.locator('[data-action="profile:0:catalog"]').click()
+    page.get_by_label('Как к тебе обращаться?').fill('Учебный профиль')
+    button(page.locator('dialog'),'Создать').click()
+
+def access(page,name,mode,updates=True):
+    nav(page,'close-people')
+    card=page.locator('.close-person').filter(has_text=name)
+    button(card,'Настроить доступ').click()
+    box=page.locator('dialog')
+    if mode=='closed':
+        box.locator('[name=preset]').select_option('closed')
+    else:
+        box.locator('summary').click()
+        box.locator('[name=permission-personality]').select_option(mode)
+        box.locator('[name=publish-new]').check()
+        box.locator('[name=publish-updates]').set_checked(updates)
+    button(box,'Сохранить доступ').click()
+    expect(box).not_to_be_visible()
+
+def complete(page,choice=0,repeat=False,study='personality'):
+    nav(page,'catalog')
+    page.locator('[data-action="catalog-open:'+study+'"]').click()
+    if repeat:
+        page.locator('[data-action=catalog-repeat]').click()
+        button(page.locator('dialog'),'Начать заново').click()
+    elif not page.locator('#catalog-question').count():
+        page.locator('[data-action="catalog-mode:short"]').click()
+    i=0
+    while page.locator('#catalog-question').count():
+        form=page.locator('#catalog-question')
+        opts=form.locator('input[name=option]')
+        if i==2:
+            button(form,'Пропустить').click()
+        elif opts.count():
+            opts.nth(min(choice,opts.count()-1)).check()
+            button(form,'Дальше').click()
+        else:
+            form.locator('textarea').fill(MARKER)
+            button(form,'Дальше').click()
+        i+=1
+        assert i<40
+    expect(page.get_by_role('heading',name='Личный отчёт',exact=True)).to_be_visible()
+
+def read(page,friend,study='personality'):
+    return page.evaluate("""({friend,study})=>cloudRpc('read_close_study',{p_friend:friend,p_study:study})""",{'friend':friend,'study':study})
+
+def open_other(page,name):
+    nav(page,'close-people')
+    button(page.locator('.close-person').filter(has_text=name),'Открыть профиль').click()
+    expect(page.get_by_role('heading',name=name,exact=True)).to_be_visible()
+
+def latest(page,friend):
+    return next(row for row in read(page,friend) if row['owner']==friend)
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    a=device(browser,'Учебный А')
+    b=device(browser,'Учебный Б')
+    c=device(browser,'Учебный В')
+    d=device(browser,'Учебный Г')
+    errors=[]
+    for page in [a,b,c,d]:
+        page.on('pageerror',lambda error:errors.append(str(error)))
+    accounts=[page.evaluate('online.member.user_id') for page in [a,b,c,d]]
+    aid,bid,cid,did=accounts
+    connect(a,b)
+    connect(a,c)
+    local_profile(a)
+    local_profile(b)
+    assert a.evaluate("id=>cloudRpc('profile_access',{p_friend:id})",bid)['materials']=={}
+    access(a,'Учебный Б','answers',True)
+    access(a,'Учебный В','results',False)
+    access(b,'Учебный А','results',True)
+    assert read(b,aid)==[] and read(d,aid)==[]
+    a.evaluate("""()=>{selectedResearch='study-personality';catalogOpen('personality');catalogBegin('short')}""")
+    assert read(b,aid)==[]
+    complete(a,0)
+    expect(a.locator('#status')).to_contain_text('Учебный Б')
+    old_b=latest(b,aid)
+    old_c=latest(c,aid)
+    assert old_b['show_answers'] and any(MARKER in answer for _,answer in old_b['answers'])
+    assert any(answer=='Пропущено' for _,answer in old_b['answers'])
+    assert not old_c['show_answers'] and old_c['answers']==[]
+    assert read(d,aid)==[]
+    assert read(b,aid,'intimacy')==[]
+    open_other(b,'Учебный А')
+    b.locator('#main').screenshot(path=OUT/'friend-profile.png')
+    button(b,'Смотреть результат').click()
+    expect(b.locator('.score-report')).to_be_visible()
+    expect(b.locator('.score-report')).not_to_contain_text(MARKER)
+    b.locator('#main').screenshot(path=OUT/'friend-study.png')
+    button(b,'Ответы на вопросы').click()
+    expect(b.locator('#main')).to_contain_text(MARKER)
+    b.locator('#main').screenshot(path=OUT/'friend-answers.png')
+    complete(b,4)
+    expect(b.locator('#status')).to_contain_text('Учебный А')
+    open_other(a,'Учебный Б')
+    button(a,'Смотреть результат').click()
+    button(a,'Совместный отчёт').click()
+    expect(a.locator('.score-paired').first).to_be_visible()
+    a.locator('#main').screenshot(path=OUT/'pair-charts.png')
+    nav(a,'close-people')
+    expect(a.locator('.close-person')).to_have_count(2)
+    a.locator('#main').screenshot(path=OUT/'close-people.png')
+
+    unavailable='**/rest/v1/rpc/list_friends'
+    a.route(unavailable,lambda intercepted:intercepted.abort())
+    complete(a,4,repeat=True)
+    expect(a.locator('#status')).to_contain_text('Публикация будет проверена')
+    assert latest(b,aid)['version']==old_b['version']
+    a.unroute(unavailable)
+    a.evaluate("window.dispatchEvent(new Event('online'))")
+    expect(a.locator('#status')).to_contain_text('Учебный Б')
+    assert latest(b,aid)['version']!=old_b['version']
+    assert latest(c,aid)['version']==old_c['version']
+    client=device(browser,'Учебный Б',register=False,mobile=pw.devices['iPhone 13'])
+    assert latest(client,aid)['version']==latest(b,aid)['version']
+    assert b.evaluate('''async friend=>{
+      const response=await fetch(online.config.url+'/rest/v1/rpc/read_close_study',{
+        method:'POST',headers:{apikey:online.config.key,Authorization:'Bearer '+online.session.access_token,'Content-Type':'application/json'},
+        body:JSON.stringify({p_friend:friend,p_study:'personality'})
+      });
+      return response.headers.get('Cache-Control')?.includes('no-store')??false;
+    }''',aid)
+    # First enable a directed intimate grant on the isolated server. The real UI
+    # requires the environment toggle and a separate consent before sending.
+    a.evaluate('''async id=>{
+      const grant=await cloudRpc('profile_access',{p_friend:id});
+      await cloudRpc('set_profile_access',{p_friend:id,p_profile:profile.id,p_revision:grant.revision,
+        p_materials:{...grant.materials,intimacy:'results'},p_new:true,p_updates:true});
+      online.config.intimateSharing=true;
+      adultScopes.add(personalOwner());
+    }''',bid)
+    complete(a,0,study='intimacy')
+    assert read(b,aid,'intimacy')==[]
+    assert read(c,aid,'intimacy')==[]
+    assert a.evaluate('''async ()=>{
+      const study=catalogById.intimacy;
+      const snapshot=closeSnapshot(study,catalogEntry(study));
+      const reject=async (target,consent)=>closePublish(snapshot,target,false,consent).then(()=>false,error=>error.status===403);
+      return await reject(null,true)&&await reject(online.member.user_id,true);
+    }''')
+    open_other(a,'Учебный Б')
+    button(a,'Открыть ранее завершённое исследование').click()
+    box=a.locator('dialog')
+    box.locator('[name=study]').select_option('intimacy')
+    button(box,'Открыть исследование').click()
+    expect(box).to_contain_text('Подтверди отдельное согласие')
+    box.locator('[name=intimate]').check()
+    button(box,'Открыть исследование').click()
+    expect(box).not_to_be_visible()
+    assert len(read(b,aid,'intimacy'))==1
+    assert read(c,aid,'intimacy')==[] and read(d,aid,'intimacy')==[]
+    access(a,'Учебный Б','results')
+    assert latest(b,aid)['answers']==[]
+    access(a,'Учебный Б','closed')
+    assert read(b,aid)==[]
+    assert read(client,aid)==[]
+    nav(a,'account')
+    button(a.locator('li').filter(has_text='Учебный В'),'Удалить друга').click()
+    box=a.locator('dialog')
+    if box.is_visible():
+        box.locator('button[type=submit]').click()
+    expect(a.locator('li').filter(has_text='Учебный В')).to_have_count(0)
+    assert read(c,aid)==[]
+    assert not errors,errors
+    print('Closed defaults, directed grants, automatic publication and pair report, answer scope, versions, revocation and friendship deletion passed.')
