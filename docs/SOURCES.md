@@ -26,3 +26,13 @@
 - Dunsmoor, J. E., & Paz, R. (2015). [Fear Generalization and Anxiety: Behavioral and Neural Mechanisms](https://doi.org/10.1016/j.biopsych.2015.04.010). Генерализация и различение похожих стимулов. Работа не делает бытовое сходство признаком расстройства.
 - Herz, R. S., & Schooler, J. W. (2002). [A Naturalistic Study of Autobiographical Memories Evoked by Olfactory and Visual Cues: Testing the Proustian Hypothesis](https://doi.org/10.2307/1423672). Обонятельные и визуальные подсказки для воспоминаний.
 - Gross, J. J. (1998). [The Emerging Field of Emotion Regulation](https://doi.org/10.1037/1089-2680.2.3.271). Изменение ситуации, внимания и интерпретации как разные способы регуляции.
+
+# Дополнительные основания для правил
+
+Содержание сверено по аннотациям, доступным через OpenAlex и Crossref. Эти работы дополняют авторские правила, поэтому их выборки и методы не переносятся непосредственно на отдельного пользователя.
+
+- Deci & Ryan (2000), [The “What” and “Why” of Goal Pursuits](https://doi.org/10.1207/S15327965PLI1104_01). Теоретический обзор выделяет автономию и связь с другими как отдельные потребности.
+- Feeney & Collins (2015), [A New Look at Social Support](https://doi.org/10.1177/1088868314544222). Теоретическая модель различает поддержку в трудностях и поддержку возможностей для роста.
+- Laurenceau, Barrett & Pietromonaco (1998), [Intimacy as an Interpersonal Process](https://doi.org/10.1037/0022-3514.74.5.1238). Два дневниковых исследования связывают чувство близости с самораскрытием и воспринимаемой отзывчивостью партнёра.
+- Bethell et al. (2019), [Positive Childhood Experiences and Adult Mental and Relational Health](https://doi.org/10.1001/jamapediatrics.2019.3007). Поперечное исследование воспоминаний взрослых о детском опыте и индикаторов благополучия. Направление связи не устанавливается.
+- Neff (2003), [Self-Compassion](https://doi.org/10.1080/15298860309032). Концептуально различает доброжелательное отношение к себе, общность человеческого опыта и осознанное внимание к переживаниям.
