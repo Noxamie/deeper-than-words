@@ -2,8 +2,11 @@
 import os,json,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
-from local_cloud_client import device,ENCRYPTION
+from urllib.parse import urlsplit
+from local_cloud_client import BASE,device,ENCRYPTION
 expect.set_options(timeout=20000)
+if urlsplit(BASE).hostname not in {'127.0.0.1','localhost','::1'}:
+    raise SystemExit('Use the isolated frontend on loopback.')
 OUT=Path(os.environ['DEMO_ARTIFACTS']).resolve()
 DIRS=['01_account_a','02_account_b','03_shared_results','04_close_people','05_mobile','06_pdf_reports','07_charts','08_test_reports']
 for x in DIRS:(OUT/x).mkdir(parents=True,exist_ok=True)

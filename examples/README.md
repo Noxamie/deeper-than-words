@@ -39,3 +39,5 @@
 - [Опубликованное исследование](close-people/friend-study.png)
 - [Разрешённые исходные ответы](close-people/friend-answers.png)
 - [Совместные диаграммы](close-people/pair-charts.png)
+
+[HTML-галерея комплексной проверки](https://noxamie.github.io/deeper-than-words/qa/)
