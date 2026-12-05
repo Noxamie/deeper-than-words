@@ -592,12 +592,12 @@
         "scene": 3
       },
       "deep": {
-        "total": 10,
+        "total": 19,
         "multi": 0,
-        "open": 5,
+        "open": 7,
         "skip": 0,
-        "adaptive": 5,
-        "scene": 5
+        "adaptive": 7,
+        "scene": 12
       },
       "outcome": {
         "main": "О предпочтениях в близости обычно получается говорить",
@@ -638,12 +638,12 @@
         "scene": 3
       },
       "deep": {
-        "total": 6,
+        "total": 17,
         "multi": 0,
-        "open": 3,
-        "skip": 0,
-        "adaptive": 3,
-        "scene": 3
+        "open": 6,
+        "skip": 1,
+        "adaptive": 7,
+        "scene": 10
       },
       "outcome": {
         "main": "В разговоре о близости заметна потребность оставить прошлое личным",
@@ -1382,12 +1382,12 @@
         "scene": 3
       },
       "deep": {
-        "total": 10,
+        "total": 21,
         "multi": 0,
-        "open": 5,
-        "skip": 0,
-        "adaptive": 5,
-        "scene": 5
+        "open": 8,
+        "skip": 1,
+        "adaptive": 9,
+        "scene": 12
       },
       "outcome": {
         "main": "Значимость нежности · зависит от ситуации",
@@ -1428,12 +1428,12 @@
         "scene": 3
       },
       "deep": {
-        "total": 6,
+        "total": 19,
         "multi": 0,
-        "open": 3,
-        "skip": 0,
-        "adaptive": 3,
-        "scene": 3
+        "open": 8,
+        "skip": 1,
+        "adaptive": 9,
+        "scene": 10
       },
       "outcome": {
         "main": "Потребность оставить прошлое личным · зависит от ситуации",

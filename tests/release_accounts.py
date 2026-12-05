@@ -83,7 +83,7 @@ with sync_playwright() as pw:
     assert a.evaluate("pairedAnswers(online.friends[0].friend_id).every(row=>!row.join(' ').includes('Скрытый'))")
     nav(c,'account')
     screen(c,'Обновить список')
-    reports=c.evaluate("online.reports.map(r=>({data:r.data, id:r.id}))")
+    reports=c.evaluate("async ()=>{await onlineRefresh();return online.reports.map(r=>({data:r.data, id:r.id}));}")
     assert len(reports)==1 and reports[0]['data'][0]['kind']=='chart'
     assert all('Ответ B' not in row for row in reports[0]['data'][0]['rows'])
     report_id=a.evaluate("online.reports.find(r=>r.owner_id===online.member.user_id).id")
