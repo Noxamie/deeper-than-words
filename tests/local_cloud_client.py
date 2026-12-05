@@ -26,7 +26,7 @@ def forward(route):
     if request.method == 'OPTIONS':
         route.fulfill(status=204, headers=cors)
         return
-    port = 5541 if url.path.startswith('/auth/v1/') else 5542
+    port = int(os.environ.get('DEEPER_TEST_AUTH_PORT','5541') if url.path.startswith('/auth/v1/') else os.environ.get('DEEPER_TEST_REST_PORT','5542'))
     path = url.path.split('/v1', 1)[1]
     local_url = f'http://127.0.0.1:{port}{path}' + (f'?{url.query}' if url.query else '')
     headers = {key: value for key, value in request.headers.items() if key.lower() in ('authorization', 'content-type')}
