@@ -28,10 +28,7 @@ with sync_playwright() as pw:
         (a,[0,1,1],'Demo participant B','после общения — тишина','a'),
         (b,[2,2,0],'Demo participant A','подходит и для отдыха, и для знакомства','b')]:
         nav(participant,'catalog')
-        participant.locator('[data-action="catalog-open:personality"]').click()
-        participant.locator('[data-action="profile:0:catalog"]').click()
-        participant.get_by_label('Как к тебе обращаться?').fill('Демо-участник '+suffix.upper())
-        button(participant.locator('dialog'),'Создать').click()
+        assert participant.evaluate("profile?.accountOwner===online.member?.user_id && !!profile")
         participant.locator('[data-action="catalog-mode:short"]').click()
         index=0
         while participant.locator('#catalog-question').count():

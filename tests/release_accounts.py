@@ -18,7 +18,12 @@ with sync_playwright() as pw:
         (scope or page).get_by_role('button',name=label,exact=True).click()
     def nav(page, route, mobile=False):
         if mobile:page.locator('[data-action=menu]').click()
-        page.locator('#navigation [data-action="go:'+route+'"]').click()
+        primary={'echo':'my-research','insights':'my-research','friends-visibility':'my-data'}.get(route,route)
+        page.locator('#navigation [data-action="go:'+primary+'"]').click()
+        if route=='echo':
+            page.locator('#main [data-action="go:world"]').click()
+        if route!=primary:
+            page.locator('#main [data-action="go:'+route+'"]').click()
     for own,other in [(a,a_mobile),(b,b_mobile)]:
         assert own.locator('#cloud-name code').inner_text()==other.locator('#cloud-name code').inner_text()
     assert a.locator('#cloud-name code').inner_text()!=b.locator('#cloud-name code').inner_text()
@@ -35,9 +40,7 @@ with sync_playwright() as pw:
 
     def journal(page, label, answer):
         nav(page,'my-data')
-        page.locator('[data-action="profile:0:my-data"]').click()
-        page.get_by_label('Как к тебе обращаться?').fill('Локальный демо-профиль')
-        screen(page,'Создать',page.locator('dialog'))
+        assert page.evaluate("profile?.accountOwner===online.member?.user_id && !!profile")
         nav(page,'echo')
         screen(page,'Мои эмоциональные ассоциации')
         for category,event in [(label,answer),('Личное, не для передачи','Скрытый синтетический ответ')]:

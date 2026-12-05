@@ -77,7 +77,8 @@ with sync_playwright() as pw:
             assert downloaded.value.suggested_filename.endswith('.txt')
             page.locator('#navigation [data-action="go:catalog"]').click()
 
-    page.locator('#navigation [data-action="go:world"]').click()
+    page.locator('#navigation [data-action="go:my-research"]').click()
+    page.locator('#main [data-action="go:world"]').click()
     completed=page.get_by_role('heading',name='Завершённые исследования').locator('..')
     expect(completed.locator('li')).to_have_count(14)
     action('catalog-combined').click()

@@ -29,10 +29,7 @@ def pdf(p,path):
     return words
 def profile(p,label):
     nav(p,'catalog')
-    act(p,'catalog-open:personality').click()
-    act(p,'profile:0:catalog').click()
-    p.get_by_label('Как к тебе обращаться?').fill(label)
-    button(p.locator('dialog'),'Создать').click()
+    assert p.evaluate("profile?.accountOwner===online.member?.user_id && !!profile")
 def peer(p,label):
     nav(p,'close-people')
     button(p.locator('.close-person').filter(has=p.get_by_role('heading',name=label,exact=True)),'Открыть профиль').click()

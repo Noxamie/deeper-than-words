@@ -22,10 +22,7 @@ def nav(page, route):
 
 def profile(page):
     nav(page, 'catalog')
-    page.locator('[data-action="catalog-open:personality"]').click()
-    page.locator('[data-action="profile:0:catalog"]').click()
-    page.get_by_label('Как к тебе обращаться?').fill('Вымышленный участник')
-    button(page.locator('dialog'), 'Создать').click()
+    assert page.evaluate("profile?.accountOwner===online.member?.user_id && !!profile")
 
 def fill(page, study, level, seed=None):
     """Populate actual question storage without bypassing scoring or export."""

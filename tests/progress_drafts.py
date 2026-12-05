@@ -63,7 +63,7 @@ with TemporaryDirectory() as directory, sync_playwright() as pw:
     action(p,'profile:0:catalog').click()
     p.locator('dialog [name=password]').fill(secret)
     p.locator('dialog button[type=submit]').click()
-    expect(p.locator('dialog [role=alert]')).to_contain_text('связан с другим аккаунтом')
+    expect(p.locator('dialog [role=alert]')).to_contain_text('связана с аккаунтом')
     assert p.evaluate('profile===null')
     ctx.close()
 print('Encrypted offline typed draft, correct cursor, complete browser restart and resume card verified.')

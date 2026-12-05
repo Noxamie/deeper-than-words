@@ -796,6 +796,7 @@ function analysisPanels(results, includeEmpty=true) {
 }
 function bundleBackup(action) {
   const opening=action==='open';
+  if(accountIdentity()&&!profile&&!opening){say('Сначала разблокируй личную копию.');return;}
   const includeOption=!opening&&hasPrivateLocalData()&&adultUnlocked()?'<label class="option"><input type="checkbox" name="include-intimate"> Включить интимные ответы в зашифрованный локальный файл</label>':'';
   openModal(opening?'Открыть личную копию':'Скачать личную копию',
     '<p>'+(opening?'Открытые личные данные будут заменены содержимым файла. Облачная копия не изменится.':
@@ -1709,7 +1710,8 @@ function catalogStatus(study) {
     answerCount:answered,total:plan.length,completed:entry?.completed,date:entry?.date??null};
 }
 function myResearchView(){
-  const intro=heading('Мои исследования','Продолжай с сохранённого вопроса, открывай отчёт или выбирай новое направление.');
+  const intro=heading('Мои результаты','Продолжай с сохранённого вопроса, открывай отчёт или выбирай новое направление.')+
+    '<div class="actions">'+btn('Графики и экспорт','go:insights','bare')+btn('История и закладки','go:world','bare')+btn('Итог личного интервью','go:report','bare')+'</div>';
   if(!profile)return intro+profilesView('my-research');
   const studies=catalogStudies.filter(study=>canDisplayStudy(study));
   const groups=[['Завершённые',study=>catalogStatus(study)?.completed],['В процессе',study=>!catalogStatus(study)?.completed&&catalogStatus(study)?.answerCount],
@@ -1863,13 +1865,13 @@ function resetPersonalData(id) {
     if(canCloud){
       await cloudRequest('/rest/v1/research_snapshots?owner_id=eq.'+encodeURIComponent(online.member.user_id),{method:'DELETE'});
       online.version=null;
-      savedCloudAt=null;
+      accountCopy=null;savedCloudAt=null;
       putDisk('deeper-pending-'+online.member.user_id,null);
     }
     await saveQueue;
     if(id==='device'){
-      if(diskEnabled||getDisk(profileKey(active)))putDisk(profileKey(active),null);
-      sessionVault[active]=null;
+      if(diskEnabled||getDisk(profileStorageKey(active)))putDisk(profileStorageKey(active),null);
+      if(!accountIdentity())sessionVault[active]=null;
       const owner=personalOwner();
       for(const module of ['echo','jealousy']) {
         previousModules[module].delete(owner);moduleOwner[module]=undefined;
@@ -1896,8 +1898,13 @@ function resetPersonalData(id) {
 }
 function clearDeletedAccount(){
   if(online.member){try{putDisk('deeper-pending-'+online.member.user_id,null);}catch{}}
+  clearAccountScreen();
+}
+function clearAccountScreen(){
   stopAutomaticSync();
-  savedCloudAt=null;
+  savedCloudAt=null;accountCopy=null;localSavedAt=null;closeAccessState=null;
+  closePublicationStatus=null;closeReturn=null;recoveryToken=null;requestedSection=null;
+  accountNavigationReset();
   Object.assign(online,{session:null,member:null,friends:[],reports:[],rounds:[],security:null,agreements:[],version:null});
   pendingMfa=null;agreementFriend=null;roundDrafts.clear();adultScopes.clear();portraitScopes.clear();reportFavorites.clear();savedRuns.clear();questionBookmarks.clear();
   for(const module of ['echo','jealousy']){previousModules[module].clear();moduleOwner[module]=undefined;}
@@ -4269,8 +4276,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 function setSyncStatus(text) {
   syncStatus=text;
-  const status=document.querySelector('#sync-status');
-  if(status) status.textContent=text;
+  document.querySelectorAll('#sync-status,#home-sync-status').forEach(status=>{status.textContent=text;});
 }
 function stopAutomaticSync(text='Автосохранение выключено.') {
   clearTimeout(syncTimer);
@@ -4343,6 +4349,7 @@ async function automaticSyncTick(sync) {
     online.version=version;
     sync.saved=local;
     savedCloudAt=new Date().toISOString();
+    accountCopy={version,saved_at:savedCloudAt};
     putDisk('deeper-pending-'+sync.actor,null);
     setSyncStatus('Сохранено в облаке · '+dateTimeLabel(savedCloudAt));
     if(serializedSnapshot()!==local)queueCloudSave();
@@ -4367,6 +4374,7 @@ function enableCloudAutosave(password,saved,privateConsent=false,privateArchive=
 }
 function startAutomaticSync() {
   if(!online.session||!online.config?.researchEnabled||safetyBlock) return;
+  if(!profile){say('Сначала разблокируй личную копию.');return;}
   openModal('Включить автосохранение', '<p>Изменения будут шифроваться на этом устройстве и отправляться в твой аккаунт, пока эта вкладка открыта и видна. '+
     'Пароль хранится только до закрытия вкладки или выхода. При конфликте изменения остаются здесь.</p>'+
     passwordField('Отдельный пароль копии',12,'off')+privateSyncChoice('private-sync','Хранить интимные ответы 18+ в зашифрованной облачной копии')+
@@ -4475,16 +4483,37 @@ function totpField() {
   return '<label class="field">Шестизначный код<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>';
 }
 async function onlineFinishLogin(session) {
-  online.session=session;online.version=null;savedCloudAt=null;pendingMfa=null;
-  try {await onlineRefresh();await discoverSessionSecurity();}
-  catch(error) {online.session=null;online.security=null;throw error;}
-  if(profile?.accountOwner&&profile.accountOwner!==online.member?.user_id){
+  // Save the guest's pending encrypted write before changing the storage namespace.
+  if(profile&&!accountIdentity()){
     await saveQueue;
-    leaveProfile();
-    selectModuleOwner('echo');selectModuleOwner('jealousy');
+    guestInMemory=structuredClone(onlineSnapshot(true));
   }
-  if(profile&&online.member){profile.accountOwner=online.member.user_id;persist();}
-  go('account');
+  clearAccountScreen();
+  online.session=session;online.version=null;savedCloudAt=null;pendingMfa=null;
+  try {
+    await onlineRefresh();
+    await discoverSessionSecurity();
+    if(!online.member){
+      await cloudRpc('save_member',{p_name:'Участник'});
+      await onlineRefresh();
+    }
+    const owner=accountIdentity();
+    if(!owner)throw new Error('Профиль аккаунта недоступен.');
+    if(online.config.researchEnabled){
+      try {
+        const [copy]=await cloudRequest('/rest/v1/research_snapshots?select=version,saved_at&limit=1');
+        accountCopy=copy??null;
+      } catch {
+        accountCopy=undefined;
+      }
+    }else accountCopy=null;
+    if(!encryptedAccountLocal()&&!pendingAccountDraft()&&accountCopy===null)
+      openAccountRecord(freshAccount());
+    go('home');
+  } catch(error) {
+    clearAccountScreen();
+    throw error;
+  }
 }
 async function onlineSignInMfa(form) {
   const pending=pendingMfa;
@@ -4687,17 +4716,31 @@ async function cloudRequest(path,{method='GET',body,token=online.session?.access
   }
   return payload;
 }
+function accountNavigationReset(){
+  clearInterval(closeLoadingTimer);
+  Object.assign(closeNetwork,{friend:null,study:null,tab:'result',feed:[],packets:[],loading:false,error:'',sequence:closeNetwork.sequence+1});
+  catalogPendingCombined=false;catalogReview=false;
+}
+function clearAccountPlaintext(){
+  stopAutomaticSync();
+  adultScopes.clear();portraitScopes.clear();reportFavorites.clear();savedRuns.clear();questionBookmarks.clear();
+  for(const module of ['echo','jealousy']){previousModules[module].clear();moduleOwner[module]=undefined;}
+  echo={phase:'intro',index:0,answers:{},journal:[]};jealousyReset();
+  shared=[null,null];sharedLocal=[false,false];resetTalk();
+}
 function cloudRpc(name, body={}) {
   return cloudRequest('/rest/v1/rpc/'+name,{method:'POST',body});
 }
 async function onlineRefresh() {
+  const session=online.session;
   const [members,friends,reports,rounds]=await Promise.all([
     cloudRequest('/rest/v1/member_profiles?select=user_id,display_name,friend_code'),
     cloudRpc('list_friends'),
     online.config.researchEnabled ? cloudRequest('/rest/v1/research_shares?select=id,owner_id,recipient_id,title,created_at,data&order=created_at.desc') : [],
     online.config.researchEnabled ? cloudRpc('list_shared_rounds') : []
   ]);
-  online.member=members[0]??null;
+  if(online.session!==session)return;
+  online.member=members.find(member=>member.user_id===session?.user?.id)??null;
   online.friends=friends;
   online.reports=reports;online.rounds=rounds;
 }
@@ -5040,6 +5083,7 @@ async function closeAccessSubmit(form){
 async function closeAccess(friendId,inline=false) {
   const person=closePerson(friendId);
   if(!person||!closeAvailable())return;
+  const actor=accountIdentity();
   const grant=await cloudRpc('profile_access',{p_friend:friendId});
   if(!closePerson(friendId))return;
   const owner=profile?.id??grant.profile_key;
@@ -5062,7 +5106,8 @@ async function closeAccess(friendId,inline=false) {
       levels.map(level=>'<option value="'+level+'"'+(mode===level?' selected':'')+'>'+labels[level]+'</option>').join('')+'</select></label>';
   }).join('');
   const feed=await cloudRpc('close_profile_feed');
-  const current=feed.filter(item=>item.friend===friendId&&item.owner===online.member?.user_id);
+  if(accountIdentity()!==actor)return;
+  const current=feed.filter(item=>item.friend===friendId&&item.owner===actor);
   const preview=current.filter(item=>catalogById[item.study]&&existing[item.study]).map(item=>
     '<li>'+escape(catalogById[item.study].title)+' · '+escape(labels[existing[item.study]]??'')+
       (projection?btn('Посмотреть опубликованный результат','close-preview:'+friendId+'|'+item.study,'bare'):'')+'</li>').join('');
@@ -5081,6 +5126,7 @@ async function closeAccess(friendId,inline=false) {
     (preview?'<ul>'+preview+'</ul>':'<p>Пока публикаций нет.</p>')+'</details>'+
     (inline?'<p role="alert"></p><button class="btn primary" type="submit">Сохранить доступ</button>':modalActions('Сохранить доступ'));
   const submit=async form=>{
+      if(accountIdentity()!==actor)throw new Error('Войди в нужный аккаунт и снова открой разрешения.');
       const preset=form.get('preset');
       const p_materials={};
       for(const study of catalogStudies){
@@ -5113,7 +5159,7 @@ async function closeAccess(friendId,inline=false) {
       else if(route==='close-people')refreshCloseNetwork();
   };
   if(inline){
-    closeAccessState={title,markup,submit,actor:online.member.user_id};
+    closeAccessState={title,markup,submit,actor};
     go('close-access-page');
   }else openModal(title,markup,submit);
 }
@@ -5174,7 +5220,8 @@ function closeNetworkAction(action,value) {
 }
 
 function accountView() {
-  const intro=heading('Аккаунт и друзья','Доступ с разных устройств, коды дружбы и результаты, которыми ты решил(а) поделиться.');
+  const intro=heading('Аккаунт и друзья','Доступ с разных устройств, коды дружбы и результаты, которыми ты решил(а) поделиться.')+
+    (online.member?accountRestorePanel():btn('Гостевой режим','go:home','bare'));
   if(!online.config) return intro+notice('<p>Облачный проект пока не настроен. Исследования и экспорт доступны в локальном режиме. '+
     'Порядок подключения описан в <a href="./SETUP.html">инструкции</a>.</p>');
   if(recoveryToken) return intro+'<form id="cloud-password" class="panel"><h2>Задать новый пароль</h2>'+
@@ -5244,8 +5291,15 @@ function onlineRestore(data,local=false,restorePrivate=false) {
   const intimate=local?null:privateLocalState();
   const archive=restorePrivate&&data.privateArchive?.owner===data.profile?.id?data.privateArchive:null;
   const nextProfile=data.profile?validateProfile(data.profile):null;
+  const account=accountIdentity();
+  if(nextProfile?.accountOwner&&nextProfile.accountOwner!==account)
+    throw new Error('Эта копия связана с другим аккаунтом.');
+  if(nextProfile&&account){
+    nextProfile.accountOwner=account;
+    nextProfile.name=online.member.display_name;
+  }
   const restoredStudy=Object.hasOwn(catalogById,data.resumeStudy)&&!catalogById[data.resumeStudy].private?data.resumeStudy:null;
-  if(intimate&&nextProfile?.id===intimate.owner){
+  if(intimate&&nextProfile&&(nextProfile.id===intimate.owner||account&&profile?.accountOwner===account)){
     Object.assign(nextProfile.catalog.answers,intimate.answers);
     Object.assign(nextProfile.catalog.progress,intimate.progress);
     Object.assign(nextProfile.catalog.drafts??={},intimate.drafts);
@@ -5268,7 +5322,9 @@ function onlineRestore(data,local=false,restorePrivate=false) {
       entry.category.length>80||echoFields.some(([key])=>typeof entry[key]!=='string'||entry[key].length>1000))) throw new Error('Формат записей не поддерживается.');
   if(nextJealousy!==null&&(!plain(nextJealousy)||!['romantic','close',null].includes(nextJealousy.context)||!plain(nextJealousy.answers))) throw new Error('Формат ответов не поддерживается.');
   const oldSlot=active;
+  const localPassword=account&&diskEnabled?storagePassword:'';
   leaveProfile();
+  if(localPassword){diskEnabled=true;storagePassword=localPassword;}
   resumeCloudStudy=restoredStudy;
   if(oldSlot!==null) localWithdraw(oldSlot);
   if(nextProfile) {
@@ -5352,6 +5408,7 @@ function onlineSync(action) {
         onlineRestore(restored,false,include);
         online.version=draft?draft.version:current?.version??null;
         if(!draft)putDisk('deeper-pending-'+actor,null);
+        accountCopy=current??null;
         savedCloudAt=current?.saved_at??null;
         if(!reachable||!draft||draft.version===(current?.version??null)){
           enableCloudAutosave(password,remote?canonicalSnapshot(remote):null,include,restored.privateArchive,!draft&&(!include||Boolean(restored.privateArchive)));
@@ -5365,9 +5422,11 @@ function onlineSync(action) {
         if(include&&previous?.privateArchive)throw new Error('Открой существующую интимную часть с отдельным согласием перед обновлением.');
         const archive=include?privateLocalState():previous?.privateArchive;
         if(archive&&archive.owner===snapshot.profile?.id)snapshot.privateArchive=archive;
+        if(!snapshot.profile)throw new Error('Сначала разблокируй личный профиль.');
         const encrypted=JSON.parse(await seal(snapshot,password,'sync'));
         online.version=await cloudRpc('save_snapshot',{p_version:online.version??0,p_data:encrypted});
         savedCloudAt=new Date().toISOString();
+        accountCopy={version:online.version,saved_at:savedCloudAt};
         enableCloudAutosave(password,canonicalSnapshot(snapshot),include,snapshot.privateArchive);
       }
     }
@@ -5426,13 +5485,16 @@ function onlineAction(action,value) {
     if(action==='cloud-revoke') await cloudRequest('/rest/v1/research_shares?id=eq.'+encodeURIComponent(value),{method:'DELETE'});
     if(action==='cloud-logout') {
       await saveQueue;
+      if(automaticSync&&profile){
+        const local=serializedSnapshot();
+        if(local!==automaticSync.saved&&local!==automaticSync.recovered){
+          const {actor,password,key}=automaticSync;
+          putDisk('deeper-pending-'+actor,await seal({actor,version:online.version,data:JSON.parse(local)},password,'pending-sync',key));
+        }
+      }
       stopAutomaticSync();
       try {await cloudRequest('/auth/v1/logout?scope=local',{method:'POST'});} catch { /* Always clear this device. */ }
-      pendingMfa=null;agreementFriend=null;roundDrafts.clear();adultScopes.clear();portraitScopes.clear();recoveryToken=null;reportFavorites.clear();savedRuns.clear();questionBookmarks.clear();
-      Object.assign(online,{session:null,member:null,friends:[],reports:[],rounds:[],security:null,agreements:[],version:null});
-      leaveProfile();jealousyReset();echo={phase:'intro',index:0,answers:{},journal:[]};
-      for(const module of ['echo','jealousy']) {previousModules[module].clear();moduleOwner[module]=undefined;}
-      shared=[null,null];sharedLocal=[false,false];resetTalk();safetyBlock=false;
+      clearAccountScreen();
     } else await onlineRefresh();
     if(dialog.open) dialog.close();
     go('account');
@@ -5453,7 +5515,9 @@ async function onlineSubmit(form,event) {
     if(form.id==='cloud-round'||form.classList.contains('cloud-round-answer')) await onlineRoundSubmit(form,event);
     if(form.id==='cloud-name') {
       await cloudRpc('save_member',{p_name:new FormData(form).get('name')});
-      await onlineRefresh();go('account');
+      await onlineRefresh();
+      if(profile&&accountIdentity()){profile.name=online.member.display_name;persist();}
+      go('account');
     }
     if(form.id==='cloud-friend') {
       const result=await cloudRpc('request_friend',{p_code:new FormData(form).get('code')});
@@ -5582,9 +5646,9 @@ const heading = (title, description, label='') => '<header class="intro">'+(labe
 const titled = (title, description='') => '<div class="section-title"><div><h2>'+title+'</h2>'+(description?'<p class="muted small">'+description+'</p>':'')+'</div></div>';
 const notice = content => '<div class="notice">'+content+'</div>';
 const routes = {
-  'close-access-page':['Настройки доступа','lock'], home:['Главная','home'], agreements:['Совместные договорённости','chat'], 'my-research':['Мои исследования','book'], portrait:['Мой психологический портрет','spark'], 'my-data':['Мои данные','shield'], 'friends-visibility':['Что видят мои друзья','share'], 'close-people':['Близкие люди','pair'], catalog:['Каталог исследований','book'], interview:['Знакомство с собой','book'], report:['Мои результаты','file'],
+  'close-access-page':['Настройки доступа','lock'], home:['Главная','home'], agreements:['Совместные договорённости','chat'], 'my-research':['Мои результаты','file'], portrait:['Мой психологический портрет','spark'], 'my-data':['Мои данные','shield'], 'friends-visibility':['Что видят мои друзья','share'], 'close-people':['Близкие люди','pair'], catalog:['Исследования','book'], interview:['Знакомство с собой','book'], report:['Личное интервью','file'],
   share:['Как меня понимать','share'], together:['Наш общий мир','pair'], talk:['Разговор вдвоём','chat'],
-  jealousy:[jealousyTitle,'pair'], echo:[echoTitle,'moon'], world:['Мой внутренний мир','moon'], insights:['Графики и отчёты','file'], account:['Аккаунт и друзья','pair'], science:['Научная база','leaf'], settings:['Конфиденциальность','lock']
+  jealousy:[jealousyTitle,'pair'], echo:[echoTitle,'moon'], world:['Мой внутренний мир','moon'], insights:['Графики и отчёты','file'], account:['Аккаунт и друзья','pair'], science:['Научная база','leaf'], settings:['Настройки','lock']
 };
 let route = 'home';
 let active = null;
@@ -5606,6 +5670,107 @@ let safetyBlock = false;
 let statusTimer;
 const sessionVault = [null,null];
 const profileKey = slot => 'deeper-words-v1-' + slot;
+let accountCopy=null;
+let guestInMemory=null;
+let localSavedAt=null;
+function accountIdentity(){
+  const owner=online.session?.user?.id;
+  return owner&&online.member?.user_id===owner?owner:null;
+}
+function profileStorageKey(slot){
+  const owner=accountIdentity();
+  return owner?'deeper-account:'+online.config.url+':'+owner:profileKey(slot);
+}
+function freshAccount(){
+  const owner=accountIdentity();
+  return {...fresh(0),id:owner,accountOwner:owner,name:online.member.display_name};
+}
+function openAccountRecord(record){
+  profile=record;active=0;questionId=record.cursor??'';questionSection=record.section;
+  safetyBlock=record.unsafe===true;
+  selectModuleOwner('echo');selectModuleOwner('jealousy');
+}
+function encryptedAccountLocal(){
+  return accountIdentity()?getDisk(profileStorageKey(0)):null;
+}
+function pendingAccountDraft(){
+  const owner=accountIdentity();
+  return online.config?.researchEnabled&&owner?getDisk('deeper-pending-'+owner):null;
+}
+function accountUnlock(destination='home'){
+  const copy=encryptedAccountLocal();
+  if(!copy)return;
+  const owner=accountIdentity();
+  openModal('Открыть копию на устройстве',
+    '<p>Введи пароль локального шифрования.</p>'+passwordField()+(profile?
+      '<label class="option"><input type="checkbox" required> Заменить открытый прогресс данными этой копии</label>':'')+
+    modalActions('Разблокировать'),async fields=>{
+    if(automaticSync?.busy)throw new Error('Дождись завершения текущего сохранения.');
+    const password=fields.get('password');
+    const data=await unseal(copy,password,'account-local');
+    if(accountIdentity()!==owner||data.profile?.accountOwner!==owner)throw new Error('Копия принадлежит другому аккаунту.');
+    stopAutomaticSync();
+    onlineRestore(data,true);
+    storagePassword=password;diskEnabled=true;localSavedAt=data.localSavedAt??null;
+    dialog.close();go(destination);
+  });
+}
+function legacyTransfer(){
+  const owner=accountIdentity();
+  if(!owner||!mayImportLegacy())return;
+  const sources=[0,1].filter(slot=>getDisk(profileKey(slot))||sessionVault[slot]);
+  const options=sources.map(slot=>'<option value="'+slot+'">Ранее сохранённая копия '+(slot+1)+'</option>');
+  if(guestInMemory)options.push('<option value="guest">Гостевой сеанс перед входом</option>');
+  openModal('Перенести прежние ответы','<p>Перенеси одну свою копию в пустой аккаунт. Исходная копия сохранится. Для зашифрованного файла браузера введи прежний пароль.</p>'+
+    '<label class="field">Какую копию перенести<select name="source">'+options.join('')+'</select></label>'+
+    '<label class="field">Пароль старой копии<input name="old-password" type="password" maxlength="256"></label>'+
+    passwordField('Пароль для новой локальной копии',12,'new-password')+
+    '<label class="option"><input type="checkbox" required> Это мои ответы. Согласен перенести их в этот аккаунт</label>'+
+    modalActions('Перенести'),async fields=>{
+      const source=fields.get('source');
+      const guest=source==='guest'?structuredClone(guestInMemory):null;
+      const slot=sources.find(index=>String(index)===source);
+      if(!guest&&slot===undefined)throw new Error('Выбери доступную копию.');
+      const former=validateProfile(guest?.profile??await unseal(sessionVault[slot]??getDisk(profileKey(slot)),fields.get('old-password'),'private'));
+      if(former.accountOwner&&former.accountOwner!==owner)throw new Error('Эти ответы связаны с другим аккаунтом.');
+      if(accountIdentity()!==owner||!mayImportLegacy())throw new Error('В аккаунте уже есть данные. Перенос остановлен.');
+      const record={...former,accountOwner:owner,name:online.member.display_name,id:former.accountOwner===owner?former.id:owner};
+      const data=guest?{...guest,profile:record}:{profile:record,echo:record.catalog.personal.echo??{phase:'intro',index:0,answers:{},journal:[]},jealousy:record.catalog.personal.jealousy};
+      const password=fields.get('password');
+      const envelope=await seal(data,password,'account-local');
+      putDisk(profileStorageKey(0),envelope);
+      onlineRestore(data,true);
+      storagePassword=password;diskEnabled=true;localSavedAt=new Date().toISOString();
+      dialog.close();go('home');say('Ответы перенесены. Исходная копия сохранена.');
+    });
+}
+function mayImportLegacy(){
+  if(!accountIdentity()||encryptedAccountLocal()||pendingAccountDraft()||accountCopy!==null||automaticSync||safetyBlock)return false;
+  return !profile||!(Object.keys(profile.answers).length||Object.keys(profile.catalog?.answers??{}).length||
+    Object.keys(profile.catalog?.progress??{}).length||Object.keys(profile.catalog?.drafts??{}).length||
+    echo.journal.length||Object.keys(echo.answers).length||Object.keys(jealousyFlow.answers).length||
+    Object.keys(profile.guide).length||collectionFor(savedRuns,[]).length||collectionFor(questionBookmarks,[]).length);
+}
+function legacyButton(){
+  return mayImportLegacy()&&(guestInMemory||[0,1].some(slot=>getDisk(profileKey(slot))||sessionVault[slot]))?
+    btn('Перенести прежние ответы','legacy-transfer','bare'):'';
+}
+function accountRestorePanel(){
+  if(!accountIdentity())return '';
+  const locked=!diskEnabled&&encryptedAccountLocal();
+  return '<section class="panel"><div class="profile"><div class="avatar" aria-hidden="true">'+
+    escape(online.member.display_name.slice(0,1).toLocaleUpperCase('ru'))+'</div><div><h2>'+escape(online.member.display_name)+'</h2>'+
+    '<p class="muted small" data-local-save-status>'+(locked?'Локальная копия защищена паролем.':diskEnabled?
+      (localSavedAt?'Сохранено на устройстве · '+escape(dateTimeLabel(localSavedAt)):'Локальная копия открыта.'):
+      'Зашифрованное сохранение на устройстве выключено.')+'</p></div></div>'+
+    (online.config.researchEnabled?'<p class="muted small" id="home-sync-status">'+
+      escape(!profile&&pendingAccountDraft()?'Есть зашифрованный черновик этого браузера. Выбери восстановление из облака и открой локальный черновик.':
+        !profile&&accountCopy?'Есть облачная копия. Разблокируй её отдельным паролем.':
+        accountCopy===undefined&&!profile?'Облачный статус не удалось проверить. Открой настройки аккаунта.':syncStatus)+'</p>':'')+
+    '<div class="actions">'+(locked?btn('Разблокировать копию на устройстве','account-unlock','primary'):'')+
+    (online.config.researchEnabled&&(!profile||accountCopy)?btn('Восстановить из облака','account-cloud-restore',locked?'':'primary'):'')+
+    btn('Аккаунт и код дружбы','go:account','bare')+legacyButton()+'</div></section>';
+}
 const getDisk = key => { try {return localStorage.getItem(key);} catch {return null;} };
 function putDisk(key, value) {
   if (value === null) localStorage.removeItem(key);
@@ -5621,7 +5786,7 @@ function preferredTheme() {
   return saved === 'light' ? 'light' : 'dark';
 }
 document.documentElement.dataset.theme = preferredTheme();
-const names = ['Профиль 1','Профиль 2'];
+const names = ['Гость','Второй участник'];
 function fresh(slot) {
   return {version:1, id:crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16))).join('-'),
     name:names[slot], answers:{}, cursor:null, section:null, done:false, selection:[], guide:{}, guideSelection:[], unsafe:false};
@@ -5710,16 +5875,23 @@ function persist() {
   catalogCapture();
   queueCloudSave();
   if (!profile || !diskEnabled) return Promise.resolve(true);
-  const snapshot = structuredClone(profile), password=storagePassword, slot=active;
+  const account=accountIdentity(), password=storagePassword, destination=profileStorageKey(active);
+  const localAt=new Date().toISOString();
+  const snapshot=structuredClone(account?{...onlineSnapshot(true),localSavedAt:localAt}:profile);
+  const owner=profile.id;
   const key=diskKey(password);
   const status=document.querySelector('#draft-status');
   if(status)status.textContent='Сохраняется на устройстве…';
   pendingSaves++;
   saveQueue = saveQueue.then(async ()=>{
     try {
-      putDisk(profileKey(slot),await seal(snapshot,password,'private',key));
+      putDisk(destination,await seal(snapshot,password,account?'account-local':'private',key));
+      if(account&&accountIdentity()===account){
+        localSavedAt=localAt;
+        document.querySelectorAll('[data-local-save-status]').forEach(label=>{label.textContent='Сохранено на устройстве · '+dateTimeLabel(localAt);});
+      }
       const status=document.querySelector('#draft-status');
-      if(status&&pendingSaves===1&&profile?.id===snapshot.id)status.textContent='Зашифровано и сохранено на устройстве.';
+      if(status&&pendingSaves===1&&profile?.id===owner)status.textContent='Зашифровано и сохранено на устройстве.';
       return true;
     }
     catch {say('Сохранить зашифрованный профиль не удалось. Ответы пока доступны в этой вкладке.'); return false;}
@@ -5728,10 +5900,6 @@ function persist() {
   return saveQueue;
 }
 function resetTalk(){talkState=null;agreements=[];}
-function profileStatus(slot) {
-  if(active===slot) return profile.done?'Личный маршрут завершён':'Личный профиль открыт';
-  return sessionVault[slot] || getDisk(profileKey(slot)) ? 'Зашифрованный профиль' : 'Профиль готов к началу';
-}
 function localWithdraw(slot) {
   if (!sharedLocal[slot]) return;
   shared[slot]=null;
@@ -5753,8 +5921,11 @@ async function lockWith(password, action) {
       if(!await persist())throw new Error('Браузер не записал профиль. Оставь его открытым или скачай зашифрованную копию.');
     } else {
       catalogCapture();
-      sessionVault[active]=await seal(profile,password,'private');
+      if(accountIdentity()){
+        putDisk(profileStorageKey(active),await seal(onlineSnapshot(true),password,'account-local'));
+      }else sessionVault[active]=await seal(profile,password,'private');
     }
+    if(accountIdentity())clearAccountPlaintext();
     leaveProfile();
     dialog.close();
   } finally {working=false;}
@@ -5773,6 +5944,17 @@ function askLock(action) {
 }
 function useProfile(slot, destination='interview') {
   if(working || dialog.open) return;
+  if(accountIdentity()){
+    if(profile)go(destination);
+    else if(encryptedAccountLocal())accountUnlock(destination);
+    else go('account');
+    return;
+  }
+  if(slot===0&&guestInMemory&&!profile){
+    try{onlineRestore(guestInMemory,true);guestInMemory=null;go(destination);}
+    catch(error){say(error.message);}
+    return;
+  }
   if(active===slot){go(destination);return;}
   if(profile){askLock(()=>useProfile(slot,destination));return;}
   const stored = sessionVault[slot] ?? getDisk(profileKey(slot));
@@ -5798,9 +5980,7 @@ function useProfile(slot, destination='interview') {
   openModal('Открыть профиль','<p>'+names[slot]+'</p>'+passwordField()+modalActions('Открыть'),async data=>{
     const password=data.get('password');
     const record = validateProfile(await unseal(stored,password,'private'));
-    if(record.accountOwner&&online.member&&record.accountOwner!==online.member.user_id)
-      throw new Error('Этот локальный профиль связан с другим аккаунтом.');
-    if(online.member)record.accountOwner=online.member.user_id;
+    if(record.accountOwner)throw new Error('Эта копия связана с аккаунтом. Войди в него и выбери перенос данных.');
     diskEnabled = !sessionVault[slot] && Boolean(getDisk(profileKey(slot)));
     storagePassword = diskEnabled ? password : '';
     dialog.close();start(record);
@@ -5810,6 +5990,7 @@ function navEntry(key) {
   return '<button type="button" data-action="go:'+key+'"'+(route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+routes[key][0]+'</span></button>';
 }
 function go(next, keepFocus=false) {
+  if(accountIdentity()&&['together','talk'].includes(next))next='close-people';
   if(next==='insights'&&['echo','jealousy','report'].includes(route))
     selectedResearch=route==='report'?'interview':route;
   if(next==='echo'||next==='jealousy') selectModuleOwner(next);
@@ -5825,10 +6006,15 @@ function go(next, keepFocus=false) {
 }
 function render() {
   const views = {'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
-  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo">'+icon('moon')+'</span><span>глубже,<br>чем слова<small>Пространство для двоих</small></span></button><nav class="nav" aria-label="Основное меню">'+navEntry('home')+navEntry('close-people')+'<p class="nav-label">Личное</p>'+['catalog','my-research','portrait','interview','echo','jealousy','world','report','share'].map(navEntry).join('')+'<p class="nav-label">Для двоих</p>'+['together','talk'].map(navEntry).join('')+'<p class="nav-label">Настройки и экспорт</p>'+['account','insights','friends-visibility','my-data','science','settings'].map(navEntry).join('')+'</nav><div class="side-end"><div class="private">'+icon('lock')+' Ответы остаются у вас</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Закрыть профиль','lock','bare close-profile','lock'):'')+btn('Нужна пауза','safety','bare')+'<button class="btn icon-only" data-action="theme" aria-label="Переключить тему">'+icon(document.documentElement.dataset.theme==='dark'?'sun':'moon')+'</button></div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div><footer class="foot">глубже, чем слова · Авторские вопросы для самоанализа</footer></main></div></div>';
+  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo">'+icon('moon')+'</span><span>глубже,<br>чем слова<small>Пространство для двоих</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Ответы остаются у вас</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Закрыть профиль','lock','bare close-profile','lock'):'')+btn('Нужна пауза','safety','bare')+'<button class="btn icon-only" data-action="theme" aria-label="Переключить тему">'+icon(document.documentElement.dataset.theme==='dark'?'sun':'moon')+'</button></div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div><footer class="foot">глубже, чем слова · Авторские вопросы для самоанализа</footer></main></div></div>';
 }
 function profilesView(destination='interview') {
-  return '<div class="grid profiles">'+names.map((name,slot)=>'<article class="card"><div class="profile"><div class="avatar '+(slot?'alt':'')+'">'+escape((active===slot?profile.name:name).slice(0,1))+'</div><div class="info"><h3>'+escape(active===slot?profile.name:name)+'</h3><span class="pill">'+profileStatus(slot)+'</span></div>'+btn(active===slot?'Продолжить':'Открыть','profile:'+slot+':'+destination,'','arrow')+'</div>'+(active===slot?progressBar(base.filter(q=>q.id in profile.answers).length,base.length):'')+'</article>').join('')+'</div>';
+  if(accountIdentity())return accountRestorePanel();
+  return '<section class="panel"><h2>Гостевой режим</h2><p>Ответы остаются в этом браузере. Для обмена и восстановления на другом устройстве войди в аккаунт.</p>'+
+    '<div class="actions">'+btn(profile?'Продолжить как гость':'Продолжить без аккаунта','profile:0:'+destination,'','arrow')+
+    btn('Вход или регистрация','go:account','primary')+'</div>'+
+    (getDisk(profileKey(1))||sessionVault[1]?'<details><summary>Прежняя локальная копия</summary>'+
+      btn('Открыть вторую сохранённую копию','profile:1:'+destination,'bare')+'</details>':'')+'</section>';
 }
 function moduleView(chapter,index){
   return '<button class="card module" data-action="section:'+index+'"><span class="module-icon">'+icon(sectionIcons[index])+'</span><strong>'+escape(chapter.title)+'</strong><span class="fig-arrow">'+icon('arrow')+'</span><span class="desc">'+escape(chapter.description)+'</span></button>';
@@ -5847,7 +6033,7 @@ function unfinishedCatalog(){
   return cards.length?titled('Продолжить исследования')+'<div class="grid">'+cards.join('')+'</div>':'';
 }
 function homeView() {
-  return '<section class="hero"><div class="hero-copy"><p class="eyebrow">'+icon('moon')+' Пространство для двоих</p><h1>глубже,<br><em>чем слова</em></h1><p>Исследуйте, что помогает вам чувствовать себя услышанными, принимать заботу и оставаться собой рядом друг с другом.</p>'+btn(profile?'Продолжить исследование':'Начать исследование','go:interview','primary','arrow')+'</div></section>'+unfinishedCatalog()+titled('Ваши профили','Проходите интервью отдельно, каждая в своём темпе.')+profilesView()+titled('Каталог исследований','Самостоятельные модули и темы личного маршрута.')+
+  return '<section class="hero"><div class="hero-copy"><p class="eyebrow">'+icon('moon')+' Пространство для двоих</p><h1>глубже,<br><em>чем слова</em></h1><p>Исследуйте, что помогает вам чувствовать себя услышанными, принимать заботу и оставаться собой рядом друг с другом.</p>'+btn(profile?'К исследованиям':'Начать исследование','go:catalog','primary','arrow')+'</div></section>'+unfinishedCatalog()+profilesView('catalog')+titled('Каталог исследований','Самостоятельные модули и темы личного маршрута.')+
     '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+catalogGrid()+catalogControls();
 }
 function matches(rule,answer) {
@@ -5880,7 +6066,7 @@ function answerText(q, answer) {
   return answer.value;
 }
 function interviewView(){
-  if(!profile) return titled('Каталог исследований')+'<div class="grid three">'+jealousyTile()+echoTile()+'</div>'+heading('Знакомство с собой','Выбери свой профиль. Можно отвечать в несколько подходов, возвращаться к вопросам и пропускать любые темы.')+profilesView()+notice('<p>Это пространство для самоанализа. Выбери столько вопросов, сколько тебе комфортно. Чтобы вернуться после закрытия вкладки, включи зашифрованное сохранение в разделе «Конфиденциальность».</p>');
+  if(!profile) return titled('Каталог исследований')+'<div class="grid three">'+jealousyTile()+echoTile()+'</div>'+heading('Знакомство с собой','Можно отвечать в несколько подходов, возвращаться к вопросам и пропускать любые темы.')+profilesView()+notice('<p>Это пространство для самоанализа. Выбери столько вопросов, сколько тебе комфортно. Чтобы вернуться после закрытия вкладки, включи зашифрованное сохранение в разделе «Конфиденциальность».</p>');
   if(questionId && itinerary(profile.answers,questionSection).includes(questionId)) return questionView();
   const count=base.filter(q=>q.id in profile.answers).length;
   return heading('Знакомство с собой','Выбери тему или пройди личный маршрут по порядку.',escape(profile.name))+
@@ -6160,6 +6346,12 @@ function importBox(sharedFile,slot=active){
       shared[slot]=packet;sharedLocal[slot]=false;resetTalk();
     }else{
       const restored=validateProfile(payload);
+      if(restored.accountOwner&&restored.accountOwner!==accountIdentity())throw new Error('Эта копия связана с другим аккаунтом.');
+      if(accountIdentity()){
+        restored.accountOwner=accountIdentity();
+        restored.id=profile.id;
+        restored.name=online.member.display_name;
+      }
       localWithdraw(slot);
       profile=restored;
       for(const module of ['echo','jealousy']) {previousModules[module].delete(restored.id);moduleOwner[module]=undefined;selectModuleOwner(module);}
@@ -6174,31 +6366,36 @@ function settingsView() {
   const personal = !profile ? profilesView('settings') : '<section class="panel"><h2>Личный профиль</h2>'+
     (active===1?'<form id="name-form" class="row"><label class="field">Имя<input name="name" maxlength="60" required value="'+escape(profile.name)+'"></label><button type="submit" class="btn">Сохранить имя</button></form>':'<p>'+escape(profile.name)+'</p>')+
     '<p class="muted">'+(diskEnabled?'Включено зашифрованное сохранение в этом браузере.':'Сейчас ответы остаются в открытом профиле этой вкладки. Можно включить сохранение с паролем.')+'</p><div class="actions">'+(diskEnabled?btn('Выключить сохранение','disable-disk'):btn('Включить сохранение','enable-disk','primary','lock'))+btn('Скачать личную копию','private-export')+btn('Восстановить копию','private-import')+btn('Удалить свои ответы','remove-private','bare')+'</div></section>';
-  return heading('Конфиденциальность','Управляй сохранением, переносом и удалением своих ответов.')+
+  return heading('Настройки','Управляй сохранением, переносом и удалением своих ответов.')+
+    '<div class="actions">'+btn('Аккаунт и код дружбы','go:account','primary')+btn('Научная база','go:science','bare')+legacyButton()+'</div>'+
+    (!accountIdentity()?'<details class="panel"><summary>Офлайн-обмен файлами</summary>'+btn('Открыть совместные файлы','go:together','bare')+btn('Разговор без аккаунта','go:talk','bare')+'</details>':'')+
     notice('<p>На общем устройстве закрывай профиль перед тем, как передать экран. В активном профиле ответы можно прочитать. Зашифрованные данные могут оставаться в резервных копиях браузера и устройства. Запомни пароль: восстановить его здесь невозможно.</p>')+personal+
     '<section class="panel"><h2>Как хранятся данные</h2><p>Зашифрованные копии используют AES-GCM и пароль с PBKDF2. В совместном режиме выбранные записи хранятся в памяти открытой страницы. Скачанные файлы остаются у получательниц. Тема оформления сохраняется отдельно.</p><p class="muted">При включении синхронизации отправляется зашифрованная копия. Публикации для близких настраиваются отдельно. Очистка данных браузера или выход из приватного режима могут удалить локальную копию. Сохрани зашифрованный файл, если нужен резерв.</p>'+
     (safetyBlock?btn('Разрешить совместные режимы','restore-shared','bare'):'')+'</section>';
 }
 function enableDisk(){
+  if(!diskEnabled&&encryptedAccountLocal()){accountUnlock('settings');return;}
   openModal('Включить зашифрованное сохранение','<p>После подтверждения новые ответы будут сохраняться в этом браузере. При следующем открытии понадобится пароль.</p>'+passwordField('Пароль для профиля',12,'new-password')+
     '<label class="option"><input type="checkbox" required> Разрешаю локальное сохранение зашифрованной копии</label>'+modalActions('Включить сохранение'),async data=>{
     const password=data.get('password');
     catalogCapture();
-    const box=await seal(profile,password,'private');
-    try{putDisk(profileKey(active),box);}catch{throw new Error('Браузер заблокировал сохранение. Можно скачать зашифрованный файл.');}
-    storagePassword=password;diskEnabled=true;sessionVault[active]=null;dialog.close();say('Зашифрованное сохранение включено.');go('settings');
+    const account=accountIdentity();
+    const localAt=new Date().toISOString();
+    const box=await seal(account?{...onlineSnapshot(true),localSavedAt:localAt}:profile,password,account?'account-local':'private');
+    try{putDisk(profileStorageKey(active),box);}catch{throw new Error('Браузер заблокировал сохранение. Можно скачать зашифрованный файл.');}
+    storagePassword=password;diskEnabled=true;localSavedAt=localAt;if(!account)sessionVault[active]=null;dialog.close();say('Зашифрованное сохранение включено.');go('settings');
   });
 }
 function disableDisk(){
   openModal('Выключить сохранение','<p>Зашифрованная копия в браузере будет удалена. Текущие ответы останутся в открытом профиле до закрытия страницы.</p>'+modalActions('Выключить'),async()=>{
-    await saveQueue;putDisk(profileKey(active),null);storagePassword='';diskEnabled=false;dialog.close();go('settings');
+    await saveQueue;putDisk(profileStorageKey(active),null);storagePassword='';diskEnabled=false;dialog.close();go('settings');
   });
 }
 function removePrivate(){
   openModal('Удалить ответы профиля','<p>Будут удалены ответы, инструкция и локальная зашифрованная копия. Скачанные и переданные файлы можно удалить отдельно.</p><label class="option"><input type="checkbox" required> Я хочу удалить ответы этого профиля</label>'+modalActions('Удалить'),async()=>{
     await saveQueue;
-    if(getDisk(profileKey(active))) putDisk(profileKey(active),null);
-    sessionVault[active]=null;
+    if(getDisk(profileStorageKey(active))) putDisk(profileStorageKey(active),null);
+    if(!accountIdentity())sessionVault[active]=null;
     localWithdraw(active);
     if(shared[active]?.id===profile.id){shared[active]=null;resetTalk();}
     for(const module of ['echo','jealousy']) {
@@ -6209,7 +6406,7 @@ function removePrivate(){
         else jealousyReset();
       }
     }
-    profile=fresh(active);diskEnabled=false;storagePassword='';questionId='';questionSection=null;
+    profile=accountIdentity()?freshAccount():fresh(active);diskEnabled=false;storagePassword='';questionId='';questionSection=null;
     dialog.close();say('Ответы профиля удалены.');go('settings');
   });
 }
@@ -6416,8 +6613,12 @@ document.addEventListener('click',event=>{
       document.querySelector('.top .mobile').focus();break;
     case 'go':
       if(route==='share'&&profile) saveShare(document.querySelector('#share-form'));
+      if(value==='catalog'&&button.closest('#navigation'))catalogFocus=null;
       go(value);break;
     case 'profile': useProfile(Number(value),destination);break;
+    case 'legacy-transfer': legacyTransfer();break;
+    case 'account-unlock': accountUnlock(route);break;
+    case 'account-cloud-restore': onlineAction('cloud-sync','load');break;
     case 'section': startSection(value==='all'?null:Number(value));break;
     case 'chapters': questionId='';cursor();go('interview');break;
     case 'pause': go('home');say('Можно вернуться к интервью из своего профиля.');break;

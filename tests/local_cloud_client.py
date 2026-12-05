@@ -43,7 +43,7 @@ def forward(route):
         if cache:cors['Cache-Control']=cache
         route.fulfill(status=reply.code, body=reply.read(), headers={**cors, 'Content-Type': 'application/json'})
 
-def device(browser, who, register=True, mobile=None, pending_mfa=False):
+def device(browser, who, register=True, mobile=None, pending_mfa=False, stay_home=False):
     context = browser.new_context(reduced_motion='reduce', **(mobile or {}))
     context.route('**/cloud-config.json',lambda route:route.fulfill(json={
         'url': CLOUD, 'key': 'sb_publishable_synthetic_local_test', 'researchEnabled': True}))
@@ -63,10 +63,19 @@ def device(browser, who, register=True, mobile=None, pending_mfa=False):
         expect(page.locator('#status')).to_contain_text('Проверь почту')
     credentials()
     page.get_by_role('button',name='Войти',exact=True).click()
-    if register:
-        page.get_by_label('Имя, которое увидят друзья').fill(who)
-        page.get_by_role('button',name='Сохранить имя').click()
     if pending_mfa:
         expect(page.locator('#cloud-mfa-login')).to_be_visible()
-    else: expect(page.locator('#cloud-name code')).to_be_visible()
+    else:
+        expect(page.get_by_role('heading',name='глубже, чем слова')).to_be_visible()
+        if register or not stay_home:
+            if mobile: page.locator('[data-action=menu]').click()
+            page.locator('#navigation [data-action="go:account"]').click()
+            if register:
+                page.get_by_label('Имя, которое увидят друзья').fill(who)
+                page.get_by_role('button',name='Сохранить имя').click()
+                expect(page.get_by_role('heading',name=who,exact=True)).to_be_visible()
+            expect(page.locator('#cloud-name code')).to_be_visible()
+        if register and stay_home:
+            if mobile: page.locator('[data-action=menu]').click()
+            page.locator('#navigation nav [data-action="go:home"]').click()
     return page
