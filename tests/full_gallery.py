@@ -8,7 +8,10 @@ expect.set_options(timeout=20000)
 if urlsplit(BASE).hostname not in {'127.0.0.1','localhost','::1'}:
     raise SystemExit('Use the isolated frontend on loopback.')
 OUT=Path(os.environ['DEMO_ARTIFACTS']).resolve()
-DIRS=['01_account_a','02_account_b','03_shared_results','04_close_people','05_mobile','06_pdf_reports','07_charts','08_test_reports']
+INTERNAL=Path(__file__).resolve().parents[1]/'.private'/'test-runs'
+INTERNAL.mkdir(mode=0o700,parents=True,exist_ok=True)
+
+DIRS=['01_account_a','02_account_b','03_shared_results','04_close_people','05_mobile','06_pdf_reports','07_charts']
 for x in DIRS:(OUT/x).mkdir(parents=True,exist_ok=True)
 IDS=['childhood','self','attachment','stress','care','conflict','love','boundaries','resources','jealousy','echo','unique','intimacy','intimate-history','personality','thinking']
 PRIVATE={'intimacy','intimate-history'}
@@ -177,7 +180,7 @@ with sync_playwright() as pw:
         if p.locator('dialog').is_visible():
             box=p.locator('dialog');box.get_by_role('checkbox').check();button(box,'Продолжить').click()
         pdf(p,f'06_pdf_reports/{who.lower()}-portrait.pdf')
-    (OUT/'08_test_reports/run-summary.json').write_text(json.dumps(log,ensure_ascii=False,indent=2))
+    (INTERNAL/(OUT.name+'-summary.json')).write_text(json.dumps(log,ensure_ascii=False,indent=2))
     for p,who,other in [(a,'A','B'),(b,'B','A')]:
         nav(p,'close-people')
         expect(p.locator('.close-person')).to_have_count(1)
@@ -247,5 +250,5 @@ with sync_playwright() as pw:
     assert not errors,errors
     differing=sum(log['A'][s]['outcome']['metrics']!=log['B'][s]['outcome']['metrics'] for s in IDS)
     assert differing>=12,differing
-    (OUT/'08_test_reports/run-summary.json').write_text(json.dumps(log,ensure_ascii=False,indent=2))
+    (INTERNAL/(OUT.name+'-summary.json')).write_text(json.dumps(log,ensure_ascii=False,indent=2))
     print('Both complete profiles, 28 ordinary publications, 28 paired views, personal, joint and mobile exports verified.',flush=True)

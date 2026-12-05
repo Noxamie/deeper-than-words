@@ -6,3 +6,6 @@ __pycache__/
 
 # Local test account credentials
 .env.test
+
+# Local archive. Keep outside docs/ and never publish its contents.
+/.private/

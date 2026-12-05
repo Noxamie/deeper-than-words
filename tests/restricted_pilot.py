@@ -158,7 +158,10 @@ def run(env):
             c=login(browser,'C')
             cid=c.evaluate('online.member.user_id')
             assert all(re.fullmatch(r'[0-9a-f-]{36}',uid) for uid in (aid,bid,cid))
-            sql=(ROOT/'supabase/enroll_research_pilot.sql').read_text().replace('REPLACE_WITH_FIRST_AUTH_USER_UUID',aid).replace('REPLACE_WITH_SECOND_AUTH_USER_UUID',bid)
+            # The disposable local backend uses freshly registered fixture accounts.
+            sql=("insert into deeper_internal.research_pilot_accounts(user_id,expires_at) "
+                 "select id,clock_timestamp()+interval '24 hours' from auth.users "
+                 f"where id in ('{aid}'::uuid,'{bid}'::uuid)")
             subprocess.run(['docker','exec','-i','deeper-launch-sql','psql','-p','5550','-U','postgres','-v','ON_ERROR_STOP=1'],
                            input=sql,text=True,stdout=subprocess.DEVNULL,check=True)
             assert rpc(c,'research_pilot_ready') is False
