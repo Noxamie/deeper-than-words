@@ -155,6 +155,15 @@ with sync_playwright() as pw:
     button(a,'Совместный отчёт').click()
     expect(a.locator('.score-paired').first).to_be_visible()
     a.locator('#main').screenshot(path=OUT/'pair-charts.png')
+    b.evaluate("""async id=>{
+      const grant=await cloudRpc('profile_access',{p_friend:id});
+      await cloudRpc('set_profile_access_v2',{p_friend:id,p_profile:grant.profile_key,p_revision:grant.revision,
+        p_materials:grant.materials,p_new:grant.publish_new,p_updates:grant.publish_updates,p_joint:false});
+    }""",aid)
+    open_other(a,'Учебный Б')
+    button(a,'Смотреть результат').click()
+    expect(a.locator('#main .score-report')).to_be_visible()
+    expect(button(a,'Совместный отчёт')).to_have_count(0)
     nav(a,'close-people')
     expect(a.locator('.close-person')).to_have_count(3)
     a.locator('#main').screenshot(path=OUT/'close-people.png')

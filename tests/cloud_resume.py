@@ -4,6 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from local_cloud_client import device, ENCRYPTION, BASE
 from urllib.parse import urlsplit
+from tempfile import TemporaryDirectory
 
 assert urlsplit(BASE).hostname in {'localhost','127.0.0.1','::1'}
 MARKER='Вымышленный черновик с первой вкладки.'
@@ -84,5 +85,68 @@ with sync_playwright() as pw:
     transfer(cloud,'load',include_private=True)
     assert cloud.evaluate("profile.catalog.answers['intimacy-v2-present']===3")
     assert cloud.evaluate("!Object.hasOwn(onlineSnapshot().profile.catalog.answers,'intimacy-v2-present')")
+    stale=device(browser,'Проверка черновика',register=False)
+    transfer(stale,'load')
+    stale.context.set_offline(True)
+    stale.evaluate("()=>{profile.name='Локальный конфликт';persist()}")
+    stale.wait_for_function("()=>getDisk('deeper-pending-'+online.member.user_id)!==null",timeout=12000)
+    cloud.evaluate("()=>{profile.name='Серверная версия';profile.catalog.answers['intimacy-v2-present']=4;persist()}")
+    cloud.wait_for_function("()=>automaticSync?.saved?.includes('Серверная версия')",timeout=15000)
+    stale.context.set_offline(False)
+    stale.wait_for_function("()=>!automaticSync&&syncStatus.includes('новая версия')",timeout=17000)
+    assert stale.evaluate("profile.name==='Локальный конфликт' && Boolean(getDisk('deeper-pending-'+online.member.user_id))")
+    transfer(stale,'load')
+    assert stale.evaluate("profile.name==='Локальный конфликт' && !automaticSync")
+    assert cloud.evaluate("profile.name==='Серверная версия'")
+
+    history_version=cloud.evaluate('''async secret=>{
+      const history=await cloudRequest('/rest/v1/research_snapshot_history?select=version,data&order=version.desc');
+      const row=history[0];
+      if(!row||row.data.purpose!=='sync'||JSON.stringify(row.data).includes('intimacy-v2-present'))return null;
+      const decoded=await unseal(JSON.stringify(row.data),secret,'sync');
+      return decoded.privateArchive.answers['intimacy-v2-present']===3?row.version:null;
+    }''',ENCRYPTION)
+    assert history_version is not None
+    action(cloud,'cloud-history').click()
+    box=cloud.locator('dialog')
+    box.locator('[name=version]').select_option(str(history_version))
+    box.locator('[name=password]').fill(ENCRYPTION)
+    box.get_by_role('checkbox').check()
+    box.locator('button[type=submit]').click()
+    expect(box).to_be_hidden()
+    assert cloud.evaluate("profile.catalog.answers['intimacy-v2-present']===4"), 'History UI restored intimate data without consent'
+
+    nav(stale,'my-data')
+    action(stale,'world-backup:save').click()
+    box=stale.locator('dialog')
+    box.locator('[name=password]').fill(ENCRYPTION)
+    with stale.expect_download() as downloaded:
+        box.locator('button[type=submit]').click()
+    with TemporaryDirectory() as directory:
+        backup=Path(directory)/'synthetic.deeper'
+        downloaded.value.save_as(backup)
+        assert OFFLINE not in backup.read_text()
+        assert 'Локальный конфликт' not in backup.read_text()
+        local=browser.new_page()
+        local.goto(BASE)
+        nav(local,'my-data')
+        action(local,'world-backup:open').click()
+        box=local.locator('dialog')
+        box.locator('[name=backup]').set_input_files(backup)
+        box.locator('[name=password]').fill(ENCRYPTION)
+        box.get_by_role('checkbox').check()
+        box.locator('button[type=submit]').click()
+        expect(box).to_be_hidden()
+        assert local.evaluate("profile.name==='Локальный конфликт'")
+        assert local.evaluate("!Object.hasOwn(profile.catalog.answers,'intimacy-v2-present')")
+
+    action(cloud,'cloud-sync:delete').click()
+    box=cloud.locator('dialog')
+    box.get_by_role('checkbox').check()
+    box.locator('button[type=submit]').click()
+    expect(box).to_be_hidden()
+    assert cloud.evaluate("async()=>!(await cloudRequest('/rest/v1/research_snapshots?select=version')).length")
+    assert cloud.evaluate("async()=>!(await cloudRequest('/rest/v1/research_snapshot_history?select=version')).length")
+    assert cloud.evaluate("profile.catalog.answers['intimacy-v2-present']===4 && !!online.member")
     assert not errors,errors
-print('Autosave, encrypted offline queue, new browser contexts, resume cursor and separate 18+ consent passed.')
+print('Autosave, encrypted offline queue, resume cursor, conflict, encrypted backup, 18+ consent, history and cloud deletion passed.')
