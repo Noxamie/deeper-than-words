@@ -43,6 +43,7 @@ def access(page,name,mode,updates=True):
         box.get_by_text('Разрешения по направлениям',exact=True).click()
         box.locator('[name=permission-personality]').select_option(mode)
         box.locator('[name=publish-new]').check()
+        box.locator('[name=show-joint]').check()
         box.locator('[name=publish-updates]').set_checked(updates)
     button(box,'Сохранить доступ').click()
     expect(box).not_to_be_visible()
@@ -99,27 +100,44 @@ with sync_playwright() as pw:
     local_profile(b)
     assert a.evaluate("id=>cloudRpc('profile_access',{p_friend:id})",bid)['materials']=={}
     access(a,'Учебный Б','answers',True)
-    access(a,'Учебный В','results',False)
+    access(a,'Учебный В','summary',False)
     access(b,'Учебный А','results',True)
     assert read(b,aid)==[] and read(d,aid)==[]
     a.evaluate("""()=>{selectedResearch='study-personality';catalogOpen('personality');catalogBegin('short')}""")
     assert read(b,aid)==[]
     complete(a,0)
     expect(a.locator('#status')).to_contain_text('Учебный Б')
+    a.locator('.score-report').screenshot(path=OUT/'short.png')
+    a.evaluate('()=>{window.print=()=>{}}')
+    a.locator('[data-action=catalog-result-pdf]').click()
+    expect(a.locator('#print-report .score-report')).to_be_attached()
+    a.pdf(path=OUT/'short.pdf',print_background=True)
     old_b=latest(b,aid)
     old_c=latest(c,aid)
     assert old_b['show_answers'] and any(MARKER in answer for _,answer in old_b['answers'])
     assert any(answer=='Пропущено' for _,answer in old_b['answers'])
     assert not old_c['show_answers'] and old_c['answers']==[]
+    assert {item['kind'] for item in old_c['sections']} == {'profile-headline','profile-summary'}
     assert read(d,aid)==[]
     connect(a,d)
     assert a.evaluate("id=>cloudRpc('profile_access',{p_friend:id})",did)['materials']=={}
     assert read(d,aid)==[]
+    open_other(a,'Учебный В')
+    button(a,'Настроить мой доступ для этого человека').click()
+    a.locator('#close-access-form').get_by_text('Разрешения по направлениям',exact=True).click()
+    expect(a.locator('#close-access-form [name=permission-personality]')).to_have_value('summary')
+    a.locator('#main').screenshot(path=OUT/'friend-one.png')
+    a.locator('#close-access-form [name=preset]').select_option('results')
+    a.locator('#main').screenshot(path=OUT/'friend-all.png')
     open_other(a,'Учебный Б')
     button(a,'Настроить мой доступ для этого человека').click()
     expect(a.locator('#close-access-form')).to_be_visible()
-    a.locator('#close-access-form').get_by_text('Что доступно этому человеку сейчас').click()
-    expect(a.locator('#close-access-form')).to_contain_text('результаты и разрешённые ответы')
+    a.locator('#close-access-form').get_by_text('Что этот человек видит сейчас').click()
+    expect(a.locator('#close-access-form')).to_contain_text('Полный результат и мои ответы')
+    a.locator('#main').screenshot(path=OUT/'friend-permissions.png')
+    button(a,'Посмотреть опубликованный результат').click()
+    expect(a.locator('dialog')).to_contain_text(MARKER)
+    a.locator('dialog button[type=submit]').click()
     assert read(b,aid,'intimacy')==[]
     open_other(b,'Учебный А')
     b.locator('#main').screenshot(path=OUT/'friend-profile.png')

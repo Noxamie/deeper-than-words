@@ -42,6 +42,8 @@ def fill(page, study, level, seed=None):
         if(q.kind==='s')catalogSet(q,{type:'s',value:seed===null?level:Math.floor(random()*5)+1});
         else if(q.kind==='m')catalogSet(q,{type:'m',value:[0,1],custom:''});
         else if(q.kind==='o')catalogSet(q,{type:'o',value:marker});
+        else if(q.intimate&&['past','now','comparePeriods'].includes(q.key))catalogSet(q,0);
+        else if(q.intimate&&q.kind==='multi')catalogSet(q,[0]);
         else {
           const limit=q.store==='echo'?q.options.length-1:q.options.length;
           const n=seed===null?(level===1?0:limit-1):Math.floor(random()*limit);

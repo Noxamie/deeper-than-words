@@ -186,7 +186,25 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 .close-person{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:1rem;align-items:start}
 .close-person .avatar{width:3rem;height:3rem}.close-person h2{margin:0;overflow-wrap:anywhere}
 .close-tabs{margin:1rem 0}.close-tabs .btn{min-height:44px}
- .intimate-comparison ul{list-style:none;padding:0;display:grid;gap:.8rem;margin:1rem 0}
+ .top{border-bottom-color:var(--stroke)}
+.view > header{margin-bottom:clamp(1.25rem,3vw,2.25rem)}
+.card,.panel{border-radius:1.15rem}
+.field select,.field input,.field textarea{min-height:44px}
+.score-hero{background:linear-gradient(130deg,var(--card),var(--card2));border-radius:1.2rem;padding:clamp(1rem,4vw,2.35rem)}
+.score-layout .score-copy,.score-figure{padding:clamp(1rem,3vw,1.65rem)}
+.score-layout .score-copy p,.score-detail-list dd{line-height:1.68}
+.score-donut{display:grid;grid-template-columns:1fr;justify-items:center;gap:1rem}
+.score-donut svg{width:min(100%,13rem);max-width:13rem}
+.score-donut ul{width:100%;margin:0}
+.score-bars li{font-size:.95rem;line-height:1.4}
+#close-access-form > details{margin-block:1rem}
+#close-access-form .option{margin-block:.65rem;min-height:44px}
+@media (max-width:640px){
+  .score-grid,.score-rings{grid-template-columns:minmax(0,1fr)}
+  .score-column{height:5.5rem}
+  .score-summary{line-height:1.6}
+}
+.intimate-comparison ul{list-style:none;padding:0;display:grid;gap:.8rem;margin:1rem 0}
 .intimate-comparison li{padding:.75rem;border-radius:.75rem;background:var(--card);min-width:0}
 .intimate-comparison li>span{display:block;color:var(--muted);font-size:.875rem}
 .intimate-legend{display:flex;flex-wrap:wrap;gap:1rem;font-weight:650}
@@ -1766,6 +1784,7 @@ function myDataView(){
       catalogStudies.filter(study=>!study.private||adultUnlocked()).map(study=>'<option value="'+study.id+'">'+escape(study.title)+'</option>').join('')+
       '</select></label><button class="btn">Проверить и сбросить</button></form>'+
       '<div class="actions">'+btn('Сбросить все исследования','data-reset:all','bare')+
+      btn('Начать общий маршрут заново, сохранив ответы','data-reset:route','bare')+
       btn('Удалить историю прохождений','data-reset:history','bare')+btn('Удалить дневник','data-reset:journal','bare')+
       btn('Удалить копию и закрыть профиль на этом устройстве','data-reset:device','bare')+
       btn('Заблокировать личный профиль','lock','bare')+'</div>':profilesView('my-data'))+
@@ -1816,6 +1835,15 @@ function repeatCatalogStudy(study) {
 }
 function resetPersonalData(id) {
   if(!profile||automaticSync?.busy)return;
+  if(id==='route'){
+    openModal('Начать общий маршрут заново?','<p>Порядок прохождения начнётся заново. Сохранённые ответы можно повторно использовать.</p>'+
+      modalActions('Сбросить маршрут'),async()=>{
+        catalogState().combined=false;
+        profile.cursor=null;profile.section=null;questionId='';questionSection=null;
+        dialog.close();persist();go('my-data');say('Маршрут сброшен, ответы сохранены.');
+      });
+    return;
+  }
   const study=catalogById[id];
   if(!study&&!['all','history','journal','device'].includes(id))return;
   if(study?.private&&!adultUnlocked())return;
@@ -1835,6 +1863,8 @@ function resetPersonalData(id) {
     if(canCloud){
       await cloudRequest('/rest/v1/research_snapshots?owner_id=eq.'+encodeURIComponent(online.member.user_id),{method:'DELETE'});
       online.version=null;
+      savedCloudAt=null;
+      putDisk('deeper-pending-'+online.member.user_id,null);
     }
     await saveQueue;
     if(id==='device'){
@@ -1865,6 +1895,9 @@ function resetPersonalData(id) {
   });
 }
 function clearDeletedAccount(){
+  if(online.member){try{putDisk('deeper-pending-'+online.member.user_id,null);}catch{}}
+  stopAutomaticSync();
+  savedCloudAt=null;
   Object.assign(online,{session:null,member:null,friends:[],reports:[],rounds:[],security:null,agreements:[],version:null});
   pendingMfa=null;agreementFriend=null;roundDrafts.clear();adultScopes.clear();portraitScopes.clear();reportFavorites.clear();savedRuns.clear();questionBookmarks.clear();
   for(const module of ['echo','jealousy']){previousModules[module].clear();moduleOwner[module]=undefined;}
@@ -2367,8 +2400,6 @@ function scoreLife(result,insight) {
   return [
     ['На что можно опереться',strength?scoreSentence(scoreReading(strength)):study.resource],
     ['Что может задевать или создавать трудности',challenge?scoreSentence(scoreReading(challenge))+' '+study.alternative:study.alternative],
-    ['Что может помочь',insight.next],
-    ['На что обратить внимание в общении',study.discuss]
   ];
 }
 function scoreReportText(result,insight) {
@@ -2402,6 +2433,10 @@ const interpretationPairs=[
  ['thinking','tasks','high','self','kind','low','Проверять доводы проще, чем бережно отнестись к своей ошибке','В заданиях часто срабатывает прямая проверка, а в ситуации собственной ошибки могут сильнее влиять переживания. Полезно проверять резкую оценку себя теми же способами, которыми проверяешь вывод о событии.'],
  ['attachment','opening','high','attachment','uncertainty','high','Открытый разговор при чувствительности к паузам','Можно охотно делиться личным и одновременно испытывать тревогу, когда неясно, как другой воспринял важную тему. Помогает согласовать время для ответа.'],
  ['intimacy','talk','low','intimacy','tender','high','Нежность важна, а начать разговор бывает трудно','О потребности в тепле иногда проще сказать через небольшой конкретный жест. Предложение можно сформулировать заранее и оставить место для взаимного выбора.'],
+ ['attachment','uncertainty','high','jealousy','control','low','Тревога может оставаться внутренней','Трудно ждать ясности, но стремление проверять или ограничивать выражено слабее. Разговор может начинаться с простого уточнения о планах. Стоит спросить о том, что изменилось, оставляя право на личное время.'],
+ ['conflict','voice','low','love','ask','high','О нежности проще говорить, чем о разногласиях','Просить об отклике в спокойной обстановке получается проще, чем поднимать трудную тему. Попробуй начать разногласие с той же конкретности: назови событие, потребность и удобное время для разговора.'],
+ ['stress','recognize','high','attachment','opening','low','Чувства понятны тебе раньше, чем становятся понятны другому','В напряжении удаётся различить переживание, а говорить о нём бывает трудно. Можно сначала назвать степень готовности к разговору и сообщить, нужен ли отклик сейчас или позже.'],
+ ['care','request','high','boundaries','autonomy','high','Просьба о помощи и право принимать решение','В ответах легко попросить о конкретной помощи и важно сохранить за собой окончательное решение. Можно сразу назвать, ищешь ли ты помощь с действием, взгляд со стороны или совместное решение.'],
  ['childhood','critique','high','self','feedback','high','Две темы, которые можно рассмотреть вместе','Отмечены воспоминания о критике и напряжение при замечаниях сегодня. Это совместное наличие двух ответов. Чтобы понять нынешнюю реакцию, полезно отдельно учитывать тон и содержание конкретного разговора.']
 ];
 function meaningfulLevel(metric){
@@ -2416,7 +2451,7 @@ function interpretPairs(results) {
 }
 function interpretationDepth(result,insight) {
   if(catalogEntry(result.study).completed!=='deep'||!insight.scored.length)return '';
-  const [title,context,practice]=interpretationContexts[result.study.id];
+  const [title]=interpretationContexts[result.study.id];
   const metrics=result.metrics.map(metric=>{
     const level=meaningfulLevel(metric);
     const explanation=metric.stats?scoreSentence(scoreReading(metric)):'По этой шкале пока недостаточно данных. Пропущенные ответы сохраняют возможность вернуться к теме.';
@@ -2427,9 +2462,9 @@ function interpretationDepth(result,insight) {
       (step?'<p>'+escape(step)+'</p>':'')+'</div>';
   }).join('');
   const same=interpretPairs([result]);
-  return '<section class="panel score-copy"><h3>'+escape(title)+'</h3><p>'+escape(context)+'</p>'+
-    '<h3>Как читать отдельные шкалы</h3>'+metrics+same.map(([, , , , , ,name,body])=>'<h4>'+escape(name)+'</h4><p>'+escape(body)+'</p>').join('')+
-    '<h3>Как обсудить результат</h3><p>'+escape(practice)+'</p></section>';
+  return '<section class="panel score-copy"><h3>Подробный разбор шкал</h3>'+
+    '<p>'+escape(title)+'</p>'+metrics+same.map(([, , , , , ,name,body])=>'<h4>'+escape(name)+'</h4><p>'+escape(body)+'</p>').join('')+
+    '</section>';
 }
 function interpretationPortrait(finished) {
   const pairs=interpretPairs(finished.filter(study=>!study.private).map(study=>personalScoring(study)));
@@ -2556,12 +2591,54 @@ function scoreGraphs(result,insight) {
     }).join('')+'</ul></figure>':'';
   return (groups.length?'<div class="score-grid">'+groups.map(group=>scoreDonut(group)).join('')+'</div>':'')+radar+domains;
 }
+const reflectionPrompts={
+ childhood:['В каких ситуациях сейчас проще просить помощи, чем раньше?','Как мне показать, что мне нужен отклик, даже если я ещё не готов(а) объяснять почему?'],
+ self:['Чей голос слышится в твоей первой оценке своей ошибки? Как бы ты описал(а) тот же поступок у другого человека?','Если мне трудно после замечания, можешь назвать конкретный поступок и дать мне время ответить?'],
+ attachment:['В чём тебе легче довериться: в выполнении обещания или в возможности говорить о сложном?','Как мы сообщаем об изменении планов, чтобы у другого было меньше поводов гадать?'],
+ stress:['По какому первому признаку ты замечаешь, что нагрузка становится чрезмерной?','Как отличить просьбу о тишине от просьбы побыть рядом?'],
+ care:['Какую помощь приятно получать без просьбы и о какой лучше сначала договориться?','Как предложить тебе помощь так, чтобы от неё было легко отказаться?'],
+ conflict:['Что чаще помогает вернуться к разговору: время, ясная тема или ощущение, что тебя услышали?','Как нам договориться о паузе и понять, когда можно вернуться к разговору?'],
+ love:['Какой небольшой жест надёжнее всего даёт тебе почувствовать внимание?','Что для каждого из нас означает отклик, когда мы рассказываем о важном?'],
+ boundaries:['Когда совет помогает тебе решить, а когда появляется ощущение, что решение уже приняли за тебя?','Как мы поймём, что вопрос общий, а где выбор остаётся за каждым?'],
+ resources:['Какая опора доступна даже в день, когда сил мало?','О какой конкретной помощи я могу попросить на этой неделе?'],
+ jealousy:['Какой факт тебе уже известен и какую часть ты пока додумываешь?','О чём можно спросить прямо, сохранив у каждого право на личное пространство?'],
+ echo:['Какая деталь напоминает о прошлом и какая показывает, что сейчас условия другие?','Как предупредить тебя о трудном отклике, если я пока не хочу обсуждать его историю?'],
+ unique:['Какая ваша привычка остаётся важной, даже когда её можно свободно изменить?','Что нам приятно повторять и что хочется обновить?'],
+ intimacy:['При каких условиях легче заметить, чего тебе хочется и чего не хочется?','Как мы даём друг другу понять, что можно замедлиться, остановиться или выбрать другой формат?'],
+ 'intimate-history':['Когда в памяти возникает человек, а когда прежде всего ощущение, место или настроение?','Можем ли мы обсудить, что помогает нам чувствовать безопасность сейчас, без обмена подробностями прошлого?'],
+ personality:['В какой обстановке твой привычный способ общаться или планировать заметно меняется?','Как нам учитывать разный темп при встречах, отдыхе или общих планах?'],
+ thinking:['Какие данные могли бы изменить твоё первое объяснение ситуации?','Как мы договоримся отложить вывод, если пока не хватает сведений?']
+};
+function reportConversation(result,insight){
+  if(!insight.scored.length&&!result.distributions.length)return '';
+  const [reflection,discussion]=reflectionPrompts[result.study.id];
+  const lead=insight.details[0];
+  const [,context,support]=interpretationContexts[result.study.id];
+  const next=lead?insight.next:result.study.practice;
+  const evidence=lead?scoreLabel(lead)+' · '+lead.stats.count+' из '+lead.stats.total+' ответов по шкале. '+(
+    lead.stats.mixed?'Ответы расходятся, поэтому обстоятельства важнее одного среднего значения.':
+    lead.type==='tasks'?'Вывод описывает решения в заданиях и зависит от их формулировок.':
+    'Шкала описывает отмеченные ситуации. По ней нельзя узнать, как часто такое происходит за пределами анкеты.'):
+    'Вывод опирается на отмеченные предпочтения. Данных для устойчивого обобщения пока мало.';
+  const sections=[
+    ['Что для тебя важно в отношениях',result.study.discuss],
+    ['Как близкие могут тебя поддержать',support],
+    ['Что может стоять за реакциями',context],
+    ['Вопрос для размышления',reflection],
+    ['Вопрос для разговора с близким',discussion],
+    ['Почему появился этот результат',evidence],
+    ['Что можно попробовать дальше',next]
+  ];
+  return '<section class="panel score-copy"><h3>Как применить результат</h3><dl class="score-detail-list">'+sections.map(([title,note])=>
+    '<div><dt>'+escape(title)+'</dt><dd>'+escape(note)+'</dd></div>').join('')+'</dl></section>';
+}
+
 function scoringScreen(result,interactive=true) {
   const insight=scoreInsight(result);
   return '<article class="score-report score-layout"><header class="score-hero"><h2>Личный отчёт</h2><p class="score-study">'+escape(result.study.title)+
     '</p><p class="score-headline">'+escape(insight.main)+'</p><p class="score-summary">'+escape(insight.summary)+'</p>'+
     (catalogEntry(result.study).completed?'':'<p class="muted">Предварительный результат</p>')+'</header>'+
-    scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+interpretationDepth(result,insight)+intimateMain(result)+
+    scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+intimateMain(result)+
     (interactive?'<details class="panel score-evidence"><summary>Почему получился такой вывод</summary>'+scoreEvidence(result)+
       scoreHistory(result)+'</details>':'')+
     '<section class="panel score-sources"><h3>Научные источники</h3>'+scoringSources(result.study)+
@@ -2943,19 +3020,25 @@ const intimateFields={
   emotional:['Насколько важна для тебя эмоциональная сторона сексуальной близости сейчас?','scale'],
   motivesPast:['Какие мотивы ты отмечал(а) в прежний период? Выбери подходящие.',intimateMotives,'multi'],
   motivesNow:['Какие мотивы ты отмечаешь в нынешней близости? Выбери подходящие.',intimateMotives,'multi'],
-  pressure:['Насколько легко заметить чувство обязательства и отделить его от собственного желания?','scale']
+  pressure:['Насколько легко заметить чувство обязательства и отделить его от собственного желания?','scale'],
+  memoryFocus:['Что обычно вспоминается в первую очередь?',['Человек или общение с ним','Физическое ощущение','Эмоция или настроение','Обстановка и детали','Сочетание разных сторон']],
+  memoryChoice:['Если воспоминание появилось само, хочется ли продолжать о нём думать?',['Обычно да','Иногда да, иногда нет','Обычно нет','Такой выбор не возникает']],
+  wanted:['Насколько тебе легко почувствовать, что тебя хотят, когда никто от тебя ничего не ожидает?','scale'],
+  currentBody:['Насколько спокойно тебе бывает замечать ощущения своего тела, не думая о том, как оно выглядит?','scale'],
+  afterNeed:['Что чаще всего подходит тебе после близости?',['Нежность','Спокойный разговор','Побыть рядом в тишине','Побыть одному или одной','Зависит от ситуации'],'multi'],
+  talkNeeds:['Насколько свободно ты можешь сказать, чего хочется или где нужна пауза?','scale']
 };
 const intimateBank={
  'intimate-history':[
-  'past','now','recall','spontaneous','deliberate','cue','timing','length','redirect','intensity','tone','relive','interference',
+  'past','now','recall','spontaneous','deliberate','cue','timing','length','redirect','intensity','tone','memoryFocus','memoryChoice','relive','interference',
   'frequency','comparisonMode','target','dimensions','comparisonTone','comparisonImpact','habits','pastFeeling','nostalgia','repeat',
   'closure','talkPast','expectations','uniqueness','novelty','motivesPast','motivesNow','comparePeriods'],
- intimacy:['now','present','emotional','motivesNow','pressure']
+ intimacy:['now','present','emotional','motivesNow','pressure','wanted','currentBody','afterNeed','talkNeeds']
 };
-const intimateRecallDetails=new Set(['spontaneous','deliberate','cue','timing','length','redirect','intensity','tone','relive','interference']);
+const intimateRecallDetails=new Set(['spontaneous','deliberate','cue','timing','length','redirect','intensity','tone','memoryFocus','memoryChoice','relive','interference']);
 const intimateCompareDetails=new Set(['comparisonMode','target','dimensions','comparisonTone','comparisonImpact']);
 const intimatePastFields=new Set(['habits','pastFeeling','nostalgia','repeat','closure','talkPast','expectations','motivesPast']);
-const intimateNowFields=new Set(['present','emotional','motivesNow','pressure','uniqueness','novelty']);
+const intimateNowFields=new Set(['present','emotional','motivesNow','pressure','uniqueness','novelty','wanted','currentBody','afterNeed','talkNeeds']);
 function intimateQuestions(study,adaptive=true){
   const fields=intimateBank[study.id];
   if(!fields)return [];
@@ -3044,6 +3127,31 @@ function intimateInterpretation(d){
       (disruptive?'Иногда ассоциация существенно вмешивается в удовольствие. Можно выбрать паузу, обозначить, что сейчас подходит, и решать вопрос о продолжении отдельно. ':
       'Отдельно оцени степень вмешательства. Даже заметная ассоциация может сосуществовать с удовольствием от настоящего. ')+
       'Для восстановления контакта можно назвать текущую обстановку, проверить самочувствие или попросить время. Подробности историй рассказывать для этого необязательно.');
+  }
+  if(k.recall===1&&(known(k.memoryFocus)||known(k.memoryChoice))){
+    const focus=[
+      'Когда в памяти прежде всего появляется человек, полезно отдельно заметить, чего хочется сейчас: контакта, знакомого отклика или просто времени для мысли.',
+      'Знакомое физическое ощущение может привлечь внимание даже там, где эмоциональный смысл контакта изменился. Можно отдельно назвать приятную телесную сторону и условия, в которых она подходит.',
+      'Если первым вспоминается настроение, полезно заметить, что именно напоминает о нём сегодня. Один и тот же оттенок может появляться в разных отношениях.',
+      'Обстановка заметна раньше смысла эпизода. Можно выяснить, какая часть контекста действительно важна, а какая просто совпала.',
+      'Образ, ощущение и настроение могут появляться одновременно. Попробуй разделить их, чтобы точнее заметить, какой отклик нужен сейчас.'
+    ][k.memoryFocus]??'Содержание воспоминания осталось открытым.';
+    const tone=k.tone??[];
+    const response=k.memoryChoice===2?
+      'Воспоминание обычно нежеланно. Здесь важно, мешает ли оно оставаться в контакте и насколько доступна пауза. Само появление воспоминания не говорит о намерении его повторить.':
+      tone.includes(0)&&tone.includes(2)?
+      'Приятные и неприятные оттенки могут относиться к разным сторонам опыта. Оцени, что хочется сохранить в настоящем, а от чего лучше дистанцироваться.':
+      'Желание вернуться к воспоминанию и его эмоциональный оттенок полезно рассматривать отдельно. Тёплая ностальгия, нейтральная память и желание встречи означают разные вещи.';
+    add('Что именно возвращается в памяти',focus+' '+response);
+  }
+  if(known(k.wanted)&&known(k.currentBody)&&known(k.talkNeeds)){
+    add('Ощущение желанности, телесный комфорт и разговор',
+      (k.wanted>=3&&k.currentBody<=1?
+        'В ответах легко почувствовать внимание другого человека, а ощущать своё тело спокойно бывает труднее. Это разные стороны контакта. Полезно заметить, какие условия облегчают переключение внимания на собственные ощущения. ':
+        k.currentBody>=3&&k.talkNeeds<=1?
+        'Телесный комфорт может сочетаться с трудностью озвучить просьбу. Можно заранее выбрать слова для паузы и спросить, удобно ли другому вернуться к теме позже. ':
+        'Телесный комфорт, ощущение желанности и возможность говорить о потребностях зависят от конкретной обстановки. Полезно вспомнить, какое действие другого человека облегчает свободный выбор. ')+
+      (intimateNamed(d,'afterNeed').length?'Предпочтения после близости можно обсудить отдельно. Спроси, что будет удобно вам обоим в этот раз, оставляя право передумать.':''));
   }
   if(k.frequency===0)add('Сравнения',
     'Сравнения в выбранном контексте не отмечены. В повседневных разговорах можно опираться на текущий комфорт, а изменения обсуждать через собственные предпочтения. Сопоставление людей для такого разговора необязательно. Слова о том, что сейчас важно, обычно точнее описывают потребность, чем оценка двух разных ситуаций.');
@@ -4145,12 +4253,27 @@ async function researchExport(form,format,privateConfirmed=false) {
 }
 let automaticSync = null;
 let syncStatus = 'Автосохранение выключено.';
+let syncTimer;
+let savedCloudAt=null;
+let resumeCloudStudy=null;
+function queueCloudSave(){
+  if(!automaticSync)return;
+  clearTimeout(syncTimer);
+  const sync=automaticSync;
+  syncTimer=setTimeout(()=>automaticSyncTick(sync),450);
+}
+window.addEventListener('online',queueCloudSave);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&automaticSync)automaticSyncTick(automaticSync);
+  else queueCloudSave();
+});
 function setSyncStatus(text) {
   syncStatus=text;
   const status=document.querySelector('#sync-status');
   if(status) status.textContent=text;
 }
 function stopAutomaticSync(text='Автосохранение выключено.') {
+  clearTimeout(syncTimer);
   if(automaticSync) clearInterval(automaticSync.timer);
   automaticSync=null;
   setSyncStatus(text);
@@ -4164,18 +4287,36 @@ function canonicalSnapshot(snapshot) {
   }
   return JSON.stringify(ordered({...snapshot,echo:{...snapshot.echo,phase:'intro'}}));
 }
-function serializedSnapshot() {return canonicalSnapshot(onlineSnapshot());}
+function serializedSnapshot() {
+  const snapshot=onlineSnapshot();
+  if(automaticSync?.privateConsent){
+    const intimate=privateLocalState();
+    if(intimate)snapshot.privateArchive=intimate;
+  }else if(automaticSync?.privateArchive?.owner===snapshot.profile?.id&&snapshot.profile){
+    snapshot.privateArchive=automaticSync.privateArchive;
+  }
+  return canonicalSnapshot(snapshot);
+}
+const privateSyncChoice=(name,label)=>online.config?.intimateBackup===true&&
+  '<label class="option"><input type="checkbox" name="'+name+'"> '+label+'</label>'||'';
 async function automaticSyncTick(sync) {
-  if(sync!==automaticSync||sync.busy||online.saveBusy||dialog.open||!online.session||!navigator.onLine||document.visibilityState==='hidden') return;
+  if(sync!==automaticSync||sync.busy||online.saveBusy||dialog.open||!online.session) return;
   if(sync.owner!==syncScope()){stopAutomaticSync('Профиль сменился. Включи автосохранение снова для нужного профиля.');return;}
   sync.busy=true;
-  const local=serializedSnapshot();
   try {
-    const remote=(await cloudRequest('/rest/v1/research_snapshots?select=version,data'))[0];
+    const local=serializedSnapshot();
+    if(local!==sync.saved&&local!==sync.recovered){
+      const backup=await seal({actor:sync.actor,version:online.version,data:JSON.parse(local)},sync.password,'pending-sync',sync.key);
+      if(sync!==automaticSync)return;
+      putDisk('deeper-pending-'+sync.actor,backup);
+      sync.recovered=local;
+    }
+    if(!navigator.onLine){setSyncStatus('Нет сети. Изменения зашифрованы на этом устройстве.');return;}
+    const remote=(await cloudRequest('/rest/v1/research_snapshots?select=version,saved_at,data'))[0];
     if(sync!==automaticSync) return;
     if((remote?.version??null)!==online.version) {
       if(local!==sync.saved||!remote) {
-        stopAutomaticSync('Копия на другом устройстве изменилась. Текущие ответы оставлены во вкладке. Сохрани их перед открытием другой версии.');
+        stopAutomaticSync('На другом устройстве есть новая версия. Твой черновик сохранён на этом устройстве. Открой копию, чтобы выбрать версию.');
         return;
       }
       if(route!=='account'||document.activeElement?.matches('input,textarea,select')) {
@@ -4184,8 +4325,10 @@ async function automaticSyncTick(sync) {
       }
       const restored=await unseal(JSON.stringify(remote.data),sync.password,'sync');
       if(sync!==automaticSync||route!=='account'||serializedSnapshot()!==local||dialog.open) return;
-      onlineRestore(restored);
+      sync.privateArchive=restored.privateArchive??null;
+      onlineRestore(restored,false,sync.privateConsent);
       online.version=remote.version;
+      savedCloudAt=remote.saved_at??null;
       sync.owner=syncScope();
       sync.saved=serializedSnapshot();
       setSyncStatus('Восстановлена свежая копия с другого устройства.');
@@ -4193,40 +4336,50 @@ async function automaticSyncTick(sync) {
     }
     if(local===sync.saved) return;
     setSyncStatus('Шифруем и сохраняем обновления…');
-    const encrypted=JSON.parse(await seal(JSON.parse(local),sync.password,'sync'));
+    const encrypted=JSON.parse(await seal(JSON.parse(local),sync.password,'sync',sync.key));
     if(sync!==automaticSync||sync.owner!==syncScope()||dialog.open) return;
     const version=await cloudRpc('save_snapshot',{p_version:online.version??0,p_data:encrypted});
     if(sync!==automaticSync) return;
     online.version=version;
     sync.saved=local;
-    setSyncStatus('Обновления сохранены: '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+    savedCloudAt=new Date().toISOString();
+    putDisk('deeper-pending-'+sync.actor,null);
+    setSyncStatus('Сохранено в облаке · '+dateTimeLabel(savedCloudAt));
+    if(serializedSnapshot()!==local)queueCloudSave();
   } catch(error) {
     if(sync!==automaticSync) return;
     if(error.message.includes('На другом устройстве')) {
       stopAutomaticSync('Есть конфликт версий. Локальные ответы сохранены во вкладке. Проверь обе версии перед заменой.');
     } else {
-      setSyncStatus('Не удалось синхронизировать. Ответы остаются во вкладке, проверим снова.');
+      setSyncStatus('Синхронизация пока недоступна. Локальный черновик подготовлен, повторим при подключении.');
     }
   } finally {sync.busy=false;}
+}
+function enableCloudAutosave(password,saved,privateConsent=false,privateArchive=null,cleanRestore=false){
+  stopAutomaticSync();
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const sync={password,owner:syncScope(),actor:online.member.user_id,saved,privateConsent,privateArchive,busy:false,timer:null,key:{salt,key:keyFor(password,salt)}};
+  sync.timer=setInterval(()=>automaticSyncTick(sync),10000);
+  automaticSync=sync;
+  if(cleanRestore)sync.saved=serializedSnapshot();
+  setSyncStatus(savedCloudAt?'Сохранено в облаке · '+dateTimeLabel(savedCloudAt):'Автосохранение включено.');
+  queueCloudSave();
 }
 function startAutomaticSync() {
   if(!online.session||!online.config?.researchEnabled||safetyBlock) return;
   openModal('Включить автосохранение', '<p>Изменения будут шифроваться на этом устройстве и отправляться в твой аккаунт, пока эта вкладка открыта и видна. '+
     'Пароль хранится только до закрытия вкладки или выхода. При конфликте изменения остаются здесь.</p>'+
-    passwordField('Отдельный пароль копии',12,'off')+
+    passwordField('Отдельный пароль копии',12,'off')+privateSyncChoice('private-sync','Хранить интимные ответы 18+ в зашифрованной облачной копии')+
     '<label class="option"><input type="checkbox" required> Разрешаю автоматически хранить зашифрованные ответы</label>'+modalActions('Включить'),async fields=>{
     const password=fields.get('password');
     const remote=(await cloudRequest('/rest/v1/research_snapshots?select=version,data'))[0];
     if(remote&&online.version!==remote.version) throw new Error('Сначала открой текущую облачную копию.');
-    const saved=remote ? canonicalSnapshot(await unseal(JSON.stringify(remote.data),password,'sync')) : null;
-    stopAutomaticSync();
-    const sync={password,owner:syncScope(),saved,busy:false,timer:null};
-    sync.timer=setInterval(()=>automaticSyncTick(sync),15000);
-    automaticSync=sync;
+    const opened=remote?await unseal(JSON.stringify(remote.data),password,'sync'):null;
+    const include=online.config.intimateBackup===true&&fields.has('private-sync');
+    if(opened?.privateArchive&&include)throw new Error('В копии уже есть интимная часть. Открой её с отдельным согласием, чтобы продолжить сохранение.');
+    enableCloudAutosave(password,opened?canonicalSnapshot(opened):null,include,opened?.privateArchive);
     dialog.close();
-    setSyncStatus('Автосохранение включено.');
     go('account');
-    await automaticSyncTick(sync);
   });
 }
 async function showSnapshotHistory() {
@@ -4322,7 +4475,7 @@ function totpField() {
   return '<label class="field">Шестизначный код<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>';
 }
 async function onlineFinishLogin(session) {
-  online.session=session;online.version=null;pendingMfa=null;
+  online.session=session;online.version=null;savedCloudAt=null;pendingMfa=null;
   try {await onlineRefresh();await discoverSessionSecurity();}
   catch(error) {online.session=null;online.security=null;throw error;}
   if(profile?.accountOwner&&profile.accountOwner!==online.member?.user_id){
@@ -4685,6 +4838,10 @@ function closeFeed() {
       btn('Открыть','close-feed-study:'+item.friend+'|'+item.study,'bare')+'</li>';
   }).join('')+'</ul></section>';
 }
+function canBuildClosePair(own,received){
+  const hasMetric=packet=>packet.sections.some(section=>['score-metric','score-donut'].includes(section.kind));
+  return own.show_joint!==false&&received.show_joint!==false&&(own.show_answers&&received.show_answers||hasMetric(own)&&hasMetric(received));
+}
 function closeStudyView(friend) {
   const study=catalogById[closeNetwork.study];
   const received=closeNetwork.packets.find(item=>item.owner===friend.friend_id);
@@ -4695,15 +4852,18 @@ function closeStudyView(friend) {
   const tabs='<div class="actions close-tabs" aria-label="Разделы исследования">'+
     btn('Результат','close-tab:result',closeNetwork.tab==='result'?'primary':'')+
     (received.show_answers?btn('Ответы на вопросы','close-tab:answers',closeNetwork.tab==='answers'?'primary':''):'')+
-    (own&&!study.private?btn('Совместный отчёт','close-tab:pair',closeNetwork.tab==='pair'?'primary':''):'')+'</div>';
+    (own&&!study.private&&canBuildClosePair(own,received)?btn('Совместный отчёт','close-tab:pair',closeNetwork.tab==='pair'?'primary':''):'')+'</div>';
   if(closeNetwork.tab==='answers'&&received.show_answers)return base+tabs+
     '<section class="panel"><h2>Ответы на вопросы</h2>'+jealousyRenderRows(received.answers)+'</section>';
-  if(closeNetwork.tab==='pair'&&own&&!study.private) {
+  if(closeNetwork.tab==='pair'&&own&&!study.private&&canBuildClosePair(own,received)) {
     const theirs=new Map(received.answers);
     const overlap=own.answers.filter(([text,answer])=>answer!=='Пропущено'&&theirs.has(text)&&theirs.get(text)!=='Пропущено')
       .map(([text,answer])=>[text,answer,theirs.get(text)]);
     return base+tabs+pairScoreView(overlap,onlineSections(own.sections),onlineSections(received.sections));
   }
+  return base+tabs+closePublishedReport(study,received);
+}
+function closePublishedReport(study,received){
   const sections=onlineSections(received.sections);
   const text=kind=>sections.find(section=>section.kind===kind)?.note??'';
   const cards=sections.filter(section=>section.kind==='score-metric').map(scoreSectionView).join('');
@@ -4713,11 +4873,11 @@ function closeStudyView(friend) {
     return metric?.type==='scale'&&metric.stats.count>=2?
       [{label:scoreLabel(metric),a:metric.stats.average,min:metric.min,max:metric.max}]:[];
   });
-  return base+tabs+'<article class="score-report score-layout"><header class="score-hero"><h2>Опубликованный результат</h2>'+
+  return '<article class="score-report score-layout"><header class="score-hero"><h2>Опубликованный результат</h2>'+
     '<p class="score-headline">'+escape(text('profile-headline'))+'</p><p class="score-summary">'+escape(text('profile-summary'))+'</p></header>'+
     (cards?'<h3>Основные шкалы</h3><div class="score-rings">'+cards+'</div>':'')+
     (charts?'<div class="score-grid">'+charts+'</div>':'')+scoreRadar(axes)+
-    '<section class="panel score-copy"><h3>Что это может означать в жизни</h3><p class="score-text">'+escape(text('profile-life'))+'</p></section>'+
+    (text('profile-life')?'<section class="panel score-copy"><h3>Что это может означать в жизни</h3><p class="score-text">'+escape(text('profile-life'))+'</p></section>':'')+
     '<details class="panel"><summary>Научные источники и ограничения</summary>'+scoringSources(study)+
     '<p>Авторские показатели описывают ответы в конкретных ситуациях.</p></details></article>';
 }
@@ -4798,11 +4958,12 @@ function closeSnapshot(study,entry) {
   if(!plan.length||!plan.every(catalogAnswered))return null;
   const result=personalScoring(study,entry.completed);
   const interpretation=scoreInsight(result);
-  if(!interpretation.scored.length&&!result.distributions.length)return null;
+  const detail=study.private?intimateDataset(study):null;
+  if(!interpretation.scored.length&&!detail&&!result.distributions.length)return null;
   const sections=[
     {title:'Главная характеристика',note:interpretation.main,kind:'profile-headline',rows:[]},
     {title:'Краткая интерпретация',note:interpretation.summary,kind:'profile-summary',rows:[]},
-    {title:'Что это может означать в жизни',note:scoreLife(result,interpretation).map(([label,text])=>label+' · '+text).join('\n\n'),kind:'profile-life',rows:[]},
+    {title:'Что это может означать в жизни',note:[...scoreLife(result,interpretation),...(detail?intimateInterpretation(detail):[])].map(([label,text])=>label+' · '+text).join('\n\n'),kind:'profile-life',rows:[]},
     ...scoreSections(result).filter(section=>['score-metric','score-donut'].includes(section.kind)).map(section=>({...section,rows:[]}))
   ];
   const answers=plan.map(q=>[q.prompt,catalogSkipped(q)?'Пропущено':catalogLabel(q)||'Без ответа']);
@@ -4886,29 +5047,37 @@ async function closeAccess(friendId,inline=false) {
   const valid=owner&&profileUuid.test(owner);
   if(!valid){say('Открой свой личный профиль, чтобы настроить публикацию для этого друга.');return;}
   const existing=grant.materials;
+  const projection=await cloudRpc('preview_close_study',{p_friend:friendId,p_study:'childhood'}).then(()=>true,error=>{
+    if(error.status===404)return false;
+    throw error;
+  });
+  const levels=projection?['summary','charts','detail','results','answers']:['results','answers'];
+  const labels={summary:'Только общий вывод',charts:'Вывод и диаграммы',detail:'Вывод и подробный разбор',
+    results:'Полный результат без моих ответов',answers:'Полный результат и мои ответы'};
   const fields=catalogStudies.map(study=>{
     const mode=same?existing[study.id]??'':'';
     const blocked=study.private&&online.config.intimateSharing!==true;
     return '<label class="field">'+escape(study.title)+(study.private?' · вручную, с отдельным согласием':'')+
       '<select name="permission-'+study.id+'"'+(blocked?' disabled':'')+'><option value="">Закрыто</option>'+
-      '<option value="results"'+(mode==='results'?' selected':'')+'>Результаты и диаграммы</option>'+
-      '<option value="answers"'+(mode==='answers'?' selected':'')+'>Результаты, диаграммы и ответы</option></select></label>';
+      levels.map(level=>'<option value="'+level+'"'+(mode===level?' selected':'')+'>'+labels[level]+'</option>').join('')+'</select></label>';
   }).join('');
   const feed=await cloudRpc('close_profile_feed');
   const current=feed.filter(item=>item.friend===friendId&&item.owner===online.member?.user_id);
   const preview=current.filter(item=>catalogById[item.study]&&existing[item.study]).map(item=>
-    '<li>'+escape(catalogById[item.study].title)+' · '+(existing[item.study]==='answers'?'результаты и разрешённые ответы':'только результаты')+'</li>').join('');
+    '<li>'+escape(catalogById[item.study].title)+' · '+escape(labels[existing[item.study]]??'')+
+      (projection?btn('Посмотреть опубликованный результат','close-preview:'+friendId+'|'+item.study,'bare'):'')+'</li>').join('');
   const title='Что '+person.display_name+' может видеть обо мне';
-  const markup='<p>Выбор «все обычные исследования» заменит индивидуальные настройки обычных направлений. Доступ можно выдать сразу для сохранённых результатов и заранее для будущих. Скачанные копии остаются у получателя.</p>'+
+  const markup='<p>Интимные результаты скрыты по умолчанию. Открытие всех обычных исследований не включает ответы, будущие публикации или материалы 18+ автоматически. Скачанные копии остаются у получателя.</p>'+
     (!same&&grant.profile_key?'<p><strong>Выбран другой личный профиль. Сохранение заменит доступ и снимет его с прежних публикаций.</strong></p>':'')+
-    '<label class="field">Установить для обычных исследований<select name="preset"><option value="selected">Выбрать направления ниже</option>'+
-    '<option value="answers">Все обычные исследования с ответами</option><option value="results">Все обычные исследования без ответов</option>'+
-    '<option value="closed">Закрыть весь профиль</option></select></label>'+
-    '<label class="option"><input type="checkbox" name="publish-new"'+(same&&grant.publish_new?' checked':'')+'> Автоматически публиковать новые завершённые исследования</label>'+
+    '<label class="field">Быстро изменить доступ<select name="preset"><option value="selected">Выбрать направления ниже</option>'+
+    '<option value="results">Открыть всё обычное для этого человека</option><option value="answers">Открыть всё обычное и показать мои ответы</option>'+
+    '<option value="closed">Скрыть всё от этого человека</option></select></label>'+
+    '<label class="option"><input type="checkbox" name="publish-new"'+(same&&grant.publish_new?' checked':'')+'> Автоматически делиться новыми результатами</label>'+
+    (projection?'<label class="option"><input type="checkbox" name="show-joint"'+(same&&grant.show_joint?' checked':'')+'> Разрешить совместные отчёты, если друг согласен и открыты сопоставимые материалы</label>':'')+
     '<label class="option"><input type="checkbox" name="publish-updates"'+(same&&grant.publish_updates?' checked':'')+'> Автоматически заменять результат при повторном прохождении</label>'+
     (profile?'<label class="option"><input type="checkbox" name="publish-existing"> Открыть уже завершённые обычные исследования по этим разрешениям</label>':'')+
     '<details class="panel"><summary>Разрешения по направлениям</summary>'+fields+'</details>'+
-    '<details class="panel"><summary>Что доступно этому человеку сейчас</summary>'+
+    '<details class="panel"><summary>Что этот человек видит сейчас</summary>'+
     (preview?'<ul>'+preview+'</ul>':'<p>Пока публикаций нет.</p>')+'</details>'+
     (inline?'<p role="alert"></p><button class="btn primary" type="submit">Сохранить доступ</button>':modalActions('Сохранить доступ'));
   const submit=async form=>{
@@ -4917,12 +5086,14 @@ async function closeAccess(friendId,inline=false) {
       for(const study of catalogStudies){
         if(preset==='closed')break;
         const mode=study.private||preset==='selected'?form.get('permission-'+study.id):preset;
-        if(['results','answers'].includes(mode))p_materials[study.id]=mode;
+        if(levels.includes(mode))p_materials[study.id]=mode;
       }
-      await cloudRpc('set_profile_access',{p_friend:friendId,p_profile:owner,p_revision:grant.revision,p_materials,
-        p_new:preset!=='closed'&&form.has('publish-new'),p_updates:preset!=='closed'&&form.has('publish-updates')});
+      await cloudRpc(projection?'set_profile_access_v2':'set_profile_access',{p_friend:friendId,p_profile:owner,p_revision:grant.revision,p_materials,
+        p_new:preset!=='closed'&&form.has('publish-new'),p_updates:preset!=='closed'&&form.has('publish-updates'),
+        ...(projection?{p_joint:preset!=='closed'&&form.has('show-joint')}:{})});
       let failed=0,published=0;
-      if(profile?.id===owner&&form.has('publish-existing')){
+      const publishExisting=preset!=='closed'&&(preset!=='selected'||form.has('publish-existing'));
+      if(profile?.id===owner&&publishExisting){
         for(const study of catalogStudies.filter(study=>!study.private&&p_materials[study.id])){
           const snapshot=closeSnapshot(study,catalogEntry(study));
           if(!snapshot)continue;
@@ -4934,7 +5105,7 @@ async function closeAccess(friendId,inline=false) {
         persist();
       }
       dialog.close();
-      say('Доступ сохранён.'+(form.has('publish-existing')?' Открыто исследований: '+published+'.':'')+
+      say('Доступ сохранён.'+(publishExisting?' Открыто исследований: '+published+'.':'')+
         (failed?' Не удалось обновить: '+failed+'.':''));
       if(closeReturn){
         const id=closeReturn;closeReturn=null;catalogOpen(id);
@@ -4972,6 +5143,18 @@ function closeNetworkAction(action,value) {
   const handle=fn=>fn.catch(error=>say(error.status===409?'Разрешения изменились. Открой настройки ещё раз.':error.message));
   if(action==='close-access'||action==='close-access-page'){handle(closeAccess(value,action==='close-access-page'));return;}
   if(action==='close-publish'){handle(closePublishManual(value));return;}
+  if(action==='close-preview'){
+    const [friend,id]=value.split('|');
+    const study=catalogById[id];
+    if(!study||!closePerson(friend))return;
+    handle(cloudRpc('preview_close_study',{p_friend:friend,p_study:id}).then(rows=>{
+      const packet=rows.find(item=>item.owner===online.member?.user_id);
+      if(!packet){say('У этого человека сейчас нет доступа к результату.');return;}
+      openModal('Так выглядит опубликованный результат',closePublishedReport(study,packet)+
+        (packet.show_answers?'<h3>Видимые ответы</h3>'+jealousyRenderRows(packet.answers):'')+modalActions('Закрыть'),async()=>dialog.close());
+    }));
+    return;
+  }
   if(action==='close-before'){
     closeReturn=catalogFocus;
     const friends=online.friends.filter(item=>item.accepted);
@@ -5020,8 +5203,8 @@ function accountView() {
     btn('Обновить список','cloud-refresh','bare')+'</section>';
   if(!online.config.researchEnabled) return intro+settings+authControls+friends+notice('<p>Облачное хранение исследований отключено. Аккаунт и дружба не передают ответы.</p>');
   const sync='<section class="panel"><h2>Зашифрованная синхронизация</h2><p>На другом телефоне войди в тот же аккаунт и открой копию тем же отдельным паролем. '+
-    'Загрузка заменяет открытое личное интервью и текущие личные ответы двух дополнительных исследований. Другие люди эту копию не видят. '+
-    'Чтобы обновления появились на другом устройстве, отправь копию здесь и открой её там.</p><div class="actions">'+
+    'После открытия копии изменения обычных исследований сохраняются автоматически, пока копия открыта. На новом устройстве её нужно открыть своим паролем. Интимные исследования остаются на устройстве без отдельного согласия.</p>'+
+    (resumeCloudStudy&&profile?btn('Продолжить с сохранённого вопроса','catalog-open:'+resumeCloudStudy,'primary'):'')+'<div class="actions">'+
     btn('Отправить копию','cloud-sync:save','primary')+btn('Открыть копию','cloud-sync:load')+
     btn('Удалить копию из облака','cloud-sync:delete','bare')+'</div><p id="sync-status" class="muted" role="status">'+escape(syncStatus)+'</p><div class="actions">'+
     (automaticSync?btn('Выключить автосохранение','cloud-auto-stop'):btn('Включить автосохранение','cloud-auto'))+
@@ -5053,16 +5236,29 @@ async function onlineAuth(form, mode) {
 function onlineSnapshot(local=false) {
   selectModuleOwner('echo');selectModuleOwner('jealousy');
   catalogCapture();
-  const snapshot={profile,echo,favorites:[...activeFavorites()],runs:collectionFor(savedRuns,[]),bookmarks:collectionFor(questionBookmarks,[]),jealousy:jealousyFlow.mode==='solo'?{context:jealousyFlow.context,answers:jealousyFlow.answers,index:jealousyFlow.index}:null};
+  const currentStudy=route==='catalog'&&catalogById[catalogFocus]&&!catalogById[catalogFocus].private?catalogFocus:resumeCloudStudy;
+  const snapshot={resumeStudy:currentStudy??null,profile,echo,favorites:[...activeFavorites()],runs:collectionFor(savedRuns,[]),bookmarks:collectionFor(questionBookmarks,[]),jealousy:jealousyFlow.mode==='solo'?{context:jealousyFlow.context,answers:jealousyFlow.answers,index:jealousyFlow.index}:null};
   return local?snapshot:scrubPrivateSnapshot(snapshot);
 }
-function onlineRestore(data,local=false) {
+function onlineRestore(data,local=false,restorePrivate=false) {
   const intimate=local?null:privateLocalState();
+  const archive=restorePrivate&&data.privateArchive?.owner===data.profile?.id?data.privateArchive:null;
   const nextProfile=data.profile?validateProfile(data.profile):null;
+  const restoredStudy=Object.hasOwn(catalogById,data.resumeStudy)&&!catalogById[data.resumeStudy].private?data.resumeStudy:null;
   if(intimate&&nextProfile?.id===intimate.owner){
     Object.assign(nextProfile.catalog.answers,intimate.answers);
     Object.assign(nextProfile.catalog.progress,intimate.progress);
     Object.assign(nextProfile.catalog.drafts??={},intimate.drafts);
+  }
+  if(archive&&nextProfile){
+    const privateIds=catalogStudies.filter(study=>study.private).map(study=>study.id);
+    const matching=id=>privateIds.some(study=>id.startsWith(study+'-'));
+    const validated=catalogValidate(archive);
+    for(const [id,value] of Object.entries(validated.answers))if(matching(id))nextProfile.catalog.answers[id]=value;
+    for(const id of privateIds){
+      if(validated.progress[id])nextProfile.catalog.progress[id]=validated.progress[id];
+      if(validated.drafts[id])nextProfile.catalog.drafts[id]=validated.drafts[id];
+    }
   }
   const nextEcho=data.echo;
   const nextJealousy=data.jealousy??nextProfile?.catalog?.personal.jealousy??null;
@@ -5073,6 +5269,7 @@ function onlineRestore(data,local=false) {
   if(nextJealousy!==null&&(!plain(nextJealousy)||!['romantic','close',null].includes(nextJealousy.context)||!plain(nextJealousy.answers))) throw new Error('Формат ответов не поддерживается.');
   const oldSlot=active;
   leaveProfile();
+  resumeCloudStudy=restoredStudy;
   if(oldSlot!==null) localWithdraw(oldSlot);
   if(nextProfile) {
     profile=nextProfile;active=oldSlot??0;questionId=profile.cursor??'';questionSection=profile.section;
@@ -5116,25 +5313,62 @@ function onlineSync(action) {
   const title={load:'Открыть облачную копию',save:'Отправить облачную копию',delete:'Удалить облачную копию'}[action];
   if(!title) return;
   const description={
-    load:'Открытые личные ответы будут заменены копией. Зашифрованные файлы и сохранённые локальные профили остаются доступны отдельно.',
+    load:'Можно открыть облачную копию или зашифрованный черновик этого браузера. После открытия автосохранение включится, если версии совпадают.',
     save:'Отдельный пароль шифрует ответы до отправки. Сохрани его, иначе открыть копию будет невозможно. Отправляется только открытый личный профиль, личный маршрут ревности и записи «Отголосков».',
     delete:'Копия будет удалена из аккаунта на всех устройствах. Уже открытые ответы и отправленные друзьям отчёты останутся на прежних местах.'
   }[action];
   const fields=action==='delete'?'':passwordField('Отдельный пароль копии',action==='save'?12:1,action==='save'?'new-password':'off');
-  openModal(title,'<p>'+description+'</p>'+fields+'<label class="option"><input type="checkbox" required> Подтверждаю действие</label>'+modalActions('Подтвердить'),async form=>{
+  const localChoice=action==='load'&&getDisk('deeper-pending-'+online.member.user_id)?
+    '<label class="option"><input type="checkbox" name="local-draft" checked> Продолжить с черновика этого браузера</label>':'';
+  const intimateChoice=action==='save'?privateSyncChoice('private-sync','Хранить интимные ответы 18+ в зашифрованной облачной копии'):
+    action==='load'?privateSyncChoice('private-sync','Открыть интимную часть и продолжить её зашифрованное сохранение'):'';
+  openModal(title,'<p>'+description+'</p>'+fields+localChoice+intimateChoice+'<label class="option"><input type="checkbox" required> Подтверждаю действие</label>'+modalActions('Подтвердить'),async form=>{
     if(action==='delete') {
       await cloudRequest('/rest/v1/research_snapshots?owner_id=eq.'+encodeURIComponent(online.member.user_id),{method:'DELETE'});
       online.version=null;
+      savedCloudAt=null;
+      putDisk('deeper-pending-'+online.member.user_id,null);
     } else {
-      const current=(await cloudRequest('/rest/v1/research_snapshots?select=version,data'))[0];
+      let current=null,reachable=navigator.onLine;
+      if(reachable){
+        try {
+          current=(await cloudRequest('/rest/v1/research_snapshots?select=version,saved_at,data'))[0];
+        } catch(error) {
+          if(action!=='load'||!form.has('local-draft')||(error.status&&error.status<500))throw error;
+          reachable=false;
+        }
+      }
+      if(!reachable&&action==='save')throw new Error('Для первой отправки нужно подключение к интернету.');
       if(action==='load') {
-        if(!current) throw new Error('В аккаунте нет сохранённой копии.');
-        onlineRestore(await unseal(JSON.stringify(current.data),form.get('password'),'sync'));
-        online.version=current.version;
+        const password=form.get('password');
+        const actor=online.member.user_id;
+        const draft=form.has('local-draft')?await unseal(getDisk('deeper-pending-'+actor),password,'pending-sync'):null;
+        let remote=null;
+        if(current&&(!draft||draft.version===current.version))remote=await unseal(JSON.stringify(current.data),password,'sync');
+        if(!remote&&!draft)throw new Error('Копия пока недоступна. Проверь подключение или выбери черновик.');
+        if(draft&&draft.actor!==actor)throw new Error('Этот черновик принадлежит другому аккаунту.');
+        const restored=draft?.data??remote;
+        const include=online.config.intimateBackup===true&&form.has('private-sync');
+        onlineRestore(restored,false,include);
+        online.version=draft?draft.version:current?.version??null;
+        if(!draft)putDisk('deeper-pending-'+actor,null);
+        savedCloudAt=current?.saved_at??null;
+        if(!reachable||!draft||draft.version===(current?.version??null)){
+          enableCloudAutosave(password,remote?canonicalSnapshot(remote):null,include,restored.privateArchive,!draft&&(!include||Boolean(restored.privateArchive)));
+        }else setSyncStatus('Открыт локальный черновик. Есть другая облачная версия. Скачай нужные ответы перед заменой.');
       } else {
         if(current&&online.version!==current.version) throw new Error('Сначала открой текущую облачную копию. Это защищает данные на другом устройстве от перезаписи.');
-        const encrypted=JSON.parse(await seal(onlineSnapshot(),form.get('password'),'sync'));
+        const password=form.get('password');
+        const snapshot=onlineSnapshot();
+        const include=online.config.intimateBackup===true&&form.has('private-sync');
+        const previous=current?await unseal(JSON.stringify(current.data),password,'sync'):null;
+        if(include&&previous?.privateArchive)throw new Error('Открой существующую интимную часть с отдельным согласием перед обновлением.');
+        const archive=include?privateLocalState():previous?.privateArchive;
+        if(archive&&archive.owner===snapshot.profile?.id)snapshot.privateArchive=archive;
+        const encrypted=JSON.parse(await seal(snapshot,password,'sync'));
         online.version=await cloudRpc('save_snapshot',{p_version:online.version??0,p_data:encrypted});
+        savedCloudAt=new Date().toISOString();
+        enableCloudAutosave(password,canonicalSnapshot(snapshot),include,snapshot.privateArchive);
       }
     }
     dialog.close();
@@ -5474,6 +5708,7 @@ function diskKey(password) {
 }
 function persist() {
   catalogCapture();
+  queueCloudSave();
   if (!profile || !diskEnabled) return Promise.resolve(true);
   const snapshot = structuredClone(profile), password=storagePassword, slot=active;
   const key=diskKey(password);
@@ -5508,6 +5743,7 @@ function updateProfile() {
   return persist();
 }
 function leaveProfile() {
+  resumeCloudStudy=null;
   active=null;profile=null;profileDiskKey=null;storagePassword='';diskEnabled=false;questionId='';questionSection=null;
 }
 async function lockWith(password, action) {
@@ -5579,6 +5815,7 @@ function go(next, keepFocus=false) {
   if(next==='echo'||next==='jealousy') selectModuleOwner(next);
   if(['catalog','my-research','portrait','world','insights','share'].includes(next)) {selectModuleOwner('echo');selectModuleOwner('jealousy');}
   if(next==='close-people')Object.assign(closeNetwork,{friend:null,study:null,tab:'result'});
+  if((route==='catalog'||next==='catalog')&&catalogById[catalogFocus]&&!catalogById[catalogFocus].private)resumeCloudStudy=catalogFocus;
   route=next;phoneMenu=false;render();
   closeRouteLifecycle(next);
   if(next==='account'||next==='catalog'||next==='close-people')queueMicrotask(flushClosePublications);
@@ -6246,7 +6483,9 @@ document.addEventListener('click',event=>{
   }
 });
 window.addEventListener('beforeunload',event=>{
-  if(pendingSaves||(profile&&!diskEnabled&&Object.keys(profile.answers).length)){
+  const cloudPending=automaticSync&&automaticSync.owner===syncScope()&&
+    ![automaticSync.saved,automaticSync.recovered].includes(serializedSnapshot());
+  if(cloudPending||pendingSaves||(profile&&!diskEnabled&&!automaticSync&&Object.keys(profile.answers).length)){
     event.preventDefault();event.returnValue='';
   }
 });
