@@ -141,7 +141,7 @@ with sync_playwright() as pw:
         assert not a.locator('.score-evidence').first.get_attribute('open')
         check=a.evaluate('''id=>personalScoring(catalogById[id]).distributions.filter(g=>g.title!=='Выборы в жизненных ситуациях').map(g=>scoreUsesBars(g))
         ''',study)
-        assert a.locator('.score-bars').count()==check.count(True),study
+        assert a.locator('.score-bars:not(.score-axis-bars)').count()==check.count(True),study
         arcs=a.locator('.score-donut svg').evaluate_all("""svgs=>svgs.map(svg=>Array.from(svg.querySelectorAll('circle'),
             arc=>Number(arc.dataset.share)).reduce((x,y)=>x+y,0))""")
         assert len(arcs)==check.count(False) and all(abs(n-100)<.0001 for n in arcs),(study,arcs)

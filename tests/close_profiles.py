@@ -40,7 +40,7 @@ def access(page,name,mode,updates=True):
     if mode=='closed':
         box.locator('[name=preset]').select_option('closed')
     else:
-        box.locator('summary').click()
+        box.get_by_text('Разрешения по направлениям',exact=True).click()
         box.locator('[name=permission-personality]').select_option(mode)
         box.locator('[name=publish-new]').check()
         box.locator('[name=publish-updates]').set_checked(updates)
@@ -112,6 +112,14 @@ with sync_playwright() as pw:
     assert any(answer=='Пропущено' for _,answer in old_b['answers'])
     assert not old_c['show_answers'] and old_c['answers']==[]
     assert read(d,aid)==[]
+    connect(a,d)
+    assert a.evaluate("id=>cloudRpc('profile_access',{p_friend:id})",did)['materials']=={}
+    assert read(d,aid)==[]
+    open_other(a,'Учебный Б')
+    button(a,'Настроить мой доступ для этого человека').click()
+    expect(a.locator('#close-access-form')).to_be_visible()
+    a.locator('#close-access-form').get_by_text('Что доступно этому человеку сейчас').click()
+    expect(a.locator('#close-access-form')).to_contain_text('результаты и разрешённые ответы')
     assert read(b,aid,'intimacy')==[]
     open_other(b,'Учебный А')
     b.locator('#main').screenshot(path=OUT/'friend-profile.png')
@@ -130,7 +138,7 @@ with sync_playwright() as pw:
     expect(a.locator('.score-paired').first).to_be_visible()
     a.locator('#main').screenshot(path=OUT/'pair-charts.png')
     nav(a,'close-people')
-    expect(a.locator('.close-person')).to_have_count(2)
+    expect(a.locator('.close-person')).to_have_count(3)
     a.locator('#main').screenshot(path=OUT/'close-people.png')
 
     unavailable='**/rest/v1/rpc/list_friends'
