@@ -186,6 +186,16 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 .close-person{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:1rem;align-items:start}
 .close-person .avatar{width:3rem;height:3rem}.close-person h2{margin:0;overflow-wrap:anywhere}
 .close-tabs{margin:1rem 0}.close-tabs .btn{min-height:44px}
+ .intimate-comparison ul{list-style:none;padding:0;display:grid;gap:.8rem;margin:1rem 0}
+.intimate-comparison li{padding:.75rem;border-radius:.75rem;background:var(--card);min-width:0}
+.intimate-comparison li>span{display:block;color:var(--muted);font-size:.875rem}
+.intimate-legend{display:flex;flex-wrap:wrap;gap:1rem;font-weight:650}
+.intimate-legend span:before{content:'';display:inline-block;width:.8rem;height:.8rem;border-radius:3px;margin-right:.45rem;background:#58b8f4}
+.intimate-legend span+span:before{background:#f18ebe}
+.intimate-bars{display:grid;gap:.35rem;margin-top:.5rem}
+.intimate-bars i{height:.55rem;border-radius:999px;background:#58b8f4}
+.intimate-bars i+i{background:#f18ebe}
+@media print{.intimate-comparison li{break-inside:avoid}.intimate-comparison{break-inside:auto!important}.intimate-bars,.intimate-legend{print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -2523,7 +2533,8 @@ function scoringSources(study) {
   const trust=study.id==='attachment'?['Rempel, Holmes & Zanna (1985). Trust in Close Relationships','10.1037/0022-3514.49.1.95',
     'Оригинальная работа различает предсказуемость, надёжность и веру в партнёра. В приложении оцениваются только указанные ситуации.']:null;
   const reference=interpretationReferences[study.id];
-  return catalogSourceLinks(study)+(reference?'<p>'+link('https://doi.org/'+reference[0],reference[1])+'</p><p>'+escape(reference[2])+'</p>':'')+[extra,trust].filter(Boolean).map(([title,doi,summary])=>
+  const intimate=study.private?intimateSources.map(([title,url,note])=>'<p>'+link(url,title)+'</p><p>'+escape(note)+'</p>').join(''):'';
+  return catalogSourceLinks(study)+intimate+(reference?'<p>'+link('https://doi.org/'+reference[0],reference[1])+'</p><p>'+escape(reference[2])+'</p>':'')+[extra,trust].filter(Boolean).map(([title,doi,summary])=>
     '<p>'+link('https://doi.org/'+doi,title)+'</p><p>'+escape(summary)+'</p>').join('');
 }
 function scoreCards(result,insight) {
@@ -2550,7 +2561,7 @@ function scoringScreen(result,interactive=true) {
   return '<article class="score-report score-layout"><header class="score-hero"><h2>Личный отчёт</h2><p class="score-study">'+escape(result.study.title)+
     '</p><p class="score-headline">'+escape(insight.main)+'</p><p class="score-summary">'+escape(insight.summary)+'</p>'+
     (catalogEntry(result.study).completed?'':'<p class="muted">Предварительный результат</p>')+'</header>'+
-    scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+interpretationDepth(result,insight)+
+    scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+interpretationDepth(result,insight)+intimateMain(result)+
     (interactive?'<details class="panel score-evidence"><summary>Почему получился такой вывод</summary>'+scoreEvidence(result)+
       scoreHistory(result)+'</details>':'')+
     '<section class="panel score-sources"><h3>Научные источники</h3>'+scoringSources(result.study)+
@@ -2594,11 +2605,13 @@ function validScoreGroup(data) {
 function scoreSections(result,parts) {
   const {study}=result;
   const insight=scoreInsight(result);
-  if(!insight.scored.length&&!result.distributions.length)return [];
+  const intimate=study.private&&parts?intimateDataset(study):null;
+  if(!insight.scored.length&&!result.distributions.length&&!intimate)return [];
   const sections=[];
   const add=(part,section)=>{
     if(!parts||parts.has(part))sections.push({rows:[],kind:'summary',...section});
   };
+  if(intimate)intimateInterpretation(intimate).forEach(([title,note],index)=>add('intimate-'+index,{title,note}));
   add('headline',{title:'Главная характеристика',note:insight.main});
   add('outline',{title:'Краткое резюме',note:insight.summary});
   for(const metric of insight.scored) {
@@ -2631,6 +2644,8 @@ function scoreExportParts(result) {
   const section=key=>scoreSections(result,new Set([key]))[0];
   const known=['headline','outline',...result.metrics.filter(m=>m.stats).map(m=>'metric-'+m.id),
     ...result.distributions.map(g=>'chart-'+g.id),'conclusion','resources','sources'];
+  const extra=result.study.private?intimateDataset(result.study):null;
+  if(extra)known.push(...intimateInterpretation(extra).map((_,index)=>'intimate-'+index));
   return known.flatMap(key=>{
     const item=section(key);
     return item?[[key,item.title]]:[];
@@ -2730,7 +2745,7 @@ async function downloadScoreImage(title,sections,format,shape) {
   return true;
 }
 
-function scoreRadar(axes,second=false) {
+function scoreRadar(axes,second=false,caption=null) {
   if(axes.length<3)return '';
   const point=(i,r)=>{
     const angle=Math.PI*2*i/axes.length-Math.PI/2;
@@ -2738,7 +2753,7 @@ function scoreRadar(axes,second=false) {
   };
   const path=values=>values.map((value,i)=>point(i,100*(value-axes[i].min)/(axes[i].max-axes[i].min)).join(',')).join(' ');
   return '<figure class="score-figure"><figcaption><strong>Лепестковая диаграмма</strong><p>'+
-    (second?'Общие вопросы и одинаковые границы по каждой оси. Сплошная линия — ты, пунктир — друг.':'Положение ответа в диапазоне каждого показателя. Оси показывают отдельные темы.')+
+    (caption??(second?'Общие вопросы и одинаковые границы по каждой оси. Сплошная линия — ты, пунктир — друг.':'Положение ответа в диапазоне каждого показателя. Оси показывают отдельные темы.'))+
     '</p></figcaption><svg class="answer-radar" viewBox="0 0 264 264" role="img" aria-label="Лепестковая диаграмма">'+
     [25,50,75,100].map(level=>'<polygon points="'+axes.map((_,i)=>point(i,level).join(',')).join(' ')+
       '" stroke="#90A3BE" stroke-opacity=".6" fill="none"/>').join('')+
@@ -2872,6 +2887,375 @@ function scorePortrait(finished,print=false) {
       btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare'))+'</details>').join('')+'</div>';
 }
 
+// Stable ids keep older stored answers readable. The new bank is deep-mode only.
+const intimatePeriods = [
+  ['desire','Желание','Насколько заметным для тебя было собственное сексуальное желание?'],
+  ['motivation','Собственная мотивация','Насколько часто инициатива исходила из твоего собственного желания?'],
+  ['pleasure','Телесное удовольствие','Насколько заметным было телесное удовольствие, когда близость была желанной?'],
+  ['satisfaction','Эмоциональная удовлетворённость','Насколько ты чувствовал(а) удовлетворение от эмоционального контакта во время и после близости?'],
+  ['trust','Доверие','Насколько уверенно можно было рассчитывать, что близкий человек прислушается к твоим словам?'],
+  ['safety','Безопасность','Насколько безопасно было остановиться или изменить решение?'],
+  ['expression','Свобода говорить о желаниях','Насколько свободно ты мог(ла) сказать, чего хочется и чего не хочется?'],
+  ['initiative','Комфорт инициативы','Насколько удобно тебе было первым человеком предложить близость?'],
+  ['refusal','Комфорт отказа','Насколько спокойно тебе удавалось отказаться без необходимости оправдываться?'],
+  ['body','Комфорт по отношению к телу','Насколько комфортно тебе было ощущать своё тело в этот момент?'],
+  ['tender','Потребность в нежности','Насколько важной для тебя была нежность независимо от того, была ли сексуальная близость?'],
+  ['after','Эмоциональный комфорт после близости','Насколько часто после близости оставалось ощущение эмоционального комфорта?'],
+  ['meaning','Значение секса для отношений','Насколько значимой частью отношений для тебя была сексуальная близость?']
+];
+const intimateAnchors=['Совсем нет','Скорее мало','Умеренно','Заметно','Очень заметно'];
+const intimateNA=['Не было такого опыта','Не применимо','Не помню','Не хочу отвечать'];
+const intimateFrequency=['Никогда','Редко','Иногда','Часто','Почти каждый раз'];
+const intimateMotives=['Телесное удовольствие','Эмоционально сблизиться','Выразить любовь','Нежность','Любопытство','Расслабиться',
+  'Почувствовать себя желанным человеком','Получить подтверждение значимости','Разделить переживание',
+  'Инициировать из собственного желания','Порадовать другого по своему выбору','Давление или чувство обязательства'];
+const intimateFields={
+  past:['Был ли у тебя интимный опыт в более ранний жизненный период, который ты хочешь учитывать?',['Да','Нет такого опыта','Пока не хочу учитывать этот период']],
+  now:['Есть ли нынешний или недавний интимный опыт, который тебе подходит взять за основу?',['Да','Нет такого опыта','Пока не хочу учитывать этот период']],
+  comparePeriods:['Хочешь оценить оба периода по одинаковым шкалам?',['Да, хочу сравнить','Оставлю эту часть без сравнения']],
+  recall:['Появляются ли рядом с нынешней близостью воспоминания или ассоциации с прошлым опытом?',['Не замечаю','Иногда или чаще','Не уверен(а)']],
+  spontaneous:['Как часто воспоминание возникает само, когда ты его не ищешь?','frequency'],
+  deliberate:['Как часто тебе хочется намеренно вернуться к воспоминанию?','frequency'],
+  cue:['Какие сигналы ты замечал(а) рядом с появлением ассоциации?',['Прикосновение или жест','Слова или голос','Запах, звук или музыка','Место или обстоятельства','Настроение или телесное состояние','Ясного сигнала не было'],'multi'],
+  timing:['Когда воспоминание появлялось?',['До близости','Во время','После','В другое время'],'multi'],
+  length:['Как долго оно обычно удерживало внимание?',['Мгновение','Несколько минут','Заметную часть общения','Иногда сохранялось или возвращалось позже']],
+  redirect:['Насколько легко тебе возвращаться вниманием к настоящему, если хочется?','scale'],
+  intensity:['Насколько сильный эмоциональный отклик обычно вызывает такое воспоминание?','scale'],
+  tone:['Какие оттенки тебе знакомы?',['Тёплый или приятный','Нейтральный','Неприятный','Смешанный','Оттенок меняется от случая к случаю'],'multi'],
+  relive:['Когда воспоминание яркое, чем оно ощущается?',['Я ясно помню, что это прошлое','Иногда реакция тела или эмоции ощущаются очень живо','Бывает субъективное ощущение, будто прежнее событие снова происходит','По-разному']],
+  interference:['Насколько воспоминание может мешать получать удовольствие от того, что происходит сейчас?','scale'],
+  frequency:['Как часто ты замечаешь сравнение прошлого опыта с нынешней близостью?','frequency'],
+  comparisonMode:['Как обычно начинается сравнение?',['Возникает само','Я сознательно сравниваю, чтобы понять выбор','Оба варианта']],
+  target:['Что чаще оказывается в центре сравнения?',['Другие люди и их поведение','Мои ощущения и потребности в разные периоды','И люди, и мой меняющийся опыт']],
+  dimensions:['Какие стороны опыта чаще сравниваются?',['Телесные ощущения','Телесное удовольствие','Эмоциональная близость','Доверие','Безопасность','Инициатива','Нежность','Взаимопонимание','Свобода говорить о желаниях'],'multi'],
+  comparisonTone:['Что ты обычно чувствуешь по поводу сравнения?',['Интерес или ясность','Сожаление или грусть','Напряжение или неловкость','Спокойствие','Смешанные чувства'],'multi'],
+  comparisonImpact:['Насколько сравнение сказывается на твоей нынешней удовлетворённости?','scale'],
+  habits:['Что из прежнего опыта заметно в привычных реакциях сегодня?',['Жесты или слова нежности','Способ предложить близость','Ожидания отклика','Правила общения или отказа','Телесная реакция на знакомое обстоятельство','Не замечаю устойчивой привычки'],'multi'],
+  pastFeeling:['Какие чувства ты отмечаешь, думая о прежнем опыте?',['Благодарность','Ностальгия','Сожаление','Неприятный отклик','Ровное отношение'],'multi'],
+  nostalgia:['Насколько выражено тёплое, возможно с оттенком грусти, чувство по отношению к прошлому опыту?','scale'],
+  repeat:['Если что-то хочется вернуть, к чему относится это желание?',['К ощущениям или состоянию','К способу общения или виду нежности','К контакту с конкретным человеком','К нескольким сторонам опыта','Ничего возвращать не хочется']],
+  closure:['Как ты сейчас воспринимаешь тот этап?',['Как завершённый этап','Как тему, к которой иногда хочется возвращаться','Пока трудно определиться']],
+  talkPast:['Насколько комфортно говорить о влиянии прошлого на настоящее без подробностей?','scale'],
+  expectations:['Насколько прошлый опыт заметен в твоих нынешних ожиданиях от близости?','scale'],
+  present:['Насколько легко замечать ощущения и происходящее здесь и сейчас?','scale'],
+  uniqueness:['Насколько нынешняя близость ощущается самостоятельным опытом со своими смыслами?','scale'],
+  novelty:['Что стало особенно ценным или появилось впервые в нынешнем опыте?',['Своя форма нежности','Доверие и право остановиться','Чувство эмоциональной связи','Свобода проявлять инициативу','Новые совместные воспоминания','Здесь пока трудно выделить что-то одно'],'multi'],
+  emotional:['Насколько важна для тебя эмоциональная сторона сексуальной близости сейчас?','scale'],
+  motivesPast:['Какие мотивы ты отмечал(а) в прежний период? Выбери подходящие.',intimateMotives,'multi'],
+  motivesNow:['Какие мотивы ты отмечаешь в нынешней близости? Выбери подходящие.',intimateMotives,'multi'],
+  pressure:['Насколько легко заметить чувство обязательства и отделить его от собственного желания?','scale']
+};
+const intimateBank={
+ 'intimate-history':[
+  'past','now','recall','spontaneous','deliberate','cue','timing','length','redirect','intensity','tone','relive','interference',
+  'frequency','comparisonMode','target','dimensions','comparisonTone','comparisonImpact','habits','pastFeeling','nostalgia','repeat',
+  'closure','talkPast','expectations','uniqueness','novelty','motivesPast','motivesNow','comparePeriods'],
+ intimacy:['now','present','emotional','motivesNow','pressure']
+};
+const intimateRecallDetails=new Set(['spontaneous','deliberate','cue','timing','length','redirect','intensity','tone','relive','interference']);
+const intimateCompareDetails=new Set(['comparisonMode','target','dimensions','comparisonTone','comparisonImpact']);
+const intimatePastFields=new Set(['habits','pastFeeling','nostalgia','repeat','closure','talkPast','expectations','motivesPast']);
+const intimateNowFields=new Set(['present','emotional','motivesNow','pressure','uniqueness','novelty']);
+function intimateQuestions(study,adaptive=true){
+  const fields=intimateBank[study.id];
+  if(!fields)return [];
+  const make=(key,prompt,labels,kind='choice',missing=intimateNA)=>({id:study.id+'-v2-'+key,key,
+    prompt, options:[...labels,...missing], maxSubstantive:labels.length, kind, store:'catalog', intimate:true});
+  const get=key=>catalogState().answers[study.id+'-v2-'+key];
+  const past=!adaptive||get('past')===0, now=!adaptive||get('now')===0;
+  const periodQuestions=adaptive&&!(past&&now&&get('comparePeriods')===0)?[]:['before','current'].flatMap(period=>
+    intimatePeriods.map(([key,,prompt])=>make(period+'-'+key,(period==='before'?'Ранее':'Сейчас')+'. '+prompt,intimateAnchors)));
+  const selected=fields.filter(key=>{
+    if(key==='past'||key==='now')return true;
+    if(intimateRecallDetails.has(key))return past&&now&&(!adaptive||get('recall')===1);
+    if(intimateCompareDetails.has(key))return past&&now&&(!adaptive||[1,2,3,4].includes(get('frequency')));
+    if(intimatePastFields.has(key))return past;
+    if(intimateNowFields.has(key))return now;
+    return past&&now;
+  });
+  return [...selected.map(key=>{
+    const [prompt,labels,kind]=intimateFields[key];
+    return make(key,prompt,labels==='scale'?intimateAnchors:labels==='frequency'?intimateFrequency:labels,kind,
+      ['now','past','comparePeriods'].includes(key)?['Не хочу отвечать']:intimateNA);
+  }),...(study.id==='intimate-history'?periodQuestions:[])];
+}
+function intimateKnown(q) {
+  const raw=catalogGet(q);
+  if(q.kind==='multi')return Array.isArray(raw)&&raw.length&&raw.every(i=>i<q.maxSubstantive)?raw:null;
+  return Number.isInteger(raw)&&raw>=0&&raw<q.maxSubstantive?raw:null;
+}
+function intimateDataset(study) {
+  if(!intimateBank[study.id]||!adultUnlocked())return null;
+  const questions=intimateQuestions(study);
+  if(!questions.some(catalogAnswered))return null;
+  const ids=new Map(questions.map(q=>[q.key,q]));
+  const known=Object.fromEntries(questions.map(q=>[q.key,intimateKnown(q)]));
+  const pairs=intimatePeriods.flatMap(([key,label])=>{
+    const past=known['before-'+key], now=known['current-'+key];
+    return Number.isInteger(past)&&Number.isInteger(now)?[{key,label,past:past+1,now:now+1,difference:now-past}]:[];
+  });
+  return {known,pairs,ids};
+}
+
+const intimateMeasures=[
+ ['spontaneous','Частота непроизвольных воспоминаний',intimateFrequency],['intensity','Эмоциональная сила воспоминаний',intimateAnchors],
+ ['frequency','Частота сравнений',intimateFrequency],['nostalgia','Выраженность ностальгии',intimateAnchors],
+ ['expectations','Влияние прежнего опыта на ожидания',intimateAnchors],['present','Присутствие в настоящем',intimateAnchors],
+ ['uniqueness','Уникальность нынешнего опыта',intimateAnchors],['talkPast','Комфорт обсуждения прошлого',intimateAnchors],
+ ['emotional','Значимость эмоциональной стороны',intimateAnchors],['pressure','Различение давления и желания',intimateAnchors]
+];
+function intimateNamed(d,key){
+  const q=d.ids.get(key),v=d.known[key];
+  return Array.isArray(v)?v.map(i=>q.options[i]):Number.isInteger(v)?[q.options[v]]:[];
+}
+function intimateInterpretation(d){
+  const k=d.known, sections=[];
+  const add=(title,text)=>sections.push([title,text]);
+  const pair=key=>d.pairs.find(item=>item.key===key);
+  const known=value=>Number.isInteger(value);
+  const present=k.now===0, past=k.past===0;
+  add('Общая характеристика опыта',present?
+    'В качестве основы выбран нынешний или недавний период. Отдельно можно читать, что помогает ощущать связь, что делает близость добровольной и как меняются потребности. Эти стороны могут иметь разную выраженность. Полезно удерживать собственный критерий комфорта и помнить, что потребность в сексе может меняться с состоянием, отношениями и этапом жизни.':
+    'Для нынешнего периода нет выбранной основы. Описание следует читать как размышление о значимости близости и границах. Переживания, связанные с конкретным эпизодом, остаются открытым вопросом. Потребность начать или продолжать интимный опыт не следует из результата.');
+  if(k.past===1)add('История опыта',
+    'Сравнение с прежним интимным опытом пропущено по твоему выбору «нет такого опыта». Для размышления о близости уже можно определить, какой темп подходит сегодня, как хочется говорить об интересе и что помогает почувствовать свободу отказаться. Можно сформулировать эти вещи заранее и пересматривать по мере появления нового опыта.');
+  if(past)add('Как прежний опыт входит в настоящее',known(k.expectations)&&k.expectations>=3?
+    'Прежние ситуации заметно участвуют в том, что сейчас воспринимается как ожидаемое. Это может помогать быстрее понимать знакомую обстановку. В изменившихся отношениях имеет смысл отдельно проверять, относится ли ожидание к прежней договорённости или оно уже появилось здесь. Бывает полезно назвать подходящий формат разговора или отклика вместо того, чтобы ждать, что другой человек узнает его сам.':
+    'Прежний этап полезно рассматривать в его собственных условиях: кто принимал решения, какой темп был удобен, как можно было говорить о желаниях. Привычный жест может приносить тепло, а потребность, ради которой он использовался, со временем меняться. Если уверенность в связи прошлого с нынешним невелика, сравни конкретные условия или оставь вывод открытым.');
+  if(k.recall===0)add('Воспоминания рядом с нынешней близостью',
+    'Актуальные ассоциации в выбранной обстановке не отмечены, поэтому уточнения о них пропущены. Такой ответ описывает этот период. При смене контекста могут стать заметнее другие ощущения или мысли. Обсуждать прежний опыт имеет смысл тогда, когда это помогает понять сегодняшние потребности и остаётся добровольным.');
+  if(k.recall===1){
+    const frequent=known(k.spontaneous)&&k.spontaneous>=3;
+    const disruptive=known(k.interference)&&k.interference>=3;
+    const cue=intimateNamed(d,'cue');
+    const timing=intimateNamed(d,'timing');
+    add('Непроизвольные воспоминания и ассоциации',(frequent?
+      'Воспоминания нередко возникают без намерения к ним возвращаться. ':
+      known(k.spontaneous)?'Повторяющееся непроизвольное вспоминание не выглядит ведущим по выбранной частоте. ':
+      'Частота непроизвольных воспоминаний осталась неопределённой. ')+
+      (cue.length?'Среди замеченных условий есть '+cue.map(text=>text.toLocaleLowerCase('ru')).join(', ')+'. ':'')+
+      (timing.length?'Отмеченные моменты и условия полезно читать вместе: у воспоминания может быть повод, но совпадение во времени само по себе не устанавливает причину. ':
+      'Привычный сигнал и внезапное воспоминание могут совпасть даже без намерения сравнивать людей. ')+
+      'Полезно различать появление образа, его эмоциональный оттенок и следующий выбор. Сильное или частое воспоминание само по себе не устанавливает отношения к человеку из прошлого.');
+    add('Яркость и возвращение к настоящему',(k.relive===2?
+      'Отмечено субъективное ощущение повторного переживания. По анкете его нельзя классифицировать; важнее собственное самочувствие и возможность остановиться. ':
+      k.relive===1?'Телесный или эмоциональный отклик может быть очень живым. Смысл такой реакции полезно оценивать по обстановке. ':
+      'Обычное воспоминание может быть ярким, а внимание при этом возвращается к текущему разговору или ощущениям. ')+
+      (disruptive?'Иногда ассоциация существенно вмешивается в удовольствие. Можно выбрать паузу, обозначить, что сейчас подходит, и решать вопрос о продолжении отдельно. ':
+      'Отдельно оцени степень вмешательства. Даже заметная ассоциация может сосуществовать с удовольствием от настоящего. ')+
+      'Для восстановления контакта можно назвать текущую обстановку, проверить самочувствие или попросить время. Подробности историй рассказывать для этого необязательно.');
+  }
+  if(k.frequency===0)add('Сравнения',
+    'Сравнения в выбранном контексте не отмечены. В повседневных разговорах можно опираться на текущий комфорт, а изменения обсуждать через собственные предпочтения. Сопоставление людей для такого разговора необязательно. Слова о том, что сейчас важно, обычно точнее описывают потребность, чем оценка двух разных ситуаций.');
+  if(known(k.frequency)&&k.frequency>0){
+    const focus=[
+      'В центре сравнений чаще находятся люди или их поведение. Полезно уточнить, какое действие действительно имеет значение сейчас.',
+      'В центре чаще оказывается собственный опыт, меняющиеся желания и ощущения. Так можно замечать изменения без оценки людей.',
+      'В сравнении могут смешиваться поведение людей и твои собственные изменения. Разделить их помогает вопрос о том, что зависит от нынешних условий.'
+    ][k.target]??'Предмет сравнения остался открытым. При желании можно уточнить, насколько оно касается собственных изменений и насколько — поведения людей.';
+    add('Сравнение людей и периодов',focus+' '+(k.frequency>=3?
+      'Сравнение отмечается часто, поэтому полезно проверить, какую функцию оно выполняет: даёт ясность, усиливает тревогу или подсказывает невысказанную просьбу. ':
+      'Эпизодическое сравнение может подсказать, какие качества общения стали важны. ')+
+      (known(k.comparisonImpact)&&k.comparisonImpact>=3?
+        'По твоим ответам сравнение заметно сказывается на удовлетворённости. Можно перевести его в проверяемый вопрос о сегодняшнем общении или свободе выбора.':
+        'Частота сравнений и их влияние на удовлетворённость описывают разные вещи. Учитывай настроение, обстановку и свободу выбора в обоих периодах.'));
+  }
+  if(past&&([k.nostalgia,k.repeat,k.closure,k.talkPast].some(known)||intimateNamed(d,'pastFeeling').length)){
+    const feeling=[
+      'Желание вернуться к ощущению даёт повод назвать, какой элемент опыта был ценен и доступен ли он сейчас в другой форме.',
+      'Желание сохранить форму общения или нежности можно рассматривать как предпочтение, которое обсуждается заново.',
+      'Прямо отмечено желание контакта с человеком из прошлого. Связанные с этим чувства и решения остаются твоей темой для отдельного размышления.',
+      'Важными могут оставаться несколько сторон прошлого опыта. Попробуй разделить человека, ситуацию и то, что хочется почувствовать снова.',
+      'Потребность что-то возвращать не отмечена. Смысл прежнего опыта может оставаться важным и без планов его повторять.'
+    ][k.repeat]??'Желание повторять какие-либо стороны прежнего опыта осталось неопределённым.';
+    add('Эмоциональное отношение к прошлому',(known(k.nostalgia)&&k.nostalgia>=3?
+      'Тёплый отклик на прошлое заметен. В ностальгии могут соединяться благодарность, грусть и ценность времени или состояния. ':
+      'В отношении к прежнему этапу полезно разделять благодарность, неприятные ассоциации, сожаление и ощущение завершённости. Несколько оттенков могут относиться к разным эпизодам. ')+
+      feeling+' Назвать ценное в опыте можно без выводов о сохранившейся любви и без необходимости кому-либо рассказывать подробности.');
+  }
+  if(d.pairs.length){
+    const directional=d.pairs.filter(p=>p.difference).sort((a,b)=>Math.abs(b.difference)-Math.abs(a.difference));
+    const largest=directional[0];
+    add('Что изменилось между периодами',(largest?'Одно из наиболее заметных различий в ответах относится к теме «'+largest.label+'». В нынешнем периоде она описана как '+(largest.difference>0?'более':'менее')+' выраженная. ':
+      'Во всех сопоставимых ответах выбраны одинаковые уровни. ')+
+      'Сопоставление относится к двум выбранным периодам и зависит от точности воспоминаний. Условия могли отличаться по стрессу, здоровью, отношениям и свободе выбора. Удовольствие, нежность, настроение после контакта и желание полезно рассматривать по отдельности. Изменение одной стороны может сосуществовать с устойчивостью другой.');
+    const safety=[pair('safety'),pair('trust'),pair('refusal')].filter(Boolean);
+    if(safety.length)add('Доверие, безопасность и границы',
+      (safety.some(p=>p.now>p.past)?'По крайней мере в одной из сопоставимых сторон доверия, безопасности и отказа нынешний ответ выше. ':'Важные для безопасности стороны стоит читать по отдельности. ')+
+      'Уверенность в отклике, право остановиться и комфорт сказать «нет» относятся к разным условиям. В разговоре можно сначала договориться о том, как каждый обозначает паузу и что будет уважительным откликом. Возможность передумать сохраняется по ходу общения. Договорённость о паузе полезна и тогда, когда человек ещё не понимает, чего хочет.');
+  }
+  const old=intimateNamed(d,'motivesPast'), current=intimateNamed(d,'motivesNow');
+  if(old.length||current.length)add('Мотивы и значение секса',
+    (old.length&&current.length?
+      'В обоих периодах отмечены мотивы. Повторяющиеся варианты помогают увидеть, что могло сохраниться, а появившиеся или исчезнувшие — какие стороны стали заметнее. ':
+      'Мотивы отмечены в одном из периодов, поэтому сопоставление их состава ограничено. ')+
+    'Телесное удовольствие, тепло, расслабление и желание разделить опыт могут соседствовать. Желание порадовать другого может быть свободным выбором, который можно пересмотреть. Если иногда ощущается обязательство, полезно заранее определить, как отложить предложение без негативной реакции. Поддержка и подтверждение значимости могут быть доступны и вне интимной близости.');
+  if(present)add('Настоящий опыт и потребности',(known(k.uniqueness)&&k.uniqueness>=3?
+    'Нынешний опыт ощущается самостоятельным. Похожие привычки могут сохраняться, а доверие, темп и общие смыслы выстраиваются в сегодняшних отношениях. ':
+    'Нынешняя близость может получать собственный смысл через новые договорённости, совместные привычки или комфортное общение. ') +
+    'Присутствие в настоящем проявляется по-разному. Иногда помогает тишина, иногда ясное приглашение или проверка согласия. Можно отдельно назвать, какие формы нежности помогают чувствовать связь, а какие слова и условия помогают свободно выбирать. Менять предпочтения и пересматривать договорённости допустимо.');
+  if(old.length&&current.length){
+    const added=current.filter(item=>!old.includes(item));
+    const retained=current.filter(item=>old.includes(item));
+    const left=old.filter(item=>!current.includes(item));
+    add('Как поменялся отмеченный набор мотивов',
+      (retained.length?'Сохранены общие мотивы: '+retained.map(x=>x.toLocaleLowerCase('ru')).join(', ')+'. ':'Общих отмеченных мотивов в этих ответах нет. ')+
+      (added.length?'Только в нынешнем периоде отмечено: '+added.map(x=>x.toLocaleLowerCase('ru')).join(', ')+'. ':'')+
+      (left.length?'Только в прежнем периоде отмечено: '+left.map(x=>x.toLocaleLowerCase('ru')).join(', ')+'. ':'')+
+      'Выборы показывают, что сейчас проще выделить в каждом периоде. У каждого мотива могут быть разные обстоятельства и вес. Полезно поговорить о том, что изменилось в условиях, а не превращать список в требования.');
+  }
+  if(known(k.spontaneous)&&k.spontaneous>=3&&pair('satisfaction')?.now>=4&&known(k.frequency)&&k.frequency<=1)
+    add('Сочетание, которое важно сохранить','Частые непроизвольные воспоминания сочетаются с высокой отмеченной удовлетворённостью настоящим и редкими сравнениями. Здесь полезно разделить появление воспоминания, комфорт сегодня и оценку отношений. Можно работать с неудобным контекстом, сохраняя внимание к тому, что уже подходит.');
+  add('Ресурсы, возможные сложности и разговор',
+    (present?'Полезная опора — возможность заметить, что подходит сейчас, и дать этому простые слова. При трудностях допустимо договориться о паузе или вернуться к разговору позже. ':
+    'Можно начать с обсуждения границ и ожиданий в неинтимном контексте. В качестве опоры подойдёт возможность ответить «мне нужно подумать» и сохранить право остановить разговор. ')+
+    'Выбери одно условие, которое уже помогает, и одну просьбу, которую можно сформулировать без оправданий. Спросить о потребности, предложить помощь и принять ответ другого — отдельные шаги. Если обсуждение становится неприятным, достаточно закончить его в удобный момент.');
+  return sections;
+}
+function intimateLinks(study,d){
+  if(!profile||!adultUnlocked())return [];
+  const completed=id=>profile.catalog?.progress[id]?.completed;
+  const level=(id,key)=>completed(id)?meaningfulLevel(personalScoring(catalogById[id]).metrics.find(m=>m.id===key)):null;
+  const k=d.known;
+  const now=key=>d.pairs.find(item=>item.key===key)?.now;
+  const notes=[];
+  if(k.interference>=3&&level('echo','orient')==='high')
+    notes.push('Ассоциации иногда вмешиваются в нынешний контакт, а в другом исследовании ты отмечаешь возможность различать прошлую и текущую обстановку. Этот навык можно использовать, прежде чем решать, продолжать ли общение.');
+  if(now('trust')>=4&&level('attachment','uncertainty')==='high')
+    notes.push('Доверие в нынешнем интимном опыте сочетается с напряжением при неопределённости в других отношениях. Полезно проверить, какие ясные условия поддерживают уверенность именно здесь.');
+  if(now('refusal')<=2&&level('boundaries','autonomy')==='high')
+    notes.push('Самостоятельный выбор в других ситуациях сочетается с трудностью отказаться в интимном контексте. Можно отдельно договориться о словах для паузы и об уважительном отклике.');
+  if(k.frequency>=3&&level('jealousy','thought')==='high')
+    notes.push('Отмечены частые сравнения и мысли о значимости в другом исследовании. Полезно отделить конкретную просьбу о близости от догадки о том, как тебя оценивают.');
+  if(now('expression')>=4&&level('attachment','opening')==='low')
+    notes.push('В выбранном интимном контексте говорить о желаниях бывает проще, чем открываться в некоторых других ситуациях. Назови условия, которые здесь помогают говорить увереннее.');
+  if(now('body')<=2&&level('self','kind')==='low')
+    notes.push('Низкий телесный комфорт и строгая реакция на ошибки отмечены в разных исследованиях. Попробуй различить требования к себе, телесное самочувствие и текущую реакцию собеседника.');
+  if(k.uniqueness>=3&&level('unique','ritual')==='high')
+    notes.push('Ощущение самостоятельности нынешнего опыта сочетается с ценностью собственных традиций. Можно сохранить одну небольшую форму связи, которую оба выбирают добровольно.');
+  return notes;
+}
+function intimateComparisons(d){
+  if(!d.pairs.length)return '';
+  return '<figure class="panel intimate-comparison"><figcaption><h3>Прежний и нынешний период</h3>'+
+    '<p>По каждой теме используется шкала 1–5. Показаны только темы с ответами за оба периода. Полоса отражает число, а не процент или качество отношений.</p>'+
+    '<p class="intimate-legend"><span>Ранее</span><span>Сейчас</span></p></figcaption><ul>'+d.pairs.map(row=>
+      '<li><strong>'+escape(row.label)+'</strong><span>Ранее '+row.past+' · Сейчас '+row.now+'</span><div class="intimate-bars" aria-hidden="true">'+
+      '<i style="width:'+row.past*20+'%"></i><i style="width:'+row.now*20+'%"></i></div></li>').join('')+'</ul></figure>';
+}
+function intimateGraphs(d){
+  const distributions=[['motivesPast','Мотивы в прежнем периоде'],['motivesNow','Мотивы сейчас'],['tone','Оттенки воспоминаний'],
+    ['cue','Контексты воспоминаний'],['dimensions','Стороны сравнения'],['pastFeeling','Отношение к прошлому']];
+  const rings=intimateMeasures.flatMap(([key,label,levels])=>{
+    const value=d.known[key];if(!Number.isInteger(value))return [];
+    return [scoreRing({label,type:'scale',min:1,max:5,stats:{average:value+1,count:1,total:1,sum:value+1,level:'middle'}},levels[value])];
+  });
+  const distributionCharts=distributions.flatMap(([key,title])=>{
+    const options=intimateNamed(d,key);
+    return options.length?[scoreDonut({title,unit:'отмеченные варианты',items:options.map(label=>[label,1])})]:[];
+  });
+  const radar=scoreRadar(d.pairs.filter(row=>['trust','safety','expression','initiative','refusal','satisfaction'].includes(row.key))
+    .map(row=>({label:row.label,a:row.past,b:row.now,min:1,max:5})),true,'Одинаковые вопросы об обоих периодах. Сплошная линия — ранее, пунктир — сейчас.');
+  return (rings.length?'<section class="panel"><h3>Отдельные показатели</h3><p>Один ответ на показатель. Уровни описывают выбранные ситуации. Клинических порогов нет.</p><div class="score-rings">'+rings.join('')+'</div></section>':'')+
+    intimateComparisons(d)+(radar?'<div class="panel"><p>Ранее — сплошная линия. Сейчас — пунктир.</p>'+radar+'</div>':'')+
+    (distributionCharts.length?'<div class="score-grid">'+distributionCharts.join('')+'</div>':'');
+}
+function intimateMain(result){
+  if(!result.study.private)return '';
+  const d=intimateDataset(result.study);
+  if(!d)return '';
+  const links=intimateLinks(result.study,d);
+  return '<section class="panel intimate-intro"><h2>Интимный опыт и его значение</h2><p>Личный отчёт 18+. Выводы описывают твой опыт в выбранных условиях.</p></section>'+
+    '<div class="intimate-interpretation">'+intimateInterpretation(d).map(([title,note])=>
+      '<section class="panel score-copy"><h3>'+escape(title)+'</h3><p>'+escape(note)+'</p></section>').join('')+
+    (links.length?'<section class="panel"><h3>Связи с другими личными исследованиями</h3><ul>'+links.map(note=>'<li>'+escape(note)+'</li>').join('')+'</ul></section>':'')+
+    '</div><div class="intimate-graphs">'+intimateGraphs(d)+'</div>';
+}
+
+const intimateSources = [
+ ['Berntsen (2021). Involuntary autobiographical memories','https://pubmed.ncbi.nlm.nih.gov/33308074/',
+  'Обзор различает обычное непроизвольное вспоминание и клинически значимые вторжения. В анкете фиксируется самоописание.'],
+ ['Johannessen и Berntsen (2010). Current concerns in autobiographical memories','https://pubmed.ncbi.nlm.nih.gov/20188597/',
+  'Произвольные и непроизвольные воспоминания могут отражать актуальные заботы. По знакомому сигналу нельзя установить причину реакции.'],
+ ['Brewin и соавторы (2010). Intrusive images','https://pubmed.ncbi.nlm.nih.gov/20063969/',
+  'Клинический обзор помогает объяснить, почему яркость воспоминания и клиническая оценка требуют различения.'],
+ ['Simon и Gagnon (1986). Sexual scripts','https://pubmed.ncbi.nlm.nih.gov/3718206/',
+  'Теория связывает привычные сценарии с культурой, отношениями и личным опытом. Она не устанавливает правила для конкретного человека.'],
+ ['Frampton и Fox (2018). Retroactive jealousy','https://doi.org/10.1177/2056305118800317',
+  'Исследование описывает сравнение и неопределённость в контексте социальных сетей. Результаты описывают этот контекст и не позволяют объяснить каждое сравнение во время близости.'],
+ ['Mallory (2022). Sexual communication and satisfaction','https://pubmed.ncbi.nlm.nih.gov/34968095/',
+  'Метаанализ рассматривает связь разных сторон общения с удовлетворённостью. Исследования не предсказывают итог конкретных отношений.'],
+ ['Mark и Lasslo (2018). Maintaining sexual desire','https://pubmed.ncbi.nlm.nih.gov/29521522/',
+  'Систематический обзор выделяет личные, межличностные и контекстные факторы желания в длительных отношениях.'],
+ ['Leavitt и соавторы (2019). Sexual mindfulness','https://pubmed.ncbi.nlm.nih.gov/30714489/',
+  'В опросе 194 состоящих в браке гетеросексуальных взрослых заметили связи с благополучием. Эти связи не являются нормами для всех отношений.'],
+ ['Muehlenhard и соавторы (2016). The complexities of sexual consent','https://pubmed.ncbi.nlm.nih.gov/27044475/',
+  'Обзор различает готовность и способы её сообщить. Нынешнее согласие нельзя выводить из прошлой близости.'],
+ ['Hoffmann, Janssen и Pfaff (2004). Classical conditioning of sexual arousal','https://pubmed.ncbi.nlm.nih.gov/14739689/',
+  'Лабораторный эксперимент о формировании реакций на сигналы. Его результаты не позволяют определить происхождение конкретной повседневной ассоциации.'],
+ ['Andersen и Chen (2002). The relational self','https://pubmed.ncbi.nlm.nih.gov/12374322/',
+  'Теория объясняет, как знакомые черты в новом контексте могут вызывать прежние ожидания. Насколько ожидание подходит к настоящему, проверяется отдельно.'],
+ ['Mikulincer, Shaver и Pereg (2003). Attachment theory and affect regulation','https://adultattachment.faculty.ucdavis.edu/wp-content/uploads/sites/66/2015/09/Mikulincer_2003_Attachment-theory-and-affect-regulation.pdf',
+  'Модель описывает, как сигналы безопасности и доступности поддержки связаны с регуляцией эмоций. Отдельные ответы не устанавливают стиль привязанности.'],
+ ['García и соавторы (2014). Variation in orgasm occurrence','https://pubmed.ncbi.nlm.nih.gov/25131299/',
+  'Самоотчёты людей разных ориентаций показывают разброс опыта. Показатели приложения не определяют ориентацию или желательную частоту.']
+];
+function intimateSvg(study,d){
+  let y=72;
+  const items=[];
+  const text=(line,x,weight=400,size=17)=>{
+    items.push('<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-weight="'+weight+'">'+escape(line)+'</text>');
+  };
+  const rect=(x,top,width,height,color)=>{
+    items.push('<rect x="'+x+'" y="'+top+'" width="'+width+'" height="'+height+'" rx="5" fill="'+color+'"/>');
+  };
+  text(study.title,36,700,25);
+  if(d.pairs.length){
+    y+=39;text('Ранее · голубой     Сейчас · розовый     Шкала 1–5',36,600);
+    for(const row of d.pairs){
+      y+=35;text(row.label,36);
+      rect(430,y-16,row.past*59,6,'#58B8F4');rect(430,y-5,row.now*59,6,'#F18EBE');
+      text(row.past+' / '+row.now,748,640);
+    }
+  }
+  for(const [key,label,levels] of intimateMeasures){
+    const value=d.known[key];
+    if(!Number.isInteger(value))continue;
+    y+=35;text(label,36);rect(430,y-12,(value+1)*59,10,'#BE9BFF');text((value+1)+' / 5',748,640);
+    y+=19;text(levels[value],36,400,14);
+  }
+  const distribution=['motivesPast','motivesNow','tone','cue','dimensions','pastFeeling'];
+  for(const key of distribution){
+    const labels=intimateNamed(d,key);
+    if(!labels.length)continue;
+    const title={motivesPast:'Мотивы ранее',motivesNow:'Мотивы сейчас',tone:'Эмоциональные оттенки',cue:'Контексты',dimensions:'Стороны сравнения',pastFeeling:'Отношение к прошлому'}[key];
+    y+=42;text(title+' · '+labels.length+' отметок',36,700);
+    labels.forEach(label=>{y+=24;text('• '+label,36);});
+  }
+  if(y===72){y+=35;text('Пока нет ответов для диаграмм.',36);}
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="870" height="'+(y+48)+'" viewBox="0 0 870 '+(y+48)+'">'+
+    '<title>'+escape(study.title)+'</title><rect width="100%" height="100%" fill="#181B22"/>'+
+    '<g fill="#E5EAF1" font-family="system-ui, sans-serif">'+items.join('')+'</g></svg>';
+}
+async function downloadIntimateCharts(study,format){
+  const d=intimateDataset(study);
+  if(!d)return;
+  const svg=intimateSvg(study,d);
+  if(format==='svg'){
+    const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='личные-диаграммы.svg';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    return;
+  }
+  const img=new Image();
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  await img.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=img.width;canvas.height=img.height;
+  canvas.getContext('2d').drawImage(img,0,0);
+  const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='личные-диаграммы.png';a.click();
+}
+
 const catalogById = Object.fromEntries(catalogStudies.map(study=>[study.id,study]));
 let catalogFocus = null;
 let catalogReview = false;
@@ -2925,12 +3309,15 @@ function catalogPlan(study,mode) {
       return (q.group===5)===(study.id==='unique')&&(!short||core.includes(root));
     }).map(q=>({...q,store:'echo',kind:'choice',prompt:q.text}));
   }
-  const scenarios=study.scenarios.slice(0,short?(study.shortLimit??1):study.scenarios.length).flatMap((_,i)=>{
+  const extra=short?[]:intimateQuestions(study);
+  const pastGate=catalogState().answers[study.id+'-v2-past'];
+  const noPast=!short&&study.id==='intimate-history'&&pastGate!==undefined&&pastGate!==0;
+  const scenarios=(noPast?[]:study.scenarios).slice(0,short?(study.shortLimit??1):study.scenarios.length).flatMap((_,i)=>{
     const main=catalogFixed(study,i);
     if(!catalogAnswered(main)||catalogSkipped(main)||['Нет такого опыта','Не применимо','Не хочу отвечать'].includes(catalogLabel(main))) return [main];
     return [main,{id:main.id+'-follow',kind:'open',store:'catalog',prompt:main.follow,subject:catalogLabel(main)}];
   });
-  return [...existing,...scenarios,...scoringQuestions(study)];
+  return noPast?extra:[...existing,...extra,...scenarios,...scoringQuestions(study)];
 }
 function catalogSet(q,value) {
   if(q.store==='legacy') {
@@ -2988,9 +3375,13 @@ function catalogValidate(input) {
       publicationDate:typeof entry.publicationDate==='string'&&Number.isFinite(Date.parse(entry.publicationDate))?entry.publicationDate:null,
       publicationPending:entry.publicationPending===true
     };
-    for(const question of scoringQuestions(study)) {
+    for(const question of [...scoringQuestions(study),...intimateQuestions(study,false)]) {
       const value=input.answers?.[question.id];
-      if(Number.isInteger(value)&&value>=-1&&value<question.options.length)state.answers[question.id]=value;
+      if(Number.isInteger(value)&&value>=-1&&value<question.options.length&&(value===-1||question.kind!=='multi'))state.answers[question.id]=value;
+      else if(question.kind==='multi'&&Array.isArray(value)&&value.length>0&&value.length<=question.options.length&&
+        value.every(v=>Number.isInteger(v)&&v>=0&&v<question.options.length)&&
+        (value.length===1||value.every(i=>i<question.maxSubstantive)))
+        state.answers[question.id]=[...new Set(value)];
     }
     study.scenarios.forEach((scenario,i)=>{
       const key=study.id+'-'+i;
@@ -3118,8 +3509,12 @@ function catalogAdvance(skip,form) {
     const custom=q.store==='legacy'&&q.kind==='m'?data.get('custom').trim():'';
     if(choices.length||custom) {
       if(q.store==='legacy') value=q.kind==='s'?{type:'s',value:choices[0]}:{type:'m',value:choices,custom};
-      else if(q.store==='jealousy') value=choices;
-      else value=choices[0];
+      else if(q.store==='jealousy'||q.kind==='multi') {
+        if(q.intimate&&choices.some(i=>i>=q.maxSubstantive)&&choices.length>1){
+          say('Вариант пропуска выбирается отдельно.');return;
+        }
+        value=choices;
+      } else value=choices[0];
     }
   }
   if(value===undefined){say('Выбери ответ или пропусти этот вопрос.');return;}
@@ -3252,6 +3647,8 @@ function catalogSections(study) {
         ' Что можно попробовать: '+study.practice+' Вопрос для близкого человека: '+study.discuss+
         (study.id==='thinking'?' Проверка задания: для данного вопроса полезно «'+scenario[2][0]+'». Это опора в этой задаче; итогового балла нет.':'')});
   });
+  const extension=rows(plan.filter(q=>q.intimate));
+  if(extension.length)result.push({title:'Интимный опыт · ответы на дополнительные вопросы',rows:extension});
   const ratings=rows(scoringQuestions(study));
   if(ratings.length)result.push({title:'Ответы на вопросы показателей',rows:ratings});
   return [...catalogNarrative(study),...result];
@@ -3273,8 +3670,11 @@ function catalogReport(study) {
       (sections.length?btn('Сохранить отчёт в PDF','catalog-result-pdf','primary')+
         btn('Скачать карточку результата','catalog-result-card')+
         btn('Скачать или выбрать материалы для друга','catalog-export'):'')+
+      (study.private&&intimateDataset(study)?btn('Личные диаграммы PNG','catalog-intimate-chart:png')+
+        btn('Личные диаграммы SVG','catalog-intimate-chart:svg'):'')+
       btn('Проверить и обновить ответы','catalog-review')+(entry.completed?btn('Пройти заново','catalog-repeat','bare'):'')+
-      (entry.mode!=='deep'?btn('Добавить углублённые вопросы','catalog-mode:deep'):'')+
+      (entry.mode!=='deep'||study.private&&intimateQuestions(study).some(q=>!catalogAnswered(q))?
+        btn('Добавить углублённые вопросы','catalog-mode:deep'):'')+
       (context?btn('Дальше по общему маршруту: '+context.title,'catalog-next:'+context.id,'primary'):'')+
       btn('Мой внутренний мир','go:world','bare')+'</div></section>'+
     (sections.length?'<details class="panel score-evidence"><summary>Исходные ответы и дополнительные наблюдения</summary>'+
@@ -3327,7 +3727,9 @@ function catalogView() {
       '<p class="muted small" id="draft-status" role="status">'+(diskEnabled?'Зашифрованное сохранение в браузере включено.':'Ответы записываются во вкладке. Для продолжения после закрытия включи зашифрованное сохранение в настройках.')+'</p>'+
       (catalogAnswered(q)?'<p class="muted">Сохранённый ответ. Можно оставить его или обновить.</p>':'')+
       '<form id="catalog-question"><fieldset><legend>'+escape(q.prompt)+'</legend>'+
-      (q.subject?'<p class="muted small">'+escape(q.subject)+'</p>':'')+catalogOptions(q)+'</fieldset><div class="actions">'+
+      (q.subject?'<p class="muted small">'+escape(q.subject)+'</p>':'')+
+      (study.private&&(q.kind==='o'||q.kind==='open')?'<p class="muted small">По желанию. Оставь имена и подробности событий личными.</p>':'')+
+      catalogOptions(q)+'</fieldset><div class="actions">'+
       '<button class="btn primary">Дальше</button>'+btn('Пропустить','catalog-skip','bare')+
       (catalogAnswered(q)?btn('Оставить сохранённый ответ','catalog-reuse','bare'):'')+
       (plan[0].id!==q.id?btn('Предыдущий вопрос','catalog-back','bare'):'')+btn('Посмотреть отчёт','catalog-report','bare')+
@@ -3382,6 +3784,10 @@ function catalogAction(action,value) {
     return;
   }
   if(action==='catalog-export'){selectedResearch='study-'+study.id;go('insights');return;}
+  if(action==='catalog-intimate-chart'&&study.private&&['png','svg'].includes(value)){
+    explicitIntimateTransfer(()=>downloadIntimateCharts(study,value),'Сохранить личные диаграммы');
+    return;
+  }
   if(action==='catalog-result-pdf'||action==='catalog-result-card'){
     const run=()=>{
       const result=personalScoring(study);

@@ -41,3 +41,5 @@
 - [Совместные диаграммы](close-people/pair-charts.png)
 
 [HTML-галерея комплексной проверки](https://noxamie.github.io/deeper-than-words/qa/)
+
+[Шесть демонстрационных отчётов 18+ с PDF и диаграммами](https://noxamie.github.io/deeper-than-words/qa/intimacy/)
