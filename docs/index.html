@@ -1902,6 +1902,7 @@ function clearDeletedAccount(){
 }
 function clearAccountScreen(){
   stopAutomaticSync();
+  if(online.config?.restrictedResearch)online.config.researchEnabled=false;
   savedCloudAt=null;accountCopy=null;localSavedAt=null;closeAccessState=null;
   closePublicationStatus=null;closeReturn=null;recoveryToken=null;requestedSection=null;
   accountNavigationReset();
@@ -4418,7 +4419,7 @@ const onlineTopics = {
   family:'Как тебе хотелось бы договариваться о помощи в семье?'
 };
 function onlineRoundsView(onlyFriend=null) {
-  if(safetyBlock) return '';
+  if(safetyBlock||online.config?.restrictedResearch) return '';
   const friends=online.friends.filter(friend=>friend.accepted&&(!onlyFriend||friend.friend_id===onlyFriend));
   return '<section class="panel"><h2>Вопросы для двоих онлайн</h2><p>Каждый отвечает со своего устройства. Ответ второго человека виден только после разрешения с обеих сторон. '+
     'Закрытый черновик остаётся в этой вкладке. Можно отложить вопрос или пропустить его.</p>'+
@@ -4491,6 +4492,10 @@ async function onlineFinishLogin(session) {
   clearAccountScreen();
   online.session=session;online.version=null;savedCloudAt=null;pendingMfa=null;
   try {
+    if(online.config.restrictedResearch){
+      try {online.config.researchEnabled=await cloudRpc('research_pilot_ready')===true;}
+      catch {online.config.researchEnabled=false;}
+    }
     await onlineRefresh();
     await discoverSessionSecurity();
     if(!online.member){
@@ -4616,7 +4621,7 @@ function securityAction(action,value){
 
 let agreementFriend=null;
 function agreementPortalAvailable(){
-  return Boolean(online.config?.researchEnabled&&online.security&&!safetyBlock);
+  return Boolean(online.config?.researchEnabled&&!online.config.restrictedResearch&&online.security&&!safetyBlock);
 }
 function agreementFriendId(row) {
   return row.lower_id===online.member?.user_id?row.upper_id:row.lower_id;
@@ -4691,7 +4696,8 @@ async function configureOnline() {
     if(!response.ok) return;
     const config=await response.json();
     if(/^https:\/\/[a-z\d]+\.supabase\.co$/.test(config.url) &&
-      isPublicCloudKey(config.key)) online.config=config;
+      isPublicCloudKey(config.key)) online.config=config.restrictedResearch===true?
+        {...config,researchEnabled:false,intimateBackup:false,intimateSharing:false}:config;
   } catch { /* Local HTML can run without cloud configuration. */ }
 }
 async function cloudRequest(path,{method='GET',body,token=online.session?.access_token}={}) {
@@ -4746,7 +4752,7 @@ async function onlineRefresh() {
 }
 function onlineShareFields() {
   const eligible=online.friends.filter(friend=>friend.accepted);
-  if(!online.session || !online.config?.researchEnabled || safetyBlock || !eligible.length) return '';
+  if(!online.session || !online.config?.researchEnabled || online.config.restrictedResearch || safetyBlock || !eligible.length) return '';
   return '<label class="field">Получатель<select name="recipient"><option value="">Выбери друга</option>'+eligible.map(friend=>
     '<option value="'+escape(friend.friend_id)+'">'+escape(friend.display_name)+'</option>').join('')+
     '</select></label><label class="field">Материалы<select name="share-mode"><option value="answers">Выбранные ответы и пояснения</option>'+
@@ -4761,7 +4767,7 @@ function onlineShareFields() {
 const onlineSections = data => Array.isArray(data) ? data.filter(s=>typeof s?.title==='string' && Array.isArray(s.rows))
   .map(s=>({title:s.title,kind:s.kind,score:s.score,chart:s.chart,sensitive:s.sensitive===true,note:typeof s.note==='string'?s.note:'',rows:s.rows.filter(r=>Array.isArray(r)&&r.length===2&&r.every(x=>typeof x==='string'))})) : [];
 async function onlinePublish(recipient,title,sections,sensitive=false) {
-  if(!online.config?.researchEnabled || safetyBlock || !online.friends.some(friend=>friend.accepted&&friend.friend_id===recipient)) {
+  if(!online.config?.researchEnabled || online.config.restrictedResearch || safetyBlock || !online.friends.some(friend=>friend.accepted&&friend.friend_id===recipient)) {
     say('Выбери друга, который уже принял запрос.');return;
   }
   const person=online.friends.find(friend=>friend.friend_id===recipient);
