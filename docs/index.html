@@ -1777,9 +1777,143 @@ function friendsVisibilityView(){
       sharedSectionsView(onlineSections(report.data))+btn('Отозвать доступ','cloud-revoke:'+report.id,'bare')+'</details>';
   }).join(''):'<p>Переданных материалов пока нет.</p>');
 }
+function intimateCloudPanel(){
+  const cfg=online.config;
+  if(!accountIdentity()||!cfg?.researchEnabled||(!cfg?.intimateBackup&&!cfg?.intimateSharing))return '';
+  return '<section class="panel"><h2>Личные данные 18+</h2><p>Для резервной копии и выбранных материалов используются отдельные пароли. Храни пароль передачи отдельно от пароля копии.</p>'+
+    (cfg.intimateBackup?btn('Сохранить отдельную копию 18+','intimate-cloud-save')+btn('Версии копий 18+','intimate-cloud-history'):'')+
+    (cfg.intimateSharing?btn('Передать выбранные разделы','intimate-cloud-share')+btn('Переданные материалы 18+','intimate-cloud-messages'):'')+
+    btn('Удалить все облачные версии 18+','intimate-cloud-erase','bare')+'</section>';
+}
+async function intimateCloudAction(action,value){
+  const actor=accountIdentity();
+  if(!actor)return;
+  const sameAccount=()=>{
+    if(accountIdentity()!==actor)throw new Error('Войди в нужный аккаунт.');
+  };
+  const confirmation='<label class="option"><input type="checkbox" required> Подтверждаю это действие с данными 18+</label>';
+  if(action==='intimate-cloud-erase'){
+    openModal('Удалить данные 18+ из облака?',
+      '<p>Будут удалены все отдельные облачные версии и твои отправленные материалы 18+. Обычные исследования и скачанные файлы сохранятся.</p>'+
+      confirmation+modalActions('Удалить'),async()=>{
+        sameAccount();
+        await cloudRpc('intimate_erase');
+        dialog.close();say('Отдельные облачные версии и отправленные материалы 18+ удалены.');
+      });
+    return;
+  }
+  if(action==='intimate-cloud-save'||action==='intimate-cloud-history'){
+    if(!online.config.intimateBackup||!profile)throw new Error('Сначала открой свой профиль.');
+    const history=await cloudRpc('intimate_history');
+    sameAccount();
+    if(action==='intimate-cloud-save'){
+      if(!hasPrivateLocalData())throw new Error('В этом профиле пока нет ответов 18+.');
+      openModal('Сохранить зашифрованную копию 18+',passwordField('Отдельный пароль копии 18+',12,'new-password')+
+        confirmation+modalActions('Сохранить'),async fields=>{
+          sameAccount();
+          const data=privateLocalState();
+          if(!data)throw new Error('Открой свой профиль.');
+          const envelope=JSON.parse(await seal({account:actor,data},fields.get('password'),'intimate-backup'));
+          sameAccount();
+          await cloudRpc('intimate_save',{p_revision:history.revision,p_envelope:envelope});
+          dialog.close();say('Копия 18+ сохранена.');
+        });
+      return;
+    }
+    if(!history.versions.length){say('Копий 18+ пока нет.');return;}
+    openModal('Восстановить отдельную версию 18+',
+      '<p>Версия заменит только открытые локальные ответы 18+.</p><label class="field">Версия<select name="version">'+
+      history.versions.map(row=>'<option value="'+Number(row.revision)+'">'+escape(dateTimeLabel(row.created_at))+'</option>').join('')+
+      '</select></label>'+passwordField('Пароль копии 18+')+confirmation+modalActions('Восстановить'),async fields=>{
+        sameAccount();
+        const restored=await cloudRpc('intimate_history',{p_version:Number(fields.get('version'))});
+        if(!restored.envelope)throw new Error('Эта версия удалена.');
+        const contents=await unseal(JSON.stringify(restored.envelope),fields.get('password'),'intimate-backup');
+        sameAccount();
+        if(contents.account!==actor||!profile||!contents.data)throw new Error('Копия не принадлежит открытому аккаунту.');
+        const validated=catalogValidate(contents.data);
+        const studies=catalogStudies.filter(study=>study.private);
+        for(const study of studies){
+          resetStudyAnswers(study);
+          for(const [id,answer] of Object.entries(validated.answers))
+            if(id.startsWith(study.id+'-'))catalogState().answers[id]=answer;
+          if(validated.progress[study.id])catalogState().progress[study.id]=validated.progress[study.id];
+          if(validated.drafts[study.id]){catalogState().drafts??={};catalogState().drafts[study.id]=validated.drafts[study.id];}
+        }
+        await persist();
+        dialog.close();go('my-data');say('Версия 18+ восстановлена.');
+      });
+    return;
+  }
+  if(!online.config.intimateSharing)return;
+  if(action==='intimate-cloud-share'){
+    if(!adultUnlocked())throw new Error('Сначала открой личное исследование 18+ и подтверди возраст.');
+    const friends=online.friends.filter(friend=>friend.accepted);
+    const studies=catalogStudies.filter(study=>study.private&&profile?.catalog?.progress[study.id]?.completed);
+    const sections=studies.flatMap(study=>{
+      const result=personalScoring(study);
+      const dataset=intimateDataset(study);
+      const summaries=scoreSections(result,new Set(['headline','outline','conclusion','resources']));
+      const detailed=dataset?intimateInterpretation(dataset).map(([title,note])=>({title,note,rows:[]})):[];
+      return [...summaries,...detailed].map(section=>({...section,title:study.title+' · '+section.title}));
+    });
+    if(!friends.length||!sections.length)throw new Error('Нужны завершённое исследование 18+ и подтверждённый друг.');
+    const status=await cloudRpc('intimate_messages');
+    sameAccount();
+    openModal('Выбрать материалы для передачи',
+      '<label class="field">Получатель<select name="friend">'+friends.map(friend=>'<option value="'+escape(friend.friend_id)+'">'+
+      escape(friend.display_name)+'</option>').join('')+'</select></label>'+
+      sections.map((section,i)=>'<label class="option"><input type="checkbox" name="part" value="'+i+'">'+escape(section.title)+'</label>').join('')+
+      '<p>Передай длинный пароль получателю через другой защищённый канал. Исходные ответы в эту отправку не входят.</p>'+
+      passwordField('Отдельный пароль передачи',20,'new-password')+confirmation+modalActions('Зашифровать и отправить'),async fields=>{
+        sameAccount();
+        const friend=friends.find(item=>item.friend_id===fields.get('friend'));
+        const picked=fields.getAll('part').map(part=>sections[Number(part)]).filter(Boolean);
+        if(!friend||!picked.length)throw new Error('Выбери получателя и хотя бы один раздел.');
+        const envelope=JSON.parse(await seal({sender:actor,recipient:friend.friend_id,sections:picked},
+          fields.get('password'),'intimate-share'));
+        sameAccount();
+        await cloudRpc('intimate_send',{p_recipient:friend.friend_id,p_revision:status.revision,p_envelope:envelope});
+        dialog.close();say('Выбранные разделы отправлены.');
+      });
+    return;
+  }
+  if(action==='intimate-cloud-messages'){
+    const {messages}=await cloudRpc('intimate_messages');
+    sameAccount();
+    openModal('Переданные материалы 18+',(messages.length?'<ul class="stack">'+messages.map(item=>{
+      const sent=item.sender===actor;
+      const friend=closePerson(sent?item.recipient:item.sender);
+      return '<li>'+escape((sent?'Для ':'От ')+(friend?.display_name??'близкого человека'))+' · '+
+        escape(dateTimeLabel(item.created_at))+' '+btn(sent?'Отозвать':'Открыть',
+          (sent?'intimate-cloud-revoke:':'intimate-cloud-open:')+item.id,'bare')+'</li>';
+    }).join('')+'</ul>':'<p>Переданных материалов пока нет.</p>')+modalActions('Закрыть'),async()=>dialog.close());
+    return;
+  }
+  if(!profileUuid.test(value))return;
+  if(action==='intimate-cloud-revoke'){
+    openModal('Отозвать доступ к материалам 18+?',
+      '<p>Доступ на сервере закроется. Полученные ранее копии могут остаться у получателя.</p>'+modalActions('Отозвать'),async()=>{
+        sameAccount();await cloudRpc('intimate_revoke',{p_id:value});dialog.close();say('Доступ отозван.');
+      });
+  }
+  if(action==='intimate-cloud-open'){
+    openModal('Открыть полученные материалы 18+',passwordField('Пароль передачи')+'<label class="option"><input type="checkbox" required> Мне исполнилось 18 лет, и я хочу прочитать эти материалы</label>'+modalActions('Открыть'),async fields=>{
+      sameAccount();
+      const {messages:[item]}=await cloudRpc('intimate_messages',{p_id:value});
+      if(!item||item.recipient!==actor)throw new Error('Материалы уже недоступны.');
+      const contents=await unseal(JSON.stringify(item.envelope),fields.get('password'),'intimate-share');
+      sameAccount();
+      if(contents.sender!==item.sender||contents.recipient!==actor||!Array.isArray(contents.sections))
+        throw new Error('Не удалось проверить получателя.');
+      openModal('Полученные материалы 18+',sharedSectionsView(onlineSections(contents.sections))+modalActions('Закрыть'),async()=>dialog.close());
+    });
+  }
+}
+
 function myDataView(){
   const intro=heading('Мои данные','Управляй личным прогрессом, историей, резервными копиями и отправленными результатами.');
-  return intro+'<div class="actions">'+btn('Скачать зашифрованную копию','world-backup:save')+
+  return intro+intimateCloudPanel()+'<div class="actions">'+btn('Скачать зашифрованную копию','world-backup:save')+
     btn('Открыть копию','world-backup:open')+btn('Что видят мои друзья','go:friends-visibility')+
     (online.session&&online.member&&online.config?.researchEnabled?btn('Удалить копии и историю из облака','cloud-sync:delete','bare'):'')+'</div>'+
     (profile?'<form id="study-reset" class="panel"><label class="field">Какое исследование сбросить?<select name="study">'+
@@ -4207,8 +4341,8 @@ async function researchExport(form,format,privateConfirmed=false) {
   const title=researchTitles[selectedResearch];
   const sensitive=isIntimateResearch(selectedResearch);
   if(sensitive&&!adultUnlocked()) return;
-  if(sensitive&&format==='share'&&online.config?.intimateSharing!==true){
-    say('Передача интимных отчётов на сервере выключена. Можно сохранить локальный файл после подтверждения.');return;
+  if(sensitive&&format==='share'){
+    say('Для интимных материалов используй отдельное меню 18+ в разделе «Мои данные» или сохрани локальный файл.');return;
   }
   if(sensitive&&format!=='preview'&&!privateConfirmed){
     const research=selectedResearch;
@@ -4296,16 +4430,10 @@ function canonicalSnapshot(snapshot) {
 }
 function serializedSnapshot() {
   const snapshot=onlineSnapshot();
-  if(automaticSync?.privateConsent){
-    const intimate=privateLocalState();
-    if(intimate)snapshot.privateArchive=intimate;
-  }else if(automaticSync?.privateArchive?.owner===snapshot.profile?.id&&snapshot.profile){
+  if(automaticSync?.privateArchive?.owner===snapshot.profile?.id&&snapshot.profile)
     snapshot.privateArchive=automaticSync.privateArchive;
-  }
   return canonicalSnapshot(snapshot);
 }
-const privateSyncChoice=(name,label)=>online.config?.intimateBackup===true&&
-  '<label class="option"><input type="checkbox" name="'+name+'"> '+label+'</label>'||'';
 async function automaticSyncTick(sync) {
   if(sync!==automaticSync||sync.busy||online.saveBusy||dialog.open||!online.session) return;
   if(sync.owner!==syncScope()){stopAutomaticSync('Профиль сменился. Включи автосохранение снова для нужного профиля.');return;}
@@ -4333,7 +4461,7 @@ async function automaticSyncTick(sync) {
       const restored=await unseal(JSON.stringify(remote.data),sync.password,'sync');
       if(sync!==automaticSync||route!=='account'||serializedSnapshot()!==local||dialog.open) return;
       sync.privateArchive=restored.privateArchive??null;
-      onlineRestore(restored,false,sync.privateConsent);
+      onlineRestore(restored);
       online.version=remote.version;
       savedCloudAt=remote.saved_at??null;
       sync.owner=syncScope();
@@ -4363,10 +4491,10 @@ async function automaticSyncTick(sync) {
     }
   } finally {sync.busy=false;}
 }
-function enableCloudAutosave(password,saved,privateConsent=false,privateArchive=null,cleanRestore=false){
+function enableCloudAutosave(password,saved,privateArchive=null,cleanRestore=false){
   stopAutomaticSync();
   const salt=crypto.getRandomValues(new Uint8Array(16));
-  const sync={password,owner:syncScope(),actor:online.member.user_id,saved,privateConsent,privateArchive,busy:false,timer:null,key:{salt,key:keyFor(password,salt)}};
+  const sync={password,owner:syncScope(),actor:online.member.user_id,saved,privateArchive,busy:false,timer:null,key:{salt,key:keyFor(password,salt)}};
   sync.timer=setInterval(()=>automaticSyncTick(sync),10000);
   automaticSync=sync;
   if(cleanRestore)sync.saved=serializedSnapshot();
@@ -4378,15 +4506,13 @@ function startAutomaticSync() {
   if(!profile){say('Сначала разблокируй личную копию.');return;}
   openModal('Включить автосохранение', '<p>Изменения будут шифроваться на этом устройстве и отправляться в твой аккаунт, пока эта вкладка открыта и видна. '+
     'Пароль хранится только до закрытия вкладки или выхода. При конфликте изменения остаются здесь.</p>'+
-    passwordField('Отдельный пароль копии',12,'off')+privateSyncChoice('private-sync','Хранить интимные ответы 18+ в зашифрованной облачной копии')+
+    passwordField('Отдельный пароль копии',12,'off')+
     '<label class="option"><input type="checkbox" required> Разрешаю автоматически хранить зашифрованные ответы</label>'+modalActions('Включить'),async fields=>{
     const password=fields.get('password');
     const remote=(await cloudRequest('/rest/v1/research_snapshots?select=version,data'))[0];
     if(remote&&online.version!==remote.version) throw new Error('Сначала открой текущую облачную копию.');
     const opened=remote?await unseal(JSON.stringify(remote.data),password,'sync'):null;
-    const include=online.config.intimateBackup===true&&fields.has('private-sync');
-    if(opened?.privateArchive&&include)throw new Error('В копии уже есть интимная часть. Открой её с отдельным согласием, чтобы продолжить сохранение.');
-    enableCloudAutosave(password,opened?canonicalSnapshot(opened):null,include,opened?.privateArchive);
+    enableCloudAutosave(password,opened?canonicalSnapshot(opened):null,opened?.privateArchive);
     dialog.close();
     go('account');
   });
@@ -4697,7 +4823,7 @@ async function configureOnline() {
     const config=await response.json();
     if(/^https:\/\/[a-z\d]+\.supabase\.co$/.test(config.url) &&
       isPublicCloudKey(config.key)) online.config=config.restrictedResearch===true?
-        {...config,researchEnabled:false,intimateBackup:false,intimateSharing:false}:config;
+        {...config,researchEnabled:false}:config;
   } catch { /* Local HTML can run without cloud configuration. */ }
 }
 async function cloudRequest(path,{method='GET',body,token=online.session?.access_token}={}) {
@@ -5106,7 +5232,7 @@ async function closeAccess(friendId,inline=false) {
     results:'Полный результат без моих ответов',answers:'Полный результат и мои ответы'};
   const fields=catalogStudies.map(study=>{
     const mode=same?existing[study.id]??'':'';
-    const blocked=study.private&&online.config.intimateSharing!==true;
+    const blocked=study.private;
     return '<label class="field">'+escape(study.title)+(study.private?' · вручную, с отдельным согласием':'')+
       '<select name="permission-'+study.id+'"'+(blocked?' disabled':'')+'><option value="">Закрыто</option>'+
       levels.map(level=>'<option value="'+level+'"'+(mode===level?' selected':'')+'>'+labels[level]+'</option>').join('')+'</select></label>';
@@ -5175,7 +5301,7 @@ async function closePublishManual(friendId) {
   const grant=await cloudRpc('profile_access',{p_friend:friendId});
   if(grant.profile_key!==profile?.id){say('Сначала настрой доступ из своего открытого профиля.');return;}
   const options=catalogStudies.filter(study=>grant.materials[study.id]&&catalogEntry(study).completed&&
-    canDisplayStudy(study)&&(!study.private||online.config.intimateSharing===true));
+    canDisplayStudy(study)&&!study.private);
   openModal('Открыть сохранённое исследование',options.length?
     '<p>Доступ получит '+escape(person.display_name)+'. Передача интимного исследования требует отдельной отметки.</p>'+
     '<label class="field">Исследование<select name="study">'+options.map(study=>'<option value="'+study.id+'">'+escape(study.title)+'</option>').join('')+'</select></label>'+
@@ -5293,9 +5419,8 @@ function onlineSnapshot(local=false) {
   const snapshot={resumeStudy:currentStudy??null,profile,echo,favorites:[...activeFavorites()],runs:collectionFor(savedRuns,[]),bookmarks:collectionFor(questionBookmarks,[]),jealousy:jealousyFlow.mode==='solo'?{context:jealousyFlow.context,answers:jealousyFlow.answers,index:jealousyFlow.index}:null};
   return local?snapshot:scrubPrivateSnapshot(snapshot);
 }
-function onlineRestore(data,local=false,restorePrivate=false) {
+function onlineRestore(data,local=false) {
   const intimate=local?null:privateLocalState();
-  const archive=restorePrivate&&data.privateArchive?.owner===data.profile?.id?data.privateArchive:null;
   const nextProfile=data.profile?validateProfile(data.profile):null;
   const account=accountIdentity();
   if(nextProfile?.accountOwner&&nextProfile.accountOwner!==account)
@@ -5309,16 +5434,6 @@ function onlineRestore(data,local=false,restorePrivate=false) {
     Object.assign(nextProfile.catalog.answers,intimate.answers);
     Object.assign(nextProfile.catalog.progress,intimate.progress);
     Object.assign(nextProfile.catalog.drafts??={},intimate.drafts);
-  }
-  if(archive&&nextProfile){
-    const privateIds=catalogStudies.filter(study=>study.private).map(study=>study.id);
-    const matching=id=>privateIds.some(study=>id.startsWith(study+'-'));
-    const validated=catalogValidate(archive);
-    for(const [id,value] of Object.entries(validated.answers))if(matching(id))nextProfile.catalog.answers[id]=value;
-    for(const id of privateIds){
-      if(validated.progress[id])nextProfile.catalog.progress[id]=validated.progress[id];
-      if(validated.drafts[id])nextProfile.catalog.drafts[id]=validated.drafts[id];
-    }
   }
   const nextEcho=data.echo;
   const nextJealousy=data.jealousy??nextProfile?.catalog?.personal.jealousy??null;
@@ -5382,9 +5497,7 @@ function onlineSync(action) {
   const fields=action==='delete'?'':passwordField('Отдельный пароль копии',action==='save'?12:1,action==='save'?'new-password':'off');
   const localChoice=action==='load'&&getDisk('deeper-pending-'+online.member.user_id)?
     '<label class="option"><input type="checkbox" name="local-draft" checked> Продолжить с черновика этого браузера</label>':'';
-  const intimateChoice=action==='save'?privateSyncChoice('private-sync','Хранить интимные ответы 18+ в зашифрованной облачной копии'):
-    action==='load'?privateSyncChoice('private-sync','Открыть интимную часть и продолжить её зашифрованное сохранение'):'';
-  openModal(title,'<p>'+description+'</p>'+fields+localChoice+intimateChoice+'<label class="option"><input type="checkbox" required> Подтверждаю действие</label>'+modalActions('Подтвердить'),async form=>{
+  openModal(title,'<p>'+description+'</p>'+fields+localChoice+'<label class="option"><input type="checkbox" required> Подтверждаю действие</label>'+modalActions('Подтвердить'),async form=>{
     if(action==='delete') {
       await cloudRequest('/rest/v1/research_snapshots?owner_id=eq.'+encodeURIComponent(online.member.user_id),{method:'DELETE'});
       online.version=null;
@@ -5410,30 +5523,27 @@ function onlineSync(action) {
         if(!remote&&!draft)throw new Error('Копия пока недоступна. Проверь подключение или выбери черновик.');
         if(draft&&draft.actor!==actor)throw new Error('Этот черновик принадлежит другому аккаунту.');
         const restored=draft?.data??remote;
-        const include=online.config.intimateBackup===true&&form.has('private-sync');
-        onlineRestore(restored,false,include);
+        onlineRestore(restored);
         online.version=draft?draft.version:current?.version??null;
         if(!draft)putDisk('deeper-pending-'+actor,null);
         accountCopy=current??null;
         savedCloudAt=current?.saved_at??null;
         if(!reachable||!draft||draft.version===(current?.version??null)){
-          enableCloudAutosave(password,remote?canonicalSnapshot(remote):null,include,restored.privateArchive,!draft&&(!include||Boolean(restored.privateArchive)));
+          enableCloudAutosave(password,remote?canonicalSnapshot(remote):null,restored.privateArchive,!draft);
         }else setSyncStatus('Открыт локальный черновик. Есть другая облачная версия. Скачай нужные ответы перед заменой.');
       } else {
         if(current&&online.version!==current.version) throw new Error('Сначала открой текущую облачную копию. Это защищает данные на другом устройстве от перезаписи.');
         const password=form.get('password');
         const snapshot=onlineSnapshot();
-        const include=online.config.intimateBackup===true&&form.has('private-sync');
         const previous=current?await unseal(JSON.stringify(current.data),password,'sync'):null;
-        if(include&&previous?.privateArchive)throw new Error('Открой существующую интимную часть с отдельным согласием перед обновлением.');
-        const archive=include?privateLocalState():previous?.privateArchive;
+        const archive=previous?.privateArchive;
         if(archive&&archive.owner===snapshot.profile?.id)snapshot.privateArchive=archive;
         if(!snapshot.profile)throw new Error('Сначала разблокируй личный профиль.');
         const encrypted=JSON.parse(await seal(snapshot,password,'sync'));
         online.version=await cloudRpc('save_snapshot',{p_version:online.version??0,p_data:encrypted});
         savedCloudAt=new Date().toISOString();
         accountCopy={version:online.version,saved_at:savedCloudAt};
-        enableCloudAutosave(password,canonicalSnapshot(snapshot),include,snapshot.privateArchive);
+        enableCloudAutosave(password,canonicalSnapshot(snapshot),snapshot.privateArchive);
       }
     }
     dialog.close();
@@ -6547,6 +6657,7 @@ document.addEventListener('click',event=>{
   if(route==='agreements'&&action==='agreement-refresh'){openAgreements(agreementFriend).catch(error=>say(error.message));return;}
   if(route==='agreements'&&['agreement-accept','agreement-withdraw'].includes(action)){decideAgreement(action,value);return;}
   if(action==='go'&&value==='catalog'){catalogFocus=null;catalogReview=false;go('catalog');return;}
+  if(action.startsWith('intimate-cloud-')){intimateCloudAction(action,value).catch(error=>say(error.message));return;}
   if(action.startsWith('close-')){closeNetworkAction(action,value);return;}
   if(action.startsWith('catalog-')){catalogAction(action,value);return;}
   if(action==='portrait-pdf'&&route==='portrait'){portraitPrint();return;}

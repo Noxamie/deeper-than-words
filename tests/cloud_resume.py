@@ -18,12 +18,10 @@ def action(page,name):
 def nav(page,name):
     page.locator('#navigation [data-action="go:'+name+'"]').click()
 
-def transfer(page,mode,include_private=False):
+def transfer(page,mode):
     action(page,'cloud-sync:'+mode).click()
     box=page.locator('dialog')
     box.locator('[name=password]').fill(ENCRYPTION)
-    if include_private:
-        box.locator('[name=private-sync]').check()
     box.get_by_role('checkbox').last.check()
     box.locator('button[type=submit]').click()
     expect(box).to_be_hidden(timeout=12000)
@@ -69,20 +67,9 @@ with sync_playwright() as pw:
     transfer(replacement,'load')
     action(replacement,'catalog-open:personality').click()
     expect(replacement.locator('#catalog-question textarea')).to_have_value(OFFLINE)
-    replacement.evaluate("""()=>{
-      online.config.intimateBackup=true;
-      profile.catalog.answers['intimacy-v2-present']=3;
-      go('account');
-    }""")
-    replacement.wait_for_function('()=>!automaticSync?.busy')
-    transfer(replacement,'save',include_private=True)
     cloud=device(browser,'Проверка черновика',register=False)
-    cloud.evaluate("()=>{online.config.intimateBackup=true;render()}")
     transfer(cloud,'load')
     assert cloud.evaluate("profile.catalog.answers['intimacy-v2-present']===undefined")
-    transfer(cloud,'load',include_private=True)
-    assert cloud.evaluate("profile.catalog.answers['intimacy-v2-present']===3")
-    assert cloud.evaluate("!Object.hasOwn(onlineSnapshot().profile.catalog.answers,'intimacy-v2-present')")
     stale=device(browser,'Проверка черновика',register=False)
     transfer(stale,'load')
     stale.context.set_offline(True)
@@ -102,7 +89,7 @@ with sync_playwright() as pw:
       const row=history[0];
       if(!row||row.data.purpose!=='sync'||JSON.stringify(row.data).includes('intimacy-v2-present'))return null;
       const decoded=await unseal(JSON.stringify(row.data),secret,'sync');
-      return decoded.privateArchive.answers['intimacy-v2-present']===3?row.version:null;
+      return !decoded.privateArchive?row.version:null;
     }''',ENCRYPTION)
     assert history_version is not None
     action(cloud,'cloud-history').click()
@@ -158,4 +145,4 @@ with sync_playwright() as pw:
     assert cloud.evaluate("async()=>!(await cloudRequest('/rest/v1/research_snapshot_history?select=version')).length")
     assert cloud.evaluate("profile.catalog.answers['intimacy-v2-present']===4 && !!online.member")
     assert not errors,errors
-print('Autosave, encrypted offline queue, resume cursor, conflict, encrypted backup, 18+ consent, history and cloud deletion passed.')
+print('Autosave, encrypted offline queue, resume cursor, conflict, encrypted backup, ordinary-only cloud history and cloud deletion passed.')
