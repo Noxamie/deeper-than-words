@@ -5322,6 +5322,8 @@ async function closeAccess(friendId,inline=false,shareAll=false) {
       '<p>Друг увидит обычные завершённые исследования, диаграммы и ответы. Новые результаты будут открываться автоматически. Материалы 18+ остаются закрытыми.</p>'+
       '<label class="option"><input type="checkbox" required> Открыть этому человеку обычные исследования и ответы</label>'+
       '<input type="hidden" name="preset" value="answers"><input type="hidden" name="publish-new" value="yes">'+
+      (same&&grant.publish_updates?'<input type="hidden" name="publish-updates" value="yes">':'')+
+      (same&&grant.show_joint?'<input type="hidden" name="show-joint" value="yes">':'')+
       modalActions('Поделиться всем'),submit);
   }else openModal(title,markup,submit);
 }
