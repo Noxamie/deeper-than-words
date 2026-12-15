@@ -1,5 +1,6 @@
 {
   "url": "https://uckeghfokjqixnodktrq.supabase.co",
   "key": "sb_publishable_BGjMx6_ndD_sEejRrcm2XQ_NMgQVjXq",
-  "researchEnabled": false
+  "researchEnabled": false,
+  "restrictedResearch": true
 }

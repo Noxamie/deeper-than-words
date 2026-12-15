@@ -1,0 +1,30 @@
+.library-hero{display:grid;grid-template-columns:1.35fr 1fr;border:1px solid var(--stroke);background:var(--card);overflow:hidden;margin-bottom:24px}
+.library-hero>div{align-self:center;padding:clamp(22px,5vw,68px)}
+.library-hero h1{font:650 clamp(2.6rem,6.6vw,6.1rem)/.93 var(--display);margin:.3em 0;overflow-wrap:anywhere}
+.library-hero p:not(.atlas-kicker){max-width:46ch;color:var(--muted)}
+.library-hero img{width:100%;height:100%;min-height:180px;max-height:360px;object-fit:cover}
+.library-search{max-width:46rem;margin:0 0 25px}.library-search #library-count:empty{display:none}
+#library-results{background:var(--card);border:1px solid var(--stroke);padding:16px 34px;margin-top:8px}
+.library-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1px;background:var(--stroke);border:1px solid var(--stroke)}
+.library-entry,.library-index>a{padding:21px;background:var(--card)}.library-index a{font:650 clamp(1.45rem,3vw,2.1rem)/1.07 var(--display);text-underline-offset:.18em}
+.library-entry p{margin:8px 0 1px;color:var(--muted);max-width:35ch}
+.library-paper{max-width:76ch;background:var(--card);border:1px solid var(--stroke);margin:18px 0;padding:clamp(17px,4vw,36px);line-height:1.72}
+.library-paper h2{font:650 clamp(1.8rem,4vw,3rem)/1.05 var(--display);margin:0 0 16px}
+.library-paper details{padding:12px 0;border-bottom:1px solid var(--stroke)}.library-paper summary{cursor:pointer;font-weight:700}
+.library-reading{display:grid;gap:12px}.library-reading dt{font-weight:750}.library-reading dd{margin:2px 0 0;color:var(--muted)}
+.library-figure{max-width:75ch;margin:22px 0}.library-figure img{display:block;width:auto;max-width:100%;max-height:420px;object-fit:contain;object-position:left;border:1px solid var(--stroke)}
+.library-figure figcaption{color:var(--muted);font-size:.87rem;margin-top:7px}
+.library-bars{list-style:none;padding:0;max-width:33rem}.library-bars li{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:12px;align-items:center;margin:9px 0}
+.library-bars meter{width:100%;height:17px}.library-bars meter::-webkit-meter-optimum-value{background:var(--sapphire)}.library-bars meter::-moz-meter-bar{background:var(--sapphire)}
+.atlas-footer{display:flex;justify-content:space-between;align-items:flex-start;gap:22px 50px;flex-wrap:wrap;border-top:1px solid var(--stroke);margin-top:54px;padding:26px 0 12px;color:var(--muted)}
+.atlas-footer strong{font:650 29px/1 var(--display);color:var(--ink)}.atlas-footer p{margin:6px 0}
+.atlas-footer nav{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px 20px;max-width:43rem}.atlas-footer a{display:inline-flex;align-items:center;gap:5px;text-underline-offset:.2em}
+.atlas-footer svg{width:17px;height:17px}
+.help-control{position:relative;display:inline-flex;align-items:center;gap:3px;max-width:100%}
+.help-info{flex:none;padding:0;width:26px;height:26px;border-radius:50%;border:1px solid var(--control-border);font:700 .77rem var(--sans);color:var(--ink);background:var(--card2);cursor:pointer}
+.help-description,.help-popover{z-index:20;background:var(--card2);color:var(--ink);border:1px solid var(--control-border);box-shadow:0 5px 15px #10121633;font:500 .84rem/1.53 var(--sans);text-align:left;padding:10px 12px;border-radius:7px}
+.help-description{position:absolute;visibility:hidden;pointer-events:none;top:calc(100% + 6px);right:0;width:min(17rem,84vw)}
+.help-popover{position:fixed;display:grid;gap:8px}.help-popover[hidden]{display:none}
+@media (hover:hover) and (min-width:761px){.help-control:has(button[data-action]:hover,button[data-action]:focus-visible,select:hover,select:focus-visible):not(:has([aria-expanded=true]))>.help-description{visibility:visible}.view .help-description{right:auto;left:0}}
+@media(max-width:760px){.library-hero{grid-template-columns:1fr}.library-hero img{height:138px;min-height:0}.atlas-footer nav{justify-content:flex-start}.help-info{width:34px;height:34px}.top .close-profile{display:none}.top .help-control:has(.close-profile){display:none}}
+@media(max-width:410px){.top .tools{gap:4px}.top .tools .help-info{width:23px;height:32px}.top .theme-options select{padding-inline:3px;font-size:.73rem}}

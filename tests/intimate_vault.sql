@@ -1,8 +1,8 @@
 -- Run only against an isolated database with migrations and disposable Auth fixtures.
 begin;
 
-insert into auth.users(id) values ('00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-000000000002'),('00000000-0000-0000-0000-000000000003');
+insert into auth.users(id,email_confirmed_at) values ('00000000-0000-0000-0000-000000000001',now()),
+ ('00000000-0000-0000-0000-000000000002',now()),('00000000-0000-0000-0000-000000000003',now());
 insert into auth.sessions(id,user_id) select id,id from auth.users where id::text like '00000000-%';
 insert into public.member_profiles(user_id,display_name) select id,'Synthetic' from auth.users where id::text like '00000000-%';
 insert into public.friendships(lower_id,upper_id,requested_by,accepted)

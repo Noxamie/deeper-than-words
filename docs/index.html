@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
 <title>глубже, чем слова</title><link rel="icon" href="./assets/atlas-mark.svg">
 <style>:root{--hero:url(./assets/atlas-orbit.svg)}
 /* Лунный свет */
@@ -216,6 +216,9 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 @media print{.intimate-comparison li{break-inside:avoid}.intimate-comparison{break-inside:auto!important}.intimate-bars,.intimate-legend{print-color-adjust:exact}}
 </style>
 <link rel="stylesheet" href="./assets/atlas.css">
+<link rel="stylesheet" href="./assets/library.css">
+<script src="./assets/library-topics.js"></script>
+<script src="./assets/library.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">К содержанию</a>
@@ -1923,9 +1926,9 @@ function myDataView(){
       '<div class="actions">'+btn('Сбросить все исследования','data-reset:all','bare')+
       btn('Начать общий маршрут заново, сохранив ответы','data-reset:route','bare')+
       btn('Удалить историю прохождений','data-reset:history','bare')+btn('Удалить дневник','data-reset:journal','bare')+
-      btn('Удалить копию и закрыть профиль на этом устройстве','data-reset:device','bare')+
-      btn('Заблокировать личный профиль','lock','bare')+'</div>':profilesView('my-data'))+
-    (online.session&&online.member?btn('Удалить аккаунт','cloud-delete-account','bare'):'')+
+      btn('Удалить копию с этого устройства','data-reset:device','bare')+
+      btn('Заблокировать личные данные на этом устройстве','lock','bare')+'</div>':profilesView('my-data'))+
+    (online.session&&online.member?btn('Удалить аккаунт и данные','cloud-delete-account','bare'):'')+
     '<p class="muted">Локальный сброс не отзывает переданные отчёты. Их можно отозвать отдельно.</p>';
 }
 function resetStudyAnswers(study){
@@ -4006,7 +4009,7 @@ function catalogView() {
       '<button class="btn primary">Дальше</button>'+btn('Пропустить','catalog-skip','bare')+
       (catalogAnswered(q)?btn('Оставить сохранённый ответ','catalog-reuse','bare'):'')+
       (plan[0].id!==q.id?btn('Предыдущий вопрос','catalog-back','bare'):'')+btn('Посмотреть отчёт','catalog-report','bare')+
-      '</div></form><div class="actions">'+btn('Сохранить и выйти','catalog-pause')+btn('Продолжить позже','catalog-pause','bare')+'</div>'+(closeAvailable()&&!study.private&&online.friends.some(friend=>friend.accepted)?
+      '</div></form><div class="actions">'+btn('Продолжить позже','catalog-pause','bare')+'</div>'+(closeAvailable()&&!study.private&&online.friends.some(friend=>friend.accepted)?
         '<p class="muted small">После завершения действуют твои настройки публикации.</p>'+btn('Изменить доступ до завершения','close-before','bare'):'')+'</section>';
   }
   return intro+'<section class="panel"><h2>Что можно узнать</h2><p>'+escape(study.learn)+'</p><p>'+catalogTime(study)+'</p>'+
@@ -4917,6 +4920,9 @@ function onlineShareFields() {
 const onlineSections = data => Array.isArray(data) ? data.filter(s=>typeof s?.title==='string' && Array.isArray(s.rows))
   .map(s=>({title:s.title,kind:s.kind,score:s.score,chart:s.chart,sensitive:s.sensitive===true,note:typeof s.note==='string'?s.note:'',rows:s.rows.filter(r=>Array.isArray(r)&&r.length===2&&r.every(x=>typeof x==='string'))})) : [];
 async function onlinePublish(recipient,title,sections,sensitive=false) {
+  if(sensitive||sections.some(section=>section.sensitive)){
+    say('Материалы 18+ можно передать только через отдельный защищённый обмен.');return;
+  }
   if(!online.config?.researchEnabled || online.config.restrictedResearch || safetyBlock || !online.friends.some(friend=>friend.accepted&&friend.friend_id===recipient)) {
     say('Выбери друга, который уже принял запрос.');return;
   }
@@ -5398,14 +5404,14 @@ function accountView() {
     '<details class="panel"><summary>Восстановить пароль</summary><form id="cloud-recovery"><label class="field">Адрес для восстановления<input type="email" name="email" required></label><button class="btn">Отправить ссылку</button></form></details>';
   const member=online.member;
   const settings='<form class="panel" id="cloud-name"><h2>Личный аккаунт</h2><label class="field">Имя, которое увидят друзья<input name="name" maxlength="60" required value="'+
-    escape(member?.display_name??'')+'"></label><div class="actions"><button class="btn primary">Сохранить имя</button>'+btn('Выйти','cloud-logout','bare')+'</div>'+
+    escape(member?.display_name??'')+'"></label><div class="actions"><button class="btn primary">Сохранить имя</button>'+btn('Выйти из аккаунта','cloud-logout','bare')+'</div>'+
     (member?'<p>Твой постоянный код дружбы</p><p><code class="word">'+escape(displayedFriendCode(member.friend_code))+'</code></p><div class="actions">'+
       btn('Скопировать код','cloud-copy-code','bare')+btn('Заменить код','cloud-rotate-code','bare')+'</div>':'')+'</form>';
   if(!member) return intro+settings;
   const authControls='<details class="panel" id="account-security"><summary>Безопасность аккаунта</summary><form id="cloud-password">'+
     passwordField('Новый пароль',12,'new-password')+'<button class="btn">Изменить пароль</button></form>'+
     btn('Выйти на других устройствах','cloud-logout-others','bare')+
-    btn('Удалить аккаунт','cloud-delete-account','bare')+'<div id="session-controls">'+sessionControls()+'</div></details>';
+    btn('Удалить аккаунт и данные','cloud-delete-account','bare')+'<div id="session-controls">'+sessionControls()+'</div></details>';
   const friends='<section class="panel"><h2>Друзья</h2><form id="cloud-friend"><label class="field">Код друга<input name="code" required maxlength="45" autocapitalize="off" spellcheck="false"></label><button class="btn primary">Отправить запрос</button></form>'+
     (online.friends.length?'<ul class="stack">'+online.friends.map(friend=>'<li><strong>'+escape(friend.display_name)+'</strong> · '+
       (friend.accepted?'Друг':friend.incoming?'Входящий запрос':'Ожидает подтверждения')+' <span class="actions">'+
@@ -5525,7 +5531,7 @@ function onlineSync(action) {
   const description={
     load:'Можно открыть облачную копию или зашифрованный черновик этого браузера. После открытия автосохранение включится, если версии совпадают.',
     save:'Отдельный пароль шифрует ответы до отправки. Сохрани его, иначе открыть копию будет невозможно. Отправляется только открытый личный профиль, личный маршрут ревности и записи «Отголосков».',
-    delete:'Копия будет удалена из аккаунта на всех устройствах. Уже открытые ответы и отправленные друзьям отчёты останутся на прежних местах.'
+    delete:'Обычная облачная копия и её история будут удалены. Открытые ответы, копии на устройствах и отчёты, отправленные друзьям, останутся.'
   }[action];
   const fields=action==='delete'?'':passwordField('Отдельный пароль копии',action==='save'?12:1,action==='save'?'new-password':'off');
   const localChoice=action==='load'&&getDisk('deeper-pending-'+online.member.user_id)?
@@ -5789,12 +5795,13 @@ const icon = name => '<span class="icon" aria-hidden="true"><svg viewBox="0 0 24
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 })[character]);
-const btn = (label, action, style='', symbol='') => '<button type="button" class="btn '+ style +'" data-action="'+ action +'">'+ (symbol ? icon(symbol) : '') + escape(label) +'</button>';
+const btn = (label, action, style='', symbol='') => helpControl('<button type="button" class="btn '+ style +'" data-action="'+ action +'">'+ (symbol ? icon(symbol) : '') + escape(label) +'</button>', actionHelp[action]?action:action.split(':')[0]);
 const link = (url, label) => '<a href="'+escape(url)+'" target="_blank" rel="noopener noreferrer">'+escape(label)+'</a>';
 const heading = (title, description, label='') => '<header class="intro">'+(label?'<p class="eyebrow">'+label+'</p>':'')+'<h1>'+title+'</h1><p class="muted">'+description+'</p></header>';
 const titled = (title, description='') => '<div class="section-title"><div><h2>'+title+'</h2>'+(description?'<p class="muted small">'+description+'</p>':'')+'</div></div>';
 const notice = content => '<div class="notice">'+content+'</div>';
 const routes = {
+  library:['Библиотека','book'],
   'close-access-page':['Настройки доступа','lock'], home:['Главная','home'], agreements:['Совместные договорённости','chat'], 'my-research':['Мои результаты','file'], portrait:['Мой психологический портрет','spark'], 'my-data':['Мои данные','shield'], 'friends-visibility':['Что видят мои друзья','share'], 'close-people':['Близкие люди','pair'], catalog:['Исследования','book'], interview:['Знакомство с собой','book'], report:['Личное интервью','file'],
   share:['Как меня понимать','share'], together:['Наш общий мир','pair'], talk:['Разговор вдвоём','chat'],
   jealousy:[jealousyTitle,'pair'], echo:[echoTitle,'moon'], world:['Мой внутренний мир','moon'], insights:['Графики и отчёты','file'], account:['Аккаунт и друзья','pair'], science:['Научная база','leaf'], settings:['Настройки','lock']
@@ -5943,9 +5950,9 @@ function applyTheme(){document.documentElement.dataset.theme=preferredTheme();}
 systemTheme.addEventListener('change',applyTheme);
 applyTheme();
 function themeOptions(){
-  return '<label class="theme-options"><select id="atlas-theme" aria-label="Тема оформления">'+
+  return helpControl('<label class="theme-options"><select id="atlas-theme" aria-label="Тема оформления">'+
     [['system','Система'],['light','Светлая'],['dark','Тёмная']].map(([value,label])=>
-      '<option value="'+value+'"'+(themeChoice()===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>';
+      '<option value="'+value+'"'+(themeChoice()===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>','theme');
 }
 function atlasMobileNav(){
   return '<nav class="atlas-mobile" aria-label="Быстрая навигация">'+
@@ -6105,7 +6112,8 @@ function askLock(action) {
     lockWith(storagePassword,action).catch(error=>say(error.message));
     return;
   }
-  openModal('Закрыть личный профиль','<p>Задай пароль, чтобы оставить прогресс зашифрованным до закрытия страницы. Для продолжения в другой день включи сохранение в настройках или скачай личную копию.</p>'+passwordField('Пароль для этой вкладки',12,'new-password')+modalActions('Зашифровать и закрыть'),async data=>{
+  openModal('Заблокировать личные данные',
+    '<p>'+(accountIdentity()?'Ответы будут зашифрованы и сохранены в этом браузере. Для повторного открытия нужен пароль копии.':'Временная копия зашифрована только до закрытия вкладки. Для продолжения в другой день включи сохранение в настройках или скачай копию.')+'</p>'+passwordField('Пароль копии',12,'new-password')+modalActions('Зашифровать и закрыть'),async data=>{
     await lockWith(data.get('password'),action);
   });
 }
@@ -6157,6 +6165,9 @@ function navEntry(key) {
   return '<button type="button" data-action="go:'+key+'"'+(route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+routes[key][0]+'</span></button>';
 }
 function go(next, keepFocus=false) {
+  if(next!=='library'&&route==='library'&&location.protocol!=='file:'){
+    const url=new URL(location.href);url.searchParams.delete('library');history.pushState(null,'',url);
+  }
   if(accountIdentity()&&['together','talk'].includes(next))next='close-people';
   if(next==='insights'&&['echo','jealousy','report'].includes(route))
     selectedResearch=route==='report'?'interview':route;
@@ -6172,8 +6183,8 @@ function go(next, keepFocus=false) {
   if(!keepFocus){document.querySelector('#main')?.focus();window.scrollTo(0,0);}
 }
 function render() {
-  const views = {'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
-  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Ответы остаются у вас</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Закрыть профиль','lock','bare close-profile','lock'):'')+btn('Нужна пауза','safety','bare')+themeOptions()+'</div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div><footer class="foot">глубже, чем слова · Авторские вопросы для самоанализа</footer></main></div></div>'+atlasMobileNav();
+  const views = {library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
+  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','library','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Ответы остаются у вас</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Заблокировать данные','lock','bare close-profile','lock'):'')+btn('Сделать паузу','safety','bare')+themeOptions()+'</div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
 }
 function profilesView(destination='interview') {
   if(accountIdentity())return accountRestorePanel();
@@ -6879,7 +6890,8 @@ window.addEventListener('beforeunload',event=>{
     event.preventDefault();event.returnValue='';
   }
 });
-render();
+const initialLibrary=new URL(location.href).searchParams.get('library');
+if(initialLibrary)openLibrary(initialLibrary,false);else render();
 consumeAuthFragment();
 window.addEventListener('hashchange',consumeAuthFragment);
 </script>
