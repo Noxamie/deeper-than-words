@@ -20,11 +20,9 @@
 .atlas-footer strong{font:650 29px/1 var(--display);color:var(--ink)}.atlas-footer p{margin:6px 0}
 .atlas-footer nav{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px 20px;max-width:43rem}.atlas-footer a{display:inline-flex;align-items:center;gap:5px;text-underline-offset:.2em}
 .atlas-footer svg{width:17px;height:17px}
-.help-control{position:relative;display:inline-flex;align-items:center;gap:3px;max-width:100%}
-.help-info{flex:none;padding:0;width:26px;height:26px;border-radius:50%;border:1px solid var(--control-border);font:700 .77rem var(--sans);color:var(--ink);background:var(--card2);cursor:pointer}
-.help-description,.help-popover{z-index:20;background:var(--card2);color:var(--ink);border:1px solid var(--control-border);box-shadow:0 5px 15px #10121633;font:500 .84rem/1.53 var(--sans);text-align:left;padding:10px 12px;border-radius:7px}
-.help-description{position:absolute;visibility:hidden;pointer-events:none;top:calc(100% + 6px);right:0;width:min(17rem,84vw)}
-.help-popover{position:fixed;display:grid;gap:8px}.help-popover[hidden]{display:none}
-@media (hover:hover) and (min-width:761px){.help-control:has(button[data-action]:hover,button[data-action]:focus-visible,select:hover,select:focus-visible):not(:has([aria-expanded=true]))>.help-description{visibility:visible}.view .help-description{right:auto;left:0}}
-@media(max-width:760px){.library-hero{grid-template-columns:1fr}.library-hero img{height:138px;min-height:0}.atlas-footer nav{justify-content:flex-start}.help-info{width:34px;height:34px}.top .close-profile{display:none}.top .help-control:has(.close-profile){display:none}}
-@media(max-width:410px){.top .tools{gap:4px}.top .tools .help-info{width:23px;height:32px}.top .theme-options select{padding-inline:3px;font-size:.73rem}}
+.help-control{position:relative;display:inline-flex;align-items:center;max-width:100%}
+.btn,.theme-options select{border-radius:999px}
+.help-description{position:fixed;z-index:1000;visibility:hidden;pointer-events:none;background:var(--card2);color:var(--ink);border:1px solid var(--control-border);box-shadow:0 5px 15px #10121633;font:500 .84rem/1.53 var(--sans);text-align:left;padding:10px 12px;border-radius:12px;box-sizing:border-box}
+.help-control[data-help-open]>.help-description{visibility:visible}
+@media(max-width:760px){.library-hero{grid-template-columns:1fr}.library-hero img{height:138px;min-height:0}.atlas-footer nav{justify-content:flex-start}.top .close-profile{display:none}.top .help-control:has(.close-profile){display:none}}
+@media(max-width:410px){.top .tools{gap:4px}.top .theme-options select{padding-inline:8px;font-size:.73rem}}
