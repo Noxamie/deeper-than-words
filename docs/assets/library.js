@@ -142,53 +142,86 @@ function libraryFooter() {
 let actionHelpId=0;
 function helpControl(element,key) {
   if(!actionHelp[key])return element;
-  const [title,description]=actionHelp[key];
+  const [,description]=actionHelp[key];
   const id='action-help-'+(++actionHelpId);
   return '<span class="help-control">'+
     element.replace(/(<button|<select)/,'$1 aria-describedby="'+id+'"')+
-    '<button type="button" class="help-info" aria-label="Подсказка: '+escape(title)+'" aria-expanded="false" aria-controls="'+id+'-panel">i</button>'+
-    '<span class="help-description" id="'+id+'">'+escape(description)+'</span>'+
-    '<span class="help-popover" id="'+id+'-panel" hidden><span>'+escape(description)+'</span>'+libraryLink('help/'+key,'Подробнее')+'</span></span>';
+    '<span class="help-description" role="tooltip" id="'+id+'">'+escape(description)+'</span></span>';
 }
-function setActionHelp(trigger,open){
-  const panel=document.getElementById(trigger.getAttribute('aria-controls'));
+let activeHelp=null, helpTimer=null, touchHelp=null, suppressHelpClick=null;
+function dismissActionHelp(){
+  if(activeHelp)activeHelp.removeAttribute('data-help-open');
+  activeHelp=null;
+}
+function showActionHelp(control){
+  const panel=control.querySelector('.help-description');
   if(!panel)return;
-  trigger.setAttribute('aria-expanded',String(open));
-  panel.hidden=!open;
-  if(open){
-    const box=trigger.getBoundingClientRect();
-    const width=Math.min(288,window.innerWidth-24);
-    panel.style.width=width+'px';
-    panel.style.left=Math.max(12,Math.min(box.left,window.innerWidth-width-12))+'px';
-    panel.style.top=(box.bottom+8)+'px';
-    if(panel.getBoundingClientRect().bottom>window.innerHeight-12){
-      panel.style.top=Math.max(12,box.top-panel.offsetHeight-8)+'px';
-    }
-  }
+  dismissActionHelp();
+  activeHelp=control;
+  control.setAttribute('data-help-open','');
+  const box=control.getBoundingClientRect();
+  const width=Math.min(288,window.innerWidth-24);
+  panel.style.width=width+'px';
+  panel.style.left=Math.max(12,Math.min(box.left,window.innerWidth-width-12))+'px';
+  panel.style.top=(box.bottom+8)+'px';
+  if(panel.getBoundingClientRect().bottom>window.innerHeight-12)
+    panel.style.top=Math.max(12,box.top-panel.offsetHeight-8)+'px';
 }
-
+function helpTarget(event){return event.target.closest('.help-control');}
+document.addEventListener('pointerover',event=>{
+  if(event.pointerType!=='mouse')return;
+  const control=helpTarget(event);
+  if(control&&!control.contains(event.relatedTarget))showActionHelp(control);
+});
+document.addEventListener('pointerout',event=>{
+  if(event.pointerType!=='mouse')return;
+  const control=helpTarget(event);
+  if(control===activeHelp&&control&&!control.contains(event.relatedTarget))dismissActionHelp();
+});
+document.addEventListener('focusin',event=>{
+  const control=helpTarget(event);
+  if(control&&event.target.matches(':focus-visible'))showActionHelp(control);
+});
+document.addEventListener('focusout',event=>{
+  if(activeHelp&&!activeHelp.contains(event.relatedTarget))dismissActionHelp();
+});
+document.addEventListener('pointerdown',event=>{
+  dismissActionHelp();
+  suppressHelpClick=null;
+  if(event.pointerType!=='touch')return;
+  const control=helpTarget(event);
+  if(!control||event.target.closest('select'))return;
+  touchHelp={control,x:event.clientX,y:event.clientY};
+  helpTimer=setTimeout(()=>{
+    if(!touchHelp)return;
+    suppressHelpClick=control;
+    showActionHelp(control);
+  },550);
+});
+function cancelHelpTimer(){clearTimeout(helpTimer);helpTimer=null;touchHelp=null;}
+document.addEventListener('pointermove',event=>{
+  if(touchHelp&&Math.hypot(event.clientX-touchHelp.x,event.clientY-touchHelp.y)>10)cancelHelpTimer();
+});
+document.addEventListener('pointerup',cancelHelpTimer);
+document.addEventListener('pointercancel',cancelHelpTimer);
+document.addEventListener('contextmenu',event=>{
+  if(touchHelp&&helpTarget(event)===touchHelp.control)event.preventDefault();
+});
+document.addEventListener('click',event=>{
+  if(suppressHelpClick&&suppressHelpClick.contains(event.target)){
+    event.preventDefault();event.stopImmediatePropagation();suppressHelpClick=null;return;
+  }
+  dismissActionHelp();
+},true);
 document.addEventListener('click',event=>{
   const reference=event.target.closest('a[data-library]');
   if(reference&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
-    event.preventDefault();
-    openLibrary(reference.dataset.library);
-    return;
+    event.preventDefault();openLibrary(reference.dataset.library);
   }
-  const trigger=event.target.closest('.help-info');
-  document.querySelectorAll('.help-info[aria-expanded=true]').forEach(other=>{
-    if(other!==trigger&&!event.target.closest('.help-popover'))setActionHelp(other,false);
-  });
-  if(trigger)setActionHelp(trigger,trigger.getAttribute('aria-expanded')!=='true');
 });
 document.addEventListener('keydown',event=>{
-  if(event.key!=='Escape')return;
-  const triggers=[...document.querySelectorAll('.help-info[aria-expanded=true]')];
-  for(const trigger of triggers)setActionHelp(trigger,false);
-  if(triggers.length)triggers[0].focus();
+  if(event.key==='Escape')dismissActionHelp();
 });
-function dismissActionHelp() {
-  for(const trigger of document.querySelectorAll('.help-info[aria-expanded=true]'))setActionHelp(trigger,false);
-}
 window.addEventListener('scroll',dismissActionHelp,{passive:true});
 window.addEventListener('resize',dismissActionHelp);
 window.addEventListener('popstate',()=>{
