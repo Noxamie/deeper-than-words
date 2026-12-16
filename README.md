@@ -53,3 +53,7 @@
 [Галерея INNER ATLAS с экранами и примерами PDF](https://noxamie.github.io/deeper-than-words/qa/atlas/)
 
 ![Главная страница INNER ATLAS в тёмной теме](docs/qa/atlas/home-dark-1440.png)
+
+### Вход через Google
+
+Файл `docs/google3badf0f280d9f196.html` нужен для подтверждения владения сайтом в Google Search Console при настройке входа через Google. Он не содержит паролей или пользовательских данных. Удалять его не нужно, чтобы подтверждение оставалось действительным.
