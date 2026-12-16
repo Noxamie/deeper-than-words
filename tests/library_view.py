@@ -17,8 +17,9 @@ with sync_playwright() as pw:
         page.goto(BASE)
         expect(page.get_by_role('heading', name='глубже, чем слова')).to_be_visible()
         footer = page.locator('.atlas-footer')
+        assert footer.get_by_role('link', name='Политика конфиденциальности').get_attribute('href') == './privacy.html'
         assert footer.get_by_role('link', name='GitHub').get_attribute('href').endswith('/Noxamie/deeper-than-words')
-        for label in ('О проекте', 'Библиотека', 'Научная основа', 'Как пользоваться', 'Конфиденциальность', 'Частые вопросы'):
+        for label in ('О проекте', 'Библиотека', 'Научная основа', 'Как пользоваться', 'О данных в приложении', 'Частые вопросы'):
             footer.get_by_role('link', name=label, exact=True).click()
             expect(page.locator('.library-hero h1')).to_be_visible()
         footer.get_by_role('link', name='Библиотека', exact=True).click()
@@ -42,14 +43,26 @@ with sync_playwright() as pw:
         page.locator('#library-sample').select_option('varied')
         expect(page.locator('#library-chart')).to_contain_text('на крайних значениях')
         assert page.locator('meter[value="5"]').count() == 2
+        button = page.get_by_role('button', name='Сделать паузу', exact=True)
+        box = page.locator('#'+button.get_attribute('aria-describedby'))
+        assert page.locator('.help-info').count() == 0
+        assert button.evaluate("el => Number.parseInt(getComputedStyle(el).borderTopLeftRadius) >= 100")
         if width >= 700:
-            button = page.get_by_role('button', name='Сделать паузу', exact=True)
             button.hover()
-            expect(page.locator('#'+button.get_attribute('aria-describedby'))).to_be_visible()
-        tip = page.get_by_role('button', name='Подсказка: Сделать паузу')
-        tip.focus()
-        page.keyboard.press('Enter')
-        box = page.locator('#'+tip.get_attribute('aria-controls'))
+            expect(box).to_be_visible()
+            page.mouse.move(8, 8)
+            expect(box).to_be_hidden()
+            page.keyboard.press('Tab')
+            button.focus()
+        else:
+            point = button.bounding_box()
+            session = page.context.new_cdp_session(page)
+            session.send('Input.dispatchTouchEvent', {'type':'touchStart','touchPoints':[
+                {'x':point['x']+point['width']/2,'y':point['y']+point['height']/2}
+            ]})
+            expect(box).to_be_visible()
+            session.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]})
+            expect(page.locator('dialog')).not_to_be_visible()
         expect(box).to_be_visible()
         rect = box.bounding_box()
         assert 0 <= rect['x'] and rect['x'] + rect['width'] <= width

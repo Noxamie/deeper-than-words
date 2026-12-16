@@ -217,6 +217,9 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 </style>
 <link rel="stylesheet" href="./assets/atlas.css">
 <link rel="stylesheet" href="./assets/library.css">
+<link rel="stylesheet" href="./assets/motion.css">
+<script src="./assets/motion.js"></script>
+<script src="./assets/oauth.js"></script>
 <script src="./assets/library-topics.js"></script>
 <script src="./assets/library.js"></script>
 </head>
@@ -2052,6 +2055,11 @@ function clearAccountScreen(){
 }
 function confirmAccountErasure(){
   if(!online.session||!online.member||automaticSync?.busy)return;
+  if(online.session.atlasGoogle){
+    openModal('Подтвердить аккаунт Google','<p>Для удаления заново войди в тот же аккаунт Google. После возврата потребуется подтвердить удаление.</p>'+
+      modalActions('Перейти к Google'),async()=>startGoogleAuth(null,true));
+    return;
+  }
   openModal('Удалить аккаунт', '<p>Будут удалены учётная запись, облачные копии и связанные материалы. '+
     'Скачанные файлы и локальные зашифрованные профили на каждом устройстве удаляются отдельно.</p>'+
     passwordField('Текущий пароль аккаунта',1,'current-password')+(online.security?.factors.length?totpField():'')+
@@ -2471,7 +2479,7 @@ function scoreDonut(group) {
     }).join('')+(pie?'':'<text x="70" y="71" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="23">'+total+'</text>')+
     '</svg>'+
     '<ul>'+group.items.map(([label,count],i)=>'<li><span class="score-dot" style="--swatch:'+scoringColors[i%scoringColors.length]+'"></span>'+
-      '<span>'+escape(label)+'</span><strong>'+count+' · '+share(count)+'</strong></li>').join('')+'</ul></div><p class="muted small">Всего '+total+
+      '<button class="score-legend-option" type="button" data-chart-slice="'+i+'" aria-pressed="false">'+escape(label)+' <b>'+count+' · '+share(count)+'</b></button></li>').join('')+'</ul></div><p class="muted small">Всего '+total+
       (pie?' отмеченных вариантов.':' ответов.')+'</p></figure>';
 }
 function scoreVertical(title,items,max,caption) {
@@ -2731,9 +2739,9 @@ function scoreGraphs(result,insight) {
   const radar=scoreRadar(scales.map(metric=>({label:metric.label,a:metric.stats.average,min:metric.min,max:metric.max})));
   const domains=scales.length>=2?'<figure class="panel score-figure"><figcaption><strong>Шкалы по отдельности</strong><p>Длина полосы показывает положение внутри диапазона каждой шкалы. Шкалы независимы.</p></figcaption>'+
     '<ul class="score-bars score-axis-bars">'+scales.map(scale=>{
-      const size=(scale.a-scale.min)/(scale.max-scale.min)*100;
-      return '<li><span>'+escape(scale.label)+'</span><strong>'+scoreNumber(scale.a)+' из '+scale.max+'</strong>'+
-        '<span class="research-track" aria-hidden="true"><i style="width:'+size+'%;background:#58B8F4"></i></span></li>';
+      const size=(scale.stats.average-scale.min)/(scale.max-scale.min)*100;
+      return '<li><span>'+escape(scale.label)+'</span><strong>'+escape(scoreValue(scale))+'</strong>'+
+        '<span class="research-track" aria-hidden="true"><i style="width:'+size+'%;background:var(--sapphire)"></i></span></li>';
     }).join('')+'</ul></figure>':'';
   return (groups.length?'<div class="score-grid">'+groups.map(group=>scoreDonut(group)).join('')+'</div>':'')+radar+domains;
 }
@@ -3086,7 +3094,7 @@ function pairScoreView(rows,mine,theirs) {
   };
   const groups=new Map();
   for(const axis of axes)groups.set(axis.study,[...(groups.get(axis.study)??[]),axis]);
-  return ownResults(mine,'Твои раскрытые результаты')+ownResults(theirs,'Результаты, раскрытые другом')+
+  return motionPairIntro()+ownResults(mine,'Твои раскрытые результаты')+ownResults(theirs,'Результаты, раскрытые другом')+
     [...groups].map(([id,items])=>'<section class="panel"><h3>'+escape(catalogById[id].title)+'</h3>'+
       '<figure class="score-figure"><figcaption><strong>Сопоставимые показатели</strong><p>Сплошной столбец — ты, полосатый — друг. Используются одинаковые вопросы, якоря и контекст. Для заданий высота соответствует доле решений с прямой проверкой.</p></figcaption>'+
       '<ul class="score-columns" style="--columns:'+items.length+'">'+items.map(axis=>'<li><span class="score-column score-paired">'+
@@ -3720,11 +3728,14 @@ function atlasArt(study,className=''){
 function catalogTile(study) {
   const status=catalogStatus(study);
   const mode=profile?.catalog?.progress?.[study.id]?.mode;
-  const progress=status&&status.answerCount?status.state+' · '+status.answerCount+' из '+status.total:'';
-  return '<button class="card module atlas-tile" data-action="catalog-open:'+study.id+'">'+atlasArt(study,'atlas-cover')+
+  const progress=status?.answerCount?status.state+' · '+status.answerCount+' из '+status.total:'';
+  const color=['#a88254','#6f9691','#769dbb','#b1775d','#967a51','#969f6b'][catalogStudies.indexOf(study)%6];
+  return '<button class="card module atlas-tile" data-action="catalog-open:'+study.id+'" style="--tile-color:'+color+
+    '" data-adult="'+Boolean(study.private)+'" data-started="'+Boolean(status?.answerCount&&!status.completed)+'"'+
+    (status?.completed?' data-completed':'')+'>'+atlasArt(study,'atlas-cover')+
     '<span class="atlas-tile-in"><span class="atlas-meta">'+catalogTime(study)+(study.private?' · 18+':'')+'</span>'+
     '<strong>'+escape(study.title)+'</strong><span class="desc">'+escape(study.focus)+'</span>'+
-    (progress?'<span class="atlas-meta">'+escape(progress)+(mode==='deep'?' · углублённый':' · короткий')+'</span>':'')+'</span></button>';
+    (progress?'<span class="atlas-meta atlas-status">'+escape(progress)+(mode==='deep'?' · углублённый':' · короткий')+'</span>':'')+'</span></button>';
 }
 function catalogGrid(){return '<div class="grid three" id="research-catalog">'+catalogStudies.map(catalogTile).join('')+'</div>';}
 function catalogOpen(id) {
@@ -3979,7 +3990,7 @@ function catalogNext(study) {
 function catalogView() {
   const study=catalogById[catalogFocus];
   if(!study) return heading('Каталог исследований','Выбери самостоятельное исследование или пройди общий маршрут.')+
-    catalogControls()+catalogGrid();
+    '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+motionCatalogFilters()+catalogControls()+catalogGrid();
   const intro=heading(study.title,study.focus)+btn('К каталогу','catalog-list','bare');
   const full=(study.id==='jealousy'||study.id==='echo')?btn(study.id==='echo'?'Открыть дневник и исходный маршрут':'Открыть исходный маршрут и парный обзор','go:'+study.id,'bare'):'';
   const pairs=study.id==='jealousy'&&(!jealousyFlow.mode||jealousyFlow.mode==='solo')?
@@ -4681,6 +4692,7 @@ async function onlineSignInMfa(form) {
   if(!pending.factors.some(item=>item.id===factor))throw new Error('Выбери свой способ подтверждения.');
   const result=await verifyTotp(factor,data.get('code'),pending.session.access_token);
   await onlineFinishLogin({...pending.session,...result});
+  if(pending.erase)confirmGoogleErasure();
 }
 function mfaLoginView(){
   return '<form id="cloud-mfa-login" class="panel narrow"><h2>Подтверждение входа</h2><p>Открой приложение аутентификации и введи код.</p>'+
@@ -5398,18 +5410,19 @@ function accountView() {
   if(recoveryToken) return intro+'<form id="cloud-password" class="panel"><h2>Задать новый пароль</h2>'+
     passwordField('Новый пароль',12,'new-password')+'<button class="btn primary">Сохранить пароль</button></form>';
   if(pendingMfa)return intro+mfaLoginView();
-  if(!online.session) return intro+'<form class="panel narrow" id="cloud-auth"><h2>Вход или регистрация</h2><label class="field">Email<input type="email" name="email" required autocomplete="email"></label>'+
+  if(!online.session) return intro+googleAccountLayout('<form class="panel narrow" id="cloud-auth"><h2>Вход или регистрация</h2><label class="field">Email<input type="email" name="email" required autocomplete="email"></label>'+
     '<label class="field">Пароль<input type="password" name="password" minlength="12" required autocomplete="current-password"></label><div class="actions">'+
     '<button name="mode" value="signin" class="btn primary">Войти</button><button name="mode" value="signup" class="btn">Создать аккаунт</button></div></form>'+
-    '<details class="panel"><summary>Восстановить пароль</summary><form id="cloud-recovery"><label class="field">Адрес для восстановления<input type="email" name="email" required></label><button class="btn">Отправить ссылку</button></form></details>';
+    '<details class="panel"><summary>Восстановить пароль</summary><form id="cloud-recovery"><label class="field">Адрес для восстановления<input type="email" name="email" required></label><button class="btn">Отправить ссылку</button></form></details>');
   const member=online.member;
   const settings='<form class="panel" id="cloud-name"><h2>Личный аккаунт</h2><label class="field">Имя, которое увидят друзья<input name="name" maxlength="60" required value="'+
     escape(member?.display_name??'')+'"></label><div class="actions"><button class="btn primary">Сохранить имя</button>'+btn('Выйти из аккаунта','cloud-logout','bare')+'</div>'+
     (member?'<p>Твой постоянный код дружбы</p><p><code class="word">'+escape(displayedFriendCode(member.friend_code))+'</code></p><div class="actions">'+
       btn('Скопировать код','cloud-copy-code','bare')+btn('Заменить код','cloud-rotate-code','bare')+'</div>':'')+'</form>';
   if(!member) return intro+settings;
-  const authControls='<details class="panel" id="account-security"><summary>Безопасность аккаунта</summary><form id="cloud-password">'+
-    passwordField('Новый пароль',12,'new-password')+'<button class="btn">Изменить пароль</button></form>'+
+  const authControls='<details class="panel" id="account-security"><summary>Безопасность аккаунта</summary>'+
+    (online.session.atlasGoogle?'<p>Вход выполнен через Google.</p>':'<form id="cloud-password">'+
+    passwordField('Новый пароль',12,'new-password')+'<button class="btn">Изменить пароль</button></form>')+
     btn('Выйти на других устройствах','cloud-logout-others','bare')+
     btn('Удалить аккаунт и данные','cloud-delete-account','bare')+'<div id="session-controls">'+sessionControls()+'</div></details>';
   const friends='<section class="panel"><h2>Друзья</h2><form id="cloud-friend"><label class="field">Код друга<input name="code" required maxlength="45" autocapitalize="off" spellcheck="false"></label><button class="btn primary">Отправить запрос</button></form>'+
@@ -6184,7 +6197,10 @@ function go(next, keepFocus=false) {
 }
 function render() {
   const views = {library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
-  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','library','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Ответы остаются у вас</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Заблокировать данные','lock','bare close-profile','lock'):'')+btn('Сделать паузу','safety','bare')+themeOptions()+'</div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
+  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','library','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Заблокировать данные','lock','bare close-profile','lock'):'')+btn('Сделать паузу','safety','bare')+themeOptions()+'</div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
+  const entry=route==='catalog'?profile?.catalog?.progress?.[catalogFocus]:null;
+  motionAfterRender([route,route==='catalog'?catalogFocus:null,entry?.view,entry?.cursor,
+    route==='library'?libraryPage:null,route==='close-people'?closeNetwork.study:null,route==='close-people'?closeNetwork.tab:null].join('|'));
 }
 function profilesView(destination='interview') {
   if(accountIdentity())return accountRestorePanel();
@@ -6219,7 +6235,7 @@ function homeView() {
     '<h1>глубже,<br><em>чем слова</em></h1><p>'+(profile?'Твой атлас, '+escape(profile.name)+'. ':'')+
     'Исследуй свои реакции и потребности. Находи слова для того, что важно тебе и близким.</p>'+
     '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+(!accountIdentity()?btn('Личный аккаунт','go:account','bare'):'')+'</div></div>'+
-    '<div class="atlas-art">'+atlasArt(null)+'<p class="atlas-caption">Внутренний мир · Связи · Опыт</p></div></section>'+
+    '<div class="atlas-art">'+atlasArt(null)+motionOrbits()+'</div></section>'+
     '<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:'16')+'</strong><span>'+
     (profile?'Завершено исследований':'Исследований о себе и отношениях')+'</span></div><div><strong>'+(profile?'Портрет':'Личное')+
     '</strong>'+btn(profile?'Открыть портрет':'Начать в гостевом режиме',profile?'go:portrait':'profile:0:catalog','bare')+'</div>'+
@@ -6227,7 +6243,7 @@ function homeView() {
     unfinishedCatalog()+(profile?'<div class="actions">'+btn('Близкие люди и их обновления','go:close-people','bare')+btn('Состояние сохранения','go:my-data','bare')+'</div>':'')+
     '<header class="atlas-section"><div><p class="atlas-kicker">Каталог</p><h2>Исследования</h2></div>'+btn('Весь каталог','go:catalog','bare')+'</header>'+
     '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+
-    catalogGrid()+catalogControls()+profilesView('catalog');
+    motionCatalogFilters()+catalogGrid()+catalogControls()+profilesView('catalog');
 }
 function matches(rule,answer) {
   if(!answer) return false;
@@ -6560,6 +6576,7 @@ function settingsView() {
     (active===1?'<form id="name-form" class="row"><label class="field">Имя<input name="name" maxlength="60" required value="'+escape(profile.name)+'"></label><button type="submit" class="btn">Сохранить имя</button></form>':'<p>'+escape(profile.name)+'</p>')+
     '<p class="muted">'+(diskEnabled?'Включено зашифрованное сохранение в этом браузере.':'Сейчас ответы остаются в открытом профиле этой вкладки. Можно включить сохранение с паролем.')+'</p><div class="actions">'+(diskEnabled?btn('Выключить сохранение','disable-disk'):btn('Включить сохранение','enable-disk','primary','lock'))+btn('Скачать личную копию','private-export')+btn('Восстановить копию','private-import')+btn('Удалить свои ответы','remove-private','bare')+'</div></section>';
   return heading('Настройки','Управляй сохранением, переносом и удалением своих ответов.')+
+    '<section class="panel"><h2>Оформление</h2>'+motionSettings()+'</section>'+
     '<div class="actions">'+btn('Аккаунт и код дружбы','go:account','primary')+btn('Научная база','go:science','bare')+legacyButton()+'</div>'+
     (!accountIdentity()?'<details class="panel"><summary>Офлайн-обмен файлами</summary>'+btn('Открыть совместные файлы','go:together','bare')+btn('Разговор без аккаунта','go:talk','bare')+'</details>':'')+
     notice('<p>На общем устройстве закрывай профиль перед тем, как передать экран. В активном профиле ответы можно прочитать. Зашифрованные данные могут оставаться в резервных копиях браузера и устройства. Запомни пароль: восстановить его здесь невозможно.</p>')+personal+
@@ -6667,10 +6684,7 @@ app.addEventListener('toggle',event=>{
 app.addEventListener('input',event=>{
   const field=event.target;
   if(field.id==='search-catalog') {
-    const query=field.value.trim().toLocaleLowerCase('ru-RU');
-    const cards=[...document.querySelectorAll('#research-catalog .module')];
-    cards.forEach(card=>{card.hidden=!card.textContent.toLocaleLowerCase('ru-RU').includes(query);});
-    document.querySelector('#catalog-count').textContent=query?'Найдено: '+cards.filter(card=>!card.hidden).length:'';
+    motionFilterCatalog();
     return;
   }
   if(field.id!=='search-results') return;
@@ -6739,6 +6753,7 @@ document.addEventListener('click',event=>{
   if(route==='agreements'&&action==='agreement-refresh'){openAgreements(agreementFriend).catch(error=>say(error.message));return;}
   if(route==='agreements'&&['agreement-accept','agreement-withdraw'].includes(action)){decideAgreement(action,value);return;}
   if(action==='go'&&value==='catalog'){catalogFocus=null;catalogReview=false;go('catalog');return;}
+  if(action==='google-sign-in'){startGoogleAuth(button);return;}
   if(action==='atlas-jump'){document.getElementById('atlas-'+value)?.focus();return;}
   if(action.startsWith('intimate-cloud-')){intimateCloudAction(action,value).catch(error=>say(error.message));return;}
   if(action.startsWith('close-')){closeNetworkAction(action,value);return;}
@@ -6892,7 +6907,7 @@ window.addEventListener('beforeunload',event=>{
 });
 const initialLibrary=new URL(location.href).searchParams.get('library');
 if(initialLibrary)openLibrary(initialLibrary,false);else render();
-consumeAuthFragment();
+consumeGoogleCallback().then(handled=>{if(!handled)consumeAuthFragment();});
 window.addEventListener('hashchange',consumeAuthFragment);
 </script>
 </body>
