@@ -1085,6 +1085,10 @@ const echoFields = [
  ['action','Как ты поступил(а)'], ['help','Что помогло'], ['difference','Чем настоящее отличается от прошлого'],
  ['discussion','Что хотелось бы обсудить или оставить личным']
 ];
+const journalDraftFields=[['category',80],...echoFields.map(([key])=>[key,1000])];
+function validateJournalDraft(input){
+  return Object.fromEntries(journalDraftFields.flatMap(([key,size])=>typeof input?.[key]==='string'?[[key,input[key].slice(0,size)]]:[]));
+}
 let echo = {phase:'intro', index:0, answers:{}, journal:[]};
 function echoPlan() {
   const subject = echoQuestions.find(q => [1,2].includes(echo.answers[q.id]));
@@ -1132,8 +1136,8 @@ function echoView() {
       ' '+btn('К исследованию','echo-phase:intro')+'</section>';
   }
   if(echo.phase === 'journal') {
-    return intro + '<section class="panel"><h2>Мои эмоциональные ассоциации</h2><p>Заполни только то, что хочешь сохранить. Записи личные и отправляются в облако только если ты сам(а) включишь синхронизацию и отправишь копию.</p><form id="echo-journal"><label class="field">Своя категория<input name="category" required maxlength="80"></label>' +
-      echoFields.map(([name,label]) => '<label class="field">'+label+'<textarea name="'+name+'" maxlength="1000"></textarea></label>').join('') +
+    return intro + '<section class="panel"><h2>Мои эмоциональные ассоциации</h2><p>Заполни только то, что хочешь сохранить. Записи и черновики сохраняются по твоим настройкам защищённого хранения.</p><form id="echo-journal"><label class="field">Своя категория<input name="category" required maxlength="80" value="'+escape(echo.draft?.category)+'"></label>' +
+      echoFields.map(([name,label]) => '<label class="field">'+label+'<textarea name="'+name+'" maxlength="1000">'+escape(echo.draft?.[name])+'</textarea></label>').join('') +
       '<button class="btn primary">Добавить запись</button></form></section>' + echo.journal.map((entry,i) =>
         '<details class="panel"><summary>'+escape(entry.category)+'</summary>'+jealousyRenderRows(echoFields.filter(([name])=>entry[name]).map(([name,label])=>[label, entry[name]]))+
         btn('Удалить запись','echo-remove:'+i,'bare')+'</details>').join('')+btn('К исследованию','echo-phase:intro');
@@ -1161,6 +1165,7 @@ function echoSubmit(form) {
     const category = data.get('category').trim();
     if(!category || !echoFields.some(([key])=>data.get(key).trim())){say('Добавь категорию и хотя бы одну деталь.');return;}
     echo.journal.push({category,...Object.fromEntries(echoFields.map(([key])=>[key,data.get(key).trim()]))});
+    delete echo.draft;
   } else {
     const question=echoPlan()[echo.index];
     echo.answers[question.id]=Number(data.get('answer'));
@@ -3715,7 +3720,7 @@ function catalogValidate(input) {
       echoFields.every(([key])=>typeof entry[key]==='string'&&entry[key].length<=1000));
     const total=echoQuestions.length+(first?echoDetails.length:0);
     state.personal.echo={phase:['intro','journal','questions','report','unique'].includes(savedEcho.phase)?savedEcho.phase:'intro',
-      index:Number.isInteger(savedEcho.index)?Math.min(Math.max(0,savedEcho.index),total-1):0,answers,journal};
+      index:Number.isInteger(savedEcho.index)?Math.min(Math.max(0,savedEcho.index),total-1):0,answers,journal,draft:validateJournalDraft(savedEcho.draft)};
   }
   const savedJealousy=input.personal?.jealousy;
   if(Object.hasOwn(jealousyContext,savedJealousy?.context??'')) {
@@ -5575,7 +5580,7 @@ function onlineRestore(data,local=false) {
   questionBookmarks.set(owner,Array.isArray(data.bookmarks)?data.bookmarks.slice(0,40).filter(mark=>mark&&
     ['interview','echo','jealousy'].includes(mark.module)&&typeof mark.id==='string'&&/^[a-z0-9:-]{1,80}$/.test(mark.id)):[]);
   reportFavorites.set(owner,new Set(Array.isArray(data.favorites)?data.favorites.filter(id=>(analysisRules.some(rule=>rule.id===id)||catalogBridgeRules.some(rule=>rule[0]===id))):[]));
-  echo={phase:'intro',index:0,answers:{},journal:nextEcho.journal.map(entry=>Object.fromEntries(['category',...echoFields.map(([key])=>key)].map(key=>[key,entry[key]])))};
+  echo={phase:'intro',index:0,answers:{},draft:validateJournalDraft(nextEcho.draft),journal:nextEcho.journal.map(entry=>Object.fromEntries(['category',...echoFields.map(([key])=>key)].map(key=>[key,entry[key]])))};
   for(const q of echoQuestions) {
     const value=nextEcho.answers[q.id];
     if(Number.isInteger(value)&&value>=0&&value<q.options.length) echo.answers[q.id]=value;
@@ -6795,8 +6800,16 @@ app.addEventListener('input',event=>{
   document.querySelector('#search-result-count').textContent=query?'Разделов найдено: '+records.filter(record=>!record.hidden).length:'';
 });
 app.addEventListener('input',event=>{
-  const form=event.target.closest('#catalog-question');
-  if(form)captureCatalogDraft(form);
+  const form=event.target.closest('#catalog-question,#echo-journal');
+  if(form?.id==='catalog-question')captureCatalogDraft(form);
+  if(form?.id==='echo-journal'){
+    echo.draft=validateJournalDraft(Object.fromEntries(new FormData(form)));
+    if(profile){
+      clearTimeout(draftTimer);
+      draftTimer=setTimeout(()=>{draftTimer=null;persist();},220);
+      refreshSaveBadge();
+    }
+  }
 });
 app.addEventListener('change',event=>{
   const field=event.target;
@@ -7021,7 +7034,7 @@ window.addEventListener('beforeunload',event=>{
   const unsavedLocal=profile&&!diskEnabled&&(hasPrivateLocalData()||
     catalogStudies.some(study=>study.private&&profile.catalog?.drafts?.[study.id])||
     !automaticSync&&(Object.keys(profile.answers).length||Object.keys(profile.catalog?.answers??{}).length||
-      Object.keys(profile.catalog?.drafts??{}).length));
+      Object.keys(profile.catalog?.drafts??{}).length||Object.values(echo.draft??{}).some(Boolean)));
   if(cloudPending&&!saveStatus().local||draftTimer||pendingSaves||unsavedLocal){
     event.preventDefault();event.returnValue='';
   }
