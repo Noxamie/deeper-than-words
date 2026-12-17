@@ -223,7 +223,9 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <script src="./assets/worlds.js"></script>
 <link rel="stylesheet" href="./assets/worlds.css">
 <script src="./assets/motion.js?v=immersive"></script>
-<script src="./assets/oauth.js?v=immersive"></script>
+<script src="./assets/oauth.js?v=account-session"></script>
+<script src="./assets/supabase-auth.min.js" defer></script>
+<script src="./assets/account-session.js"></script>
 <script src="./assets/library-topics.js"></script>
 <script src="./assets/library.js?v=saving"></script>
 <script src="./assets/save-status.js?v=refinement"></script>
@@ -2066,10 +2068,12 @@ function resetPersonalData(id) {
   });
 }
 function clearDeletedAccount(){
+  forgetAccountSession();
   if(online.member){try{putDisk('deeper-pending-'+online.member.user_id,null);}catch{}}
   clearAccountScreen();
 }
 function clearAccountScreen(){
+  accountSessionRemembered=false;
   stopAutomaticSync();
   if(online.config?.restrictedResearch)online.config.researchEnabled=false;
   savedCloudAt=null;accountCopy=null;localSavedAt=null;closeAccessState=null;
@@ -2129,8 +2133,8 @@ async function authManagement(form) {
   }
   const token=recoveryToken??online.session?.access_token;
   if(!token) throw new Error('Сначала войди или открой ссылку из письма.');
-  await cloudRequest('/auth/v1/user',{method:'PUT',body:{password:fields.get('password')},token});
-  if(recoveryToken){recoveryToken=null;online.session=null;}
+  const changed=await cloudRequest('/auth/v1/user',{method:'PUT',body:{password:fields.get('password')},token});
+  if(recoveryToken){forgetAccountSession(changed?.id);clearAccountScreen();}
   form.reset();say('Пароль изменён.');go('account');
 }
 
@@ -4728,7 +4732,7 @@ const dateTimeLabel = value => value ? new Date(value).toLocaleString('ru-RU') :
 function verifiedFactors(user) {
   return (user?.factors??[]).filter(factor=>factor.status==='verified'&&factor.factor_type==='totp');
 }
-async function accountFactors(token=online.session?.access_token) {
+async function accountFactors(token) {
   return verifiedFactors(await cloudRequest('/auth/v1/user',{token}));
 }
 async function verifyTotp(factor,code,token) {
@@ -4739,7 +4743,7 @@ async function verifyTotp(factor,code,token) {
 function totpField() {
   return '<label class="field">Шестизначный код<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>';
 }
-async function onlineFinishLogin(session) {
+async function onlineFinishLogin(session,{restoring=false,remember=true}={}) {
   // Save the guest's pending encrypted write before changing the storage namespace.
   if(profile&&!accountIdentity()){
     await saveQueue;
@@ -4770,7 +4774,9 @@ async function onlineFinishLogin(session) {
     }else accountCopy=null;
     if(!encryptedAccountLocal()&&!pendingAccountDraft()&&accountCopy===null)
       openAccountRecord(freshAccount());
-    go('home');
+    if(!restoring&&remember)online.session=await rememberAccountSession(session);
+    accountSessionRemembered=sameAccountSession(storedAccountSession(),online.session);
+    if(!restoring||route!=='library')go('home');
   } catch(error) {
     clearAccountScreen();
     throw error;
@@ -4783,7 +4789,7 @@ async function onlineSignInMfa(form) {
   const factor=data.get('factor');
   if(!pending.factors.some(item=>item.id===factor))throw new Error('Выбери свой способ подтверждения.');
   const result=await verifyTotp(factor,data.get('code'),pending.session.access_token);
-  await onlineFinishLogin({...pending.session,...result});
+  await onlineFinishLogin({...pending.session,...result},{remember:pending.remember});
   if(pending.erase)confirmGoogleErasure();
 }
 function mfaLoginView(){
@@ -4817,7 +4823,9 @@ function sessionControls() {
     (security.factors.length?'<p>Подтверждение через приложение включено.</p><ul>'+security.factors.map((factor,i)=>
       '<li>'+escape(factor.friendly_name??'Аутентификатор '+(i+1))+' '+btn('Удалить аутентификатор','cloud-mfa-remove:'+factor.id,'bare')+'</li>').join('')+'</ul>':
       btn('Подключить аутентификатор','cloud-mfa-enroll','primary'))+
-    '<h3>Устройства и сеансы</h3><ul>'+list.map(session=>'<li><strong>'+escape(sessionDevice(session.user_agent??''))+'</strong>'+
+    '<h3>Устройства и сеансы</h3><p>'+(accountSessionRemembered?'Этот браузер запоминает вход, пока сеанс действует.':'Вход открыт в этой вкладке.')+
+    ' Личный пароль для ответов хранится только до блокировки или закрытия страницы.</p>'+
+    btn('Забыть вход на этом устройстве','cloud-logout','bare')+'<ul>'+list.map(session=>'<li><strong>'+escape(sessionDevice(session.user_agent??''))+'</strong>'+
       (session.is_current?' · текущий':'')+'<p class="muted small">Создан: '+escape(dateTimeLabel(session.created_at))+
       ' · активность: '+escape(dateTimeLabel(session.last_seen_at))+'</p>'+
       (session.is_current?'':btn('Завершить сеанс','cloud-session-revoke:'+session.session_id,'bare'))+'</li>').join('')+
@@ -4836,7 +4844,8 @@ async function setupTotp(){
   openModal('Подключить аутентификатор','<p>Добавь новый аккаунт с ключом ниже в приложение для одноразовых кодов. Затем введи первый код.</p>'+
     '<p><code class="word select-all">'+escape(enrolled.totp.secret)+'</code></p>'+totpField()+modalActions('Подтвердить'),async fields=>{
     const verified=await verifyTotp(enrolled.id,fields.get('code'),token);
-    online.session={...online.session,...verified};
+    const updated={...online.session,...verified};
+    online.session=storedAccountSession()?await rememberAccountSession(updated):updated;
     await refreshSessionSecurity();dialog.close();say('Двухфакторный вход включён.');go('account');
   });
 }
@@ -4866,7 +4875,8 @@ function securityAction(action,value){
     if(!online.security?.factors.some(factor=>factor.id===value)) return true;
     openModal('Удалить аутентификатор?','<p>Подтверди действие кодом. Другие сеансы будут завершены.</p>'+totpField()+modalActions('Удалить'),async fields=>{
       const verified=await verifyTotp(value,fields.get('code'),online.session.access_token);
-      online.session={...online.session,...verified};
+      const updated={...online.session,...verified};
+      online.session=storedAccountSession()?await rememberAccountSession(updated):updated;
       await cloudRequest('/auth/v1/logout?scope=others',{method:'POST'});
       await cloudRequest('/auth/v1/factors/'+encodeURIComponent(value),{method:'DELETE'});
       await refreshSessionSecurity();dialog.close();go('account');
@@ -4957,9 +4967,10 @@ async function configureOnline() {
         {...config,researchEnabled:false}:config;
   } catch { /* Local HTML can run without cloud configuration. */ }
 }
-async function cloudRequest(path,{method='GET',body,token=online.session?.access_token}={}) {
+async function cloudRequest(path,{method='GET',body,token}={}) {
   if(!online.config) throw new Error('Облачный проект не подключён.');
   const headers={apikey:online.config.key};
+  if(token===undefined)token=await accountRequestToken();
   if(token) headers.Authorization='Bearer '+token;
   if(body!==undefined) headers['Content-Type']='application/json';
   const reply=await fetch(online.config.url+path,{method,headers,cache:'no-store',body:body===undefined?undefined:JSON.stringify(body)});
@@ -4969,9 +4980,17 @@ async function cloudRequest(path,{method='GET',body,token=online.session?.access
   if(!reply.ok) {
     if(reply.status===403&&payload?.message==='RECENT_PASSWORD_REQUIRED') throw new Error('Для удаления требуется свежий вход с паролем.');
     if(reply.status===409 && payload?.message==='SYNC_CONFLICT') throw new Error('На другом устройстве появилась новая копия. Скачай её перед новой записью.');
-    if(reply.status===401) throw new Error('Войди снова. Проверь пароль, подтверждение email и время действия сеанса.');
+    if(reply.status===401||reply.status===403&&payload?.message==='APP_SESSION_REQUIRED'){
+      const expired=new Error(reply.status===401?'Сеанс больше не действует. Войди снова.':'Этот сеанс завершён или требует второго фактора. Войди снова.');
+      expired.status=reply.status;
+      expired.code=payload?.message;
+      if(!accountSessionChecking&&token&&token===online.session?.access_token){
+        forgetAccountSession();
+        endAccountView();
+      }
+      throw expired;
+    }
     if(payload?.message==='INVALID_FRIEND_CODE') throw new Error('Проверь код. Собственный код использовать нельзя.');
-    if(reply.status===403&&payload?.message==='APP_SESSION_REQUIRED') throw new Error('Этот сеанс завершён или требует второго фактора. Войди снова.');
     if(reply.status===409&&payload?.message==='AGREEMENT_CHANGED') throw new Error('Версия изменилась или действие недоступно. Обнови договорённости.');
     const error=new Error('Операция не выполнена (HTTP '+reply.status+'). Проверь подключение и настройки проекта.');
     error.status=reply.status;
@@ -5002,7 +5021,7 @@ async function onlineRefresh() {
     online.config.researchEnabled ? cloudRequest('/rest/v1/research_shares?select=id,owner_id,recipient_id,title,created_at,data&order=created_at.desc') : [],
     online.config.researchEnabled ? cloudRpc('list_shared_rounds') : []
   ]);
-  if(online.session!==session)return;
+  if(!sameAccountSession(online.session,session))return;
   online.member=members.find(member=>member.user_id===session?.user?.id)??null;
   online.friends=friends;
   online.reports=reports;online.rounds=rounds;
@@ -5499,6 +5518,7 @@ function closeNetworkAction(action,value) {
 function accountView() {
   const intro=heading('Аккаунт и друзья','Доступ с разных устройств, коды дружбы и результаты, которыми ты решил(а) поделиться.')+
     (online.member?accountRestorePanel():btn('Гостевой режим','go:home','bare'));
+  if(accountSessionUnavailable)return intro+'<section class="panel"><h2>Проверка сеанса отложена</h2><p>Проверь подключение. Если сохранённый сеанс действителен, входить заново не потребуется.</p>'+btn('Проверить снова','account-session-retry','primary')+'</section>';
   if(!online.config) return intro+notice('<p>Облачный проект пока не настроен. Исследования и экспорт доступны в локальном режиме. '+
     'Порядок подключения описан в <a href="./SETUP.html">инструкции</a>.</p>');
   if(recoveryToken) return intro+'<form id="cloud-password" class="panel"><h2>Задать новый пароль</h2>'+
@@ -5553,10 +5573,11 @@ async function onlineAuth(form, mode) {
     say('Проверь почту, подтверди адрес и затем войди.');
     return;
   }
+  const remember=rememberDeviceChoice();
   const session=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',body:credentials,token:null});
   const factors=await accountFactors(session.access_token);
-  if(factors.length){pendingMfa={session,factors};form.reset();go('account');return;}
-  await onlineFinishLogin(session);
+  if(factors.length){pendingMfa={session,factors,remember};form.reset();go('account');return;}
+  await onlineFinishLogin(session,{remember});
 }
 function onlineSnapshot(local=false) {
   selectModuleOwner('echo');selectModuleOwner('jealousy');
@@ -5774,6 +5795,7 @@ function onlineAction(action,value) {
       }
       stopAutomaticSync();
       try {await cloudRequest('/auth/v1/logout?scope=local',{method:'POST'});} catch { /* Always clear this device. */ }
+      forgetAccountSession();
       clearAccountScreen();
     } else await onlineRefresh();
     if(dialog.open) dialog.close();
@@ -5984,7 +6006,7 @@ function accountUnlock(destination='home'){
   if(!copy)return;
   const owner=accountIdentity();
   openModal('Открыть мои данные',
-    passwordField('Личный пароль')+(profile?
+    '<p>Ты уже в аккаунте. Личный пароль открывает зашифрованные ответы и возвращает к сохранённому вопросу.</p>'+passwordField('Личный пароль')+(profile?
       '<label class="option"><input type="checkbox" required> Заменить открытый прогресс данными этой копии</label>':'')+
     modalActions('Продолжить'),async fields=>{
     if(automaticSync?.busy)throw new Error('Дождись завершения текущего сохранения.');
@@ -6047,6 +6069,7 @@ function accountRestorePanel(){
     '<p class="muted small" data-local-save-status>'+(locked?'Прогресс защищён паролем.':diskEnabled?
       (localSavedAt?'Сохранено на устройстве · '+escape(dateTimeLabel(localSavedAt)):'Локальная копия открыта.'):
       'Зашифрованное сохранение на устройстве выключено.')+'</p></div></div>'+
+    (locked?'<p class="small muted">Вход в аккаунт сохраняется. Личный пароль нужен для открытия зашифрованных ответов.</p>':'')+
     (online.config.researchEnabled?'<p class="muted small" id="home-sync-status">'+
       escape(!profile&&pendingAccountDraft()?'Найдены ожидающие отправки изменения. Открой свои данные, чтобы продолжить.':
         !profile&&accountCopy?'Открой свои данные, чтобы продолжить.':
@@ -6310,6 +6333,10 @@ function go(next, keepFocus=false) {
   if(!keepFocus){document.querySelector('#main')?.focus();window.scrollTo(0,0);}
 }
 function render() {
+  if(accountSessionChecking){
+    app.innerHTML='<main class="main narrow" aria-busy="true"><section class="panel" role="status"><p class="atlas-kicker">INNER ATLAS</p><h1>Открываем твой атлас</h1><p class="muted">Проверяем сохранённый сеанс.</p></section></main>';
+    return;
+  }
   const views = {library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
   app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','library','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+(profile?btn('Заблокировать данные','lock','bare close-profile','lock'):'')+btn('Сделать паузу','safety','bare')+themeOptions()+'</div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
   const entry=route==='catalog'?profile?.catalog?.progress?.[catalogFocus]:null;
@@ -6904,6 +6931,7 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||working) return;
   const [action,value,destination]=button.dataset.action.split(':');
+  if(action==='account-session-retry'){recoverAccountSession();return;}
   if(action==='theme-open'){atlasWorlds.open();return;}
   if(route==='agreements'&&action==='agreement-refresh'){openAgreements(agreementFriend).catch(error=>say(error.message));return;}
   if(route==='agreements'&&['agreement-accept','agreement-withdraw'].includes(action)){decideAgreement(action,value);return;}
@@ -7082,7 +7110,15 @@ window.addEventListener('beforeunload',event=>{
 });
 const initialLibrary=new URL(location.href).searchParams.get('library');
 if(initialLibrary)openLibrary(initialLibrary,false);else render();
-consumeGoogleCallback().then(handled=>{if(!handled)consumeAuthFragment();});
+if(hasStoredAccountSession()&&!new URL(location.href).searchParams.has('code')&&!location.hash&&!initialLibrary){
+  accountSessionChecking=true;
+  render();
+}
+document.addEventListener('DOMContentLoaded',async()=>{
+  const handled=await consumeGoogleCallback();
+  if(!handled)consumeAuthFragment();
+  if(!recoveryToken&&!pendingMfa&&!online.session&&(accountSessionChecking||hasStoredAccountSession()))await recoverAccountSession();
+});
 window.addEventListener('hashchange',consumeAuthFragment);
 </script>
 </body>

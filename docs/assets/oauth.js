@@ -8,7 +8,7 @@ function googleAccountLayout(emailForm){
   return '<section class="oauth-layout"><div class="oauth-cover"><p class="atlas-kicker">Личное пространство</p>'+
     '<h2>Твой атлас всегда рядом</h2><img src="./assets/immersive-light.svg" alt="">'+
     '<p>Здесь можно открыть свой профиль, вернуться к исследованиям и настроить доступ для близких.</p></div>'+
-    '<div class="oauth-form">'+googleAccountButton()+'<p class="oauth-separator">Или войди с электронной почтой</p>'+emailForm+
+    '<div class="oauth-form"><label class="option"><input type="checkbox" id="remember-device" checked> Запомнить вход на этом устройстве</label>'+googleAccountButton()+'<p class="oauth-separator">Или войди с электронной почтой</p>'+emailForm+
     '<p><a href="./privacy.html">Политика конфиденциальности</a></p></div></section>';
 }
 const oauthUrlSafe=bytes=>to64(bytes).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
@@ -24,7 +24,7 @@ async function startGoogleAuth(button,erase=false){
     }
     const verifier=oauthUrlSafe(crypto.getRandomValues(new Uint8Array(48)));
     const challenge=oauthUrlSafe(new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode(verifier))));
-    sessionStorage.setItem(oauthStorageKey,JSON.stringify({verifier,started:Date.now(),erase:erase?accountIdentity():null}));
+    sessionStorage.setItem(oauthStorageKey,JSON.stringify({verifier,started:Date.now(),remember:erase?Boolean(storedAccountSession()):rememberDeviceChoice(),erase:erase?accountIdentity():null}));
     const target=new URL('/auth/v1/authorize',online.config.url);
     target.search=new URLSearchParams({provider:'google',redirect_to:oauthReturnUrl,code_challenge:challenge,code_challenge_method:'s256',prompt:'select_account'}).toString();
     location.assign(target);
@@ -54,9 +54,10 @@ async function consumeGoogleCallback(){
     if(pending.erase&&session.user.id!==pending.erase){say('Для удаления выбери тот же аккаунт Google.');return true;}
     const factors=await accountFactors(session.access_token);
     session.atlasGoogle=true;
-    if(factors.length){pendingMfa={session,factors,erase:Boolean(pending.erase)};go('account');}
+    const remember=pending.remember!==false;
+    if(factors.length){pendingMfa={session,factors,remember,erase:Boolean(pending.erase)};go('account');}
     else{
-      await onlineFinishLogin(session);
+      await onlineFinishLogin(session,{remember});
       if(pending.erase)confirmGoogleErasure();
     }
   }catch {say('Не удалось завершить вход через Google. Попробуй снова или войди по электронной почте.');}

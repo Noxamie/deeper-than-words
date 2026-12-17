@@ -1,6 +1,8 @@
 """Exercise the browser's OAuth plumbing using a synthetic Supabase provider."""
 import base64
 import hashlib
+import json
+import time
 import os
 from urllib.parse import parse_qs, urlsplit
 
@@ -10,6 +12,15 @@ BASE = os.environ.get('DEEPER_TEST_URL', 'http://127.0.0.1:3076/')
 CLOUD = 'https://oauthfixture.supabase.co'
 USER = '00000000-0000-0000-0000-000000000001'
 KEY = 'atlas-google-pkce'
+GOOGLE_USER = {'id': USER, 'factors': [], 'app_metadata': {'provider': 'google'}}
+
+def jwt_part(value):
+    return base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip('=')
+
+FIXTURE_JWT = '.'.join([
+    jwt_part({'alg': 'HS256', 'typ': 'JWT'}), jwt_part({'sub': USER, 'exp': int(time.time()) + 3600}),
+    base64.urlsafe_b64encode(bytes(32)).decode().rstrip('=')
+])
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
@@ -28,10 +39,10 @@ with sync_playwright() as pw:
             return
         if path.endswith('/token'):
             exchanges.append(route.request.post_data_json)
-            route.fulfill(json={'access_token': 'fixture-not-a-token', 'user': {'id': USER}})
+            route.fulfill(json={'access_token': FIXTURE_JWT, 'refresh_token': 'synthetic-refresh-fixture', 'user': GOOGLE_USER})
             return
         if path.endswith('/user'):
-            route.fulfill(json={'id': USER, 'factors': []})
+            route.fulfill(json=GOOGLE_USER)
             return
         if path.endswith('/member_profiles'):
             route.fulfill(json=[{'user_id': USER, 'display_name': 'Учебный профиль', 'friend_code': 'fictionalcode'}])
@@ -54,6 +65,10 @@ with sync_playwright() as pw:
     assert 'scopes' not in target
     page.goto(BASE+'?code=synthetic-return-code')
     expect(page.locator('.atlas-hero')).to_contain_text('Учебный профиль')
+    assert page.evaluate('Boolean(accountSessionKey && localStorage.getItem(accountSessionKey))')
+    page.reload()
+    expect(page.locator('.atlas-hero')).to_contain_text('Учебный профиль')
+    assert page.evaluate('online.session?.atlasGoogle === true')
     verifier=exchanges[0]['code_verifier']
     challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
     assert challenge==target['code_challenge'][0]
@@ -65,4 +80,4 @@ with sync_playwright() as pw:
     page.goto(BASE+'?code=untracked-return')
     expect(page.locator('#status')).to_contain_text('Срок входа истёк')
     assert len(exchanges)==1
-    print('Google OAuth initiation, PKCE exchange, same-tab callback, cancellation and discarded untracked code passed.')
+    print('Google OAuth initiation, PKCE exchange, same-tab callback, persisted session, cancellation and discarded untracked code passed.')

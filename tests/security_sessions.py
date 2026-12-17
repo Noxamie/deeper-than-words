@@ -52,14 +52,20 @@ with sync_playwright() as pw:
     dialog_button(a,'Подтвердить').click()
     expect(a.locator('#status')).to_contain_text('Двухфакторный вход включён')
     assert a.evaluate("JSON.parse(atob(online.session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).aal")=='aal2'
+    old_a.evaluate("window.previousAccess=online.session.access_token")
     assert old_a.evaluate("cloudRpc('list_friends').then(()=>false,()=>true)")
-    assert old_a.evaluate("cloudRequest('/rest/v1/member_profiles?select=display_name')")==[]
-    assert old_a.evaluate("cloudRpc('save_member',{p_name:'Blocked write'}).then(()=>false,()=>true)")
+    expect(old_a.locator('#cloud-auth')).to_be_visible()
+    assert old_a.evaluate("cloudRequest('/rest/v1/member_profiles?select=display_name',{token:previousAccess})")==[]
+    assert old_a.evaluate("cloudRequest('/rest/v1/rpc/save_member',{method:'POST',token:previousAccess,body:{p_name:'Blocked write'}}).then(()=>false,()=>true)")
     totp_page=device(browser,'MFA synthetic',register=False,pending_mfa=True)
     expect(totp_page.locator('#cloud-name code')).to_have_count(0)
     counter=fresh_counter(counter)
     totp_page.locator('[name=code]').fill(totp(secret,counter))
     button(totp_page,'Подтвердить вход').click()
+    expect(totp_page.locator('.atlas-hero')).to_contain_text('MFA synthetic')
+    totp_page.reload()
+    expect(totp_page.locator('.atlas-hero')).to_contain_text('MFA synthetic')
+    nav(totp_page,'account')
     expect(totp_page.locator('#cloud-name code')).to_be_visible()
 
     b.get_by_text('Безопасность аккаунта',exact=True).click()
@@ -67,8 +73,10 @@ with sync_playwright() as pw:
     b.locator(f'[data-action="cloud-session-revoke:{other_id}"]').click()
     dialog_button(b,'Завершить').click()
     expect(b.locator('dialog')).not_to_be_visible()
+    b2.evaluate("window.previousRefresh=online.session.refresh_token")
     assert b2.evaluate("cloudRpc('list_friends').then(()=>false,()=>true)")
-    assert b2.evaluate("cloudRequest('/auth/v1/token?grant_type=refresh_token',{method:'POST',token:null,body:{refresh_token:online.session.refresh_token}}).then(()=>false,()=>true)")
+    expect(b2.locator('#cloud-auth')).to_be_visible()
+    assert b2.evaluate("cloudRequest('/auth/v1/token?grant_type=refresh_token',{method:'POST',token:null,body:{refresh_token:previousRefresh}}).then(()=>false,()=>true)")
     assert b.evaluate("id=>cloudRpc('list_my_app_sessions').then(rows=>!rows.some(row=>row.session_id===id))",other_id)
 
     friend_connect(a,b)
