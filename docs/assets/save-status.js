@@ -16,7 +16,7 @@ function saveStatus(){
   const privateStudy=route==='catalog'&&catalogById[catalogFocus]?.private||
     route==='insights'&&isIntimateResearch(selectedResearch)||route==='portrait'&&portraitScopes.has(personalOwner());
   const queued=Boolean(pendingAccountDraft());
-  const current=Boolean(automaticSync&&profile&&savedCloudAt&&!draftTimer&&automaticSync.saved===serializedSnapshot());
+  const current=Boolean(automaticSync&&profile&&Number.isInteger(online.version)&&online.version>0&&savedCloudAt&&!draftTimer&&automaticSync.saved===serializedSnapshot());
   const states={
     saved:['Всё сохранено в облаке','Облако подтвердило запись текущих обычных ответов.'],
     saving:['Сохраняется…','Последние изменения ещё записываются.'],

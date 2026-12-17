@@ -5660,7 +5660,9 @@ function onlineSync(action,resume=false) {
 
         if(!snapshot.profile)throw new Error('Сначала разблокируй личный профиль.');
         const encrypted=JSON.parse(await seal(snapshot,password,'sync'));
-        online.version=await cloudRpc('save_snapshot',{p_version:online.version??0,p_data:encrypted});
+        const version=await cloudRpc('save_snapshot',{p_version:online.version??0,p_data:encrypted});
+        if(!Number.isInteger(version)||version<1)throw new Error('Сервер не подтвердил версию.');
+        online.version=version;
         savedCloudAt=new Date().toISOString();
         accountCopy={version:online.version,saved_at:savedCloudAt};
         enableCloudAutosave(password,canonicalSnapshot(snapshot));
