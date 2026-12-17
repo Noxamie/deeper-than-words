@@ -5,6 +5,7 @@ const saveGlyphs={
   saving:'M3 15a4 4 0 0 1 1-7.9 6 6 0 0 1 11.6-1A4.5 4.5 0 0 1 18 15h-3M8 15h.01M11 15h.01',
   local:'M6 17h12V7H6zM3 20h18M10 14h4',
   locked:'M6 10h12v10H6z M8 10V7a4 4 0 0 1 8 0v3',
+  offline:'M4 10a12 12 0 0 1 16 0M7 14a8 8 0 0 1 10 0M10 18a3 3 0 0 1 4 0M3 3l18 18',
   error:'M12 3 2 20h20zM12 9v5M12 17h.01',
   unavailable:'M3 15a4 4 0 0 1 1-7.9 6 6 0 0 1 11.6-1A4.5 4.5 0 0 1 18 15H7M3 3l18 18',
   session:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v5l3 2'
@@ -18,10 +19,11 @@ function saveStatus(){
   const queued=Boolean(pendingAccountDraft());
   const current=Boolean(automaticSync&&profile&&Number.isInteger(online.version)&&online.version>0&&savedCloudAt&&!draftTimer&&automaticSync.saved===serializedSnapshot());
   const states={
-    saved:['Всё сохранено в облаке','Облако подтвердило запись текущих обычных ответов.'],
+    saved:['Сохранено','Все изменения обычных исследований сохранены. Можно закрыть страницу и продолжить позже.'],
     saving:['Сохраняется…','Последние изменения ещё записываются.'],
-    local:['Сохранено на устройстве',privateStudy?'Ответы 18+ зашифрованы в этом браузере.':'Текущая версия зашифрована в этом браузере.'],
-    locked:['Хранилище закрыто','Разблокируй сохранённый прогресс.'],
+    local:['Сохранено на устройстве',privateStudy?'Ответы 18+ зашифрованы в этом браузере.':'Ответы сохранены на этом устройстве. После возвращения открой их своим личным паролем.'],
+    offline:['Нет подключения','Последние ответы ещё не сохранены. Пока не закрывай вкладку.'],
+    locked:['Открыть мои данные','Введи личный пароль и продолжи с прежнего места.'],
     error:['Не удалось сохранить','Открой сведения о сохранении, чтобы проверить причину.'],
     unavailable:['Облако недоступно','Облачное сохранение пока недоступно этому аккаунту.'],
     session:['Только в этой вкладке','Включи защищённое хранение, чтобы продолжить после закрытия.']
@@ -30,7 +32,8 @@ function saveStatus(){
     pendingSaves||draftTimer||!privateStudy&&cloudWritePending?'saving':
     !privateStudy&&navigator.onLine&&allowed&&current?'saved':
     local||!privateStudy&&queued&&!navigator.onLine&&automaticSync?.recovered===serializedSnapshot()?'local':
-    !privateStudy&&allowed&&automaticSync&&navigator.onLine&&!current?'saving':
+    !navigator.onLine?'offline':
+    !privateStudy&&allowed&&automaticSync&&!current?'saving':
     accountIdentity()&&!allowed?'unavailable':'session';
   return {key,label:states[key][0],description:states[key][1],local,allowed,queued,privateStudy,current};
 }
@@ -65,20 +68,22 @@ function saveDetails(){
     return;
   }
   const time=date=>date?escape(dateTimeLabel(date)):'Пока нет';
-  const cloud=state.privateStudy?'Ответы 18+ исключены из обычного облака.':
-    !state.allowed?'Недоступно этому аккаунту.':escape(syncStatus);
+  const cloud=state.privateStudy?'Ответы 18+ остаются на устройстве.':
+    !state.allowed?'Сохранение на других устройствах пока недоступно.':
+    state.current?'Последние обычные ответы сохранены.':
+    !navigator.onLine?'Нет подключения.':cloudSaveError?escape(syncStatus):automaticSync?'Изменения ещё сохраняются.':'Пока выключено.';
   const retry=Boolean(profile&&(diskEnabled||automaticSync));
-  openModal('Состояние сохранения','<dl class="save-facts"><dt>На этом устройстве</dt><dd>'+
-    (state.local?'Текущая версия сохранена':diskEnabled?'Есть настройки защищённого хранения':'Защищённое хранение выключено')+
+  openModal('Состояние сохранения','<p>'+escape(state.description)+'</p><dl class="save-facts"><dt>На этом устройстве</dt><dd>'+
+    (state.local?'Ответы сохранены':diskEnabled?'Последняя запись ещё не подтверждена':'Ответы остаются во вкладке')+
     '</dd><dt>Последняя запись на устройстве</dt><dd>'+time(localSavedAt)+
-    '</dd><dt>Облачная синхронизация</dt><dd>'+cloud+'</dd><dt>Последняя подтверждённая облачная запись</dt><dd>'+
-    time(savedCloudAt)+'</dd><dt>Ожидают отправки</dt><dd>'+((state.queued||automaticSync&&!state.current)&&!state.privateStudy?'Да':'Нет')+
+    '</dd><dt>На других устройствах</dt><dd>'+cloud+'</dd><dt>Последнее сохранение в аккаунте</dt><dd>'+
+    time(savedCloudAt)+'</dd><dt>Есть изменения для отправки</dt><dd>'+((state.queued||automaticSync&&!state.current)&&!state.privateStudy?'Да':'Нет')+
     '</dd></dl>'+(!diskEnabled&&profile?btn('Настроить сохранение','save-setup','primary'):'')+
     (!profile&&!accountIdentity()?btn('Открыть личный профиль','save-open','bare'):'')+
     (profile&&diskEnabled&&state.allowed&&!state.privateStudy&&!automaticSync&&!safetyBlock&&!cloudSaveError?
-      btn(accountCopy?'Разблокировать облачное хранилище':'Включить облачное сохранение','save-connect','bare'):'')+
+      btn(accountCopy?'Открыть мои данные':'Включить облачное сохранение','save-connect','bare'):'')+
     (retry?btn('Повторить сохранение','save-retry','bare'):'')+
-    (cloudSaveError&&!automaticSync&&state.allowed&&state.queued?btn('Посмотреть версии','save-conflict','bare'):'')+
+    (cloudSaveError&&!automaticSync&&state.allowed&&state.queued?btn('Посмотреть изменения','save-conflict','bare'):'')+
     modalActions('Закрыть'),async()=>dialog.close());
 }
 function resumeSavedStudy(fallback='home'){

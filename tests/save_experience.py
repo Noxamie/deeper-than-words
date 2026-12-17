@@ -26,8 +26,9 @@ def state(page, key):
 
 def fill_storage(page):
     modal=page.locator('dialog')
+    if CAPTURES and not (Path(CAPTURES)/'setup.png').exists():
+        modal.screenshot(path=Path(CAPTURES)/'setup.png',animations='disabled')
     modal.locator('[name=password]').fill(PASSWORD)
-    modal.get_by_role('checkbox').first.check()
     if modal.locator('[name=cloud]').count():modal.locator('[name=cloud]').check()
     modal.get_by_role('button',name='Включить сохранение').click()
     expect(modal).to_be_hidden()
@@ -61,11 +62,15 @@ with TemporaryDirectory() as device, sync_playwright() as pw:
         return ctx,page
     ctx,page=boot()
     state(page,'session')
+    ctx.set_offline(True)
+    state(page,'offline')
+    ctx.set_offline(False)
     action(page,'catalog-open:personality').click()
     action(page,'profile:0:catalog').click()
     page.locator('dialog input[name=name]').fill('Учебный профиль')
     page.locator('dialog button[type=submit]').click()
     action(page,'catalog-mode:short').click()
+    action(page,'save-details').click()
     action(page,'save-setup').click()
     fill_storage(page)
     for _ in range(4):answer(page)
@@ -171,6 +176,7 @@ with TemporaryDirectory() as device, sync_playwright() as pw:
     first,a=device_page(folder=cloud_device.name)
     action(a,'catalog-open:personality').click()
     action(a,'catalog-mode:short').click()
+    action(a,'save-details').click()
     action(a,'save-setup').click()
     failure['hold']=True
     fill_storage(a)

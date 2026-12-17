@@ -24,7 +24,6 @@ with TemporaryDirectory() as directory, sync_playwright() as pw:
     action(p,'enable-disk').click()
     secret=__import__('secrets').token_urlsafe(24)
     box.locator('[name=password]').fill(secret)
-    box.get_by_role('checkbox').check()
     box.get_by_role('button',name='Включить сохранение').click()
     expect(box).to_be_hidden()
     nav(p,'catalog')

@@ -13,7 +13,6 @@ with sync_playwright() as pw:
     page.locator('[data-action="enable-disk"]').click()
     dialog=page.locator('dialog')
     dialog.locator('[name=password]').fill('synthetic storage test password')
-    dialog.locator('[type=checkbox]').check()
     dialog.get_by_role('button',name='Включить сохранение',exact=True).click()
     expect(dialog).not_to_be_visible()
     page.locator('#navigation [data-action="go:catalog"]').click()

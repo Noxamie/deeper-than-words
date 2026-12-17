@@ -219,11 +219,12 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <link rel="stylesheet" href="./assets/library.css">
 <link rel="stylesheet" href="./assets/motion.css">
 <link rel="stylesheet" href="./assets/immersive.css?v=saving">
+<link rel="stylesheet" href="./assets/refinement.css">
 <script src="./assets/motion.js?v=immersive"></script>
 <script src="./assets/oauth.js?v=immersive"></script>
 <script src="./assets/library-topics.js"></script>
 <script src="./assets/library.js?v=saving"></script>
-<script src="./assets/save-status.js"></script>
+<script src="./assets/save-status.js?v=refinement"></script>
 </head>
 <body>
 <a class="skip" href="#main">К содержанию</a>
@@ -3881,11 +3882,16 @@ function catalogOptions(q) {
   const options=q.kind==='s'?[1,2,3,4,5]:q.options;
   const selected=q.store==='legacy'?(answer?.type===q.kind?(multi?answer.value:[answer.value]):[])
     :Array.isArray(answer)?answer:[answer];
-  return options.map((label,i)=>{
-    const value=q.kind==='s'?label:i;
-    return '<label class="option"><input name="option" type="'+(multi?'checkbox':'radio')+'" value="'+value+'"'+
+  const scale=q.kind==='s';
+  const meaning=q.prompt.includes('часто')?['Никогда','Очень часто']:['Совсем нет','В полной мере'];
+  const controls=options.map((label,i)=>{
+    const value=scale?label:i;
+    const labelText=scale&&(i===0||i===4)?' aria-label="'+value+' — '+escape(meaning[i===0?0:1])+'"':'';
+    return '<label class="option"><input name="option" type="'+(multi?'checkbox':'radio')+'" value="'+value+'"'+labelText+
       ((draft?draft.options.includes(String(value)):selected.includes(value))?' checked':'')+'>'+escape(label)+'</label>';
-  }).join('')+(q.kind==='s'?'<p class="muted small">'+(q.prompt.includes('часто')?'1 — никогда · 5 — очень часто':'1 — совсем нет · 5 — в полной мере')+'</p>':'')+
+  }).join('');
+  return (scale?'<div class="scale-choices">'+controls+'</div><p class="scale-meaning"><span>1 — '+
+    escape(meaning[0])+'</span><span>5 — '+escape(meaning[1])+'</span></p>':controls)+
     (q.store==='legacy'&&q.kind==='m'?'<label class="field">Свой вариант<input name="custom" maxlength="400" value="'+escape(draft?.custom??answer?.custom)+'"></label>':'');
 }
 const narrativeRules = {
@@ -4048,10 +4054,10 @@ function catalogView() {
   if(entry.view==='report')return intro+catalogReport(study);
   if(entry.view==='questions'&&catalogReady(study)) {
     const plan=catalogPlan(study,entry.mode), q=plan.find(item=>item.id===entry.cursor);
-    if(q) return intro+'<section class="panel narrow atlas-question"><p class="atlas-kicker">'+(plan.indexOf(q)+1)+' / '+plan.length+'</p><p>'+plan.filter(catalogAnswered).length+' из '+plan.length+' отмечено в '+(entry.mode==='short'?'коротком':'углублённом')+' режиме</p>'+
-      progressBar(plan.filter(catalogAnswered).length,plan.length)+
-      '<p class="muted small" id="draft-status" role="status">'+(diskEnabled?'Защищённое автосохранение включено.':'Ответы пока в этой вкладке.')+'</p>'+
-      (!diskEnabled?btn('Настроить сохранение','save-setup','bare'):'')+
+    if(q) return '<div class="catalog-question-heading">'+intro+'</div><section class="panel narrow atlas-question">'+
+      '<div class="question-meta"><p class="atlas-kicker" aria-label="Вопрос '+(plan.indexOf(q)+1)+' из '+plan.length+'">'+
+      (plan.indexOf(q)+1)+' / '+plan.length+'</p>'+progressBar(plan.filter(catalogAnswered).length,plan.length)+'</div>'+
+      '<span id="draft-status" aria-hidden="true"></span>'+
       (catalogAnswered(q)?'<p class="muted">Сохранённый ответ. Можно оставить его или обновить.</p>':'')+
       '<form id="catalog-question"><fieldset><legend>'+escape(q.prompt)+'</legend>'+
       (q.subject?'<p class="muted small">'+escape(q.subject)+'</p>':'')+
@@ -4064,8 +4070,8 @@ function catalogView() {
         '<p class="muted small">После завершения действуют твои настройки публикации.</p>'+btn('Изменить доступ до завершения','close-before','bare'):'')+'</section>';
   }
   return intro+'<section class="panel"><h2>Что можно узнать</h2><p>'+escape(study.learn)+'</p><p>'+catalogTime(study)+'</p>'+
-    '<p>Сохранённые ответы на те же вопросы учитываются автоматически. Любой вопрос можно пропустить. После включения зашифрованного хранения прогресс записывается после каждого ответа.</p><div class="actions">'+
-    btn('Короткий режим','catalog-mode:short','primary')+btn('Углублённый режим','catalog-mode:deep')+btn('Открыть отчёт','catalog-report','bare')+
+    '<p>Сохранённые ответы на те же вопросы учитываются автоматически. Любой вопрос можно пропустить. </p><div class="actions">'+
+    (!diskEnabled?btn('Настроить сохранение','save-setup','bare'):'')+btn('Короткий режим','catalog-mode:short','primary')+btn('Углублённый режим','catalog-mode:deep')+btn('Открыть отчёт','catalog-report','bare')+
     full+pairs+'</div></section>';
 }
 function catalogControls(){
@@ -4324,7 +4330,7 @@ function researchPrint(title,sections,visuals='',compact=false) {
   const date=new Intl.DateTimeFormat('ru-RU').format(new Date());
   const sectionList=sections.length?sections.map(section=>section.title):['Личный результат','Показатели и диаграммы','Интерпретация','Научная основа'];
   report.innerHTML=('<header class="report-cover"><p class="atlas-kicker">INNER ATLAS · глубже, чем слова</p><h1>'+escape(title)+'</h1><p>'+
-      escape(profile?.name??'Личный отчёт')+' · '+date+'</p><img src="./assets/immersive-light.svg" alt=""></header>')+
+      escape(profile?.name??'Личный отчёт')+' · '+date+'</p><img src="./assets/refined-print.svg" alt=""></header>')+
     '<section><h2>Содержание</h2><ol>'+sectionList.map(title=>'<li>'+escape(title)+'</li>').join('')+'</ol></section>'+
     (visuals||(!sections.some(section=>section.score||section.chart)&&sections.length?researchChart(sections):''))+sections.map(section=>'<section><h2>'+escape(section.title)+'</h2>'+scoreSectionView(section)+
       (section.kind==='score-bibliography'?'<ul>'+section.rows.map(([label,doi])=>
@@ -4580,7 +4586,7 @@ async function automaticSyncTick(sync) {
     if(sync!==automaticSync) return;
     cloudSaveError=true;cloudWritePending=false;
     if(error.message.includes('На другом устройстве')) {
-      stopAutomaticSync('Есть конфликт версий. Локальные ответы сохранены во вкладке. Проверь обе версии перед заменой.');
+      stopAutomaticSync('На другом устройстве есть изменения. Выбери, с какими ответами продолжить.');
     } else {
       setSyncStatus('Облако не подтвердило запись. Проверь локальное сохранение или повтори попытку.');
     }
@@ -4601,7 +4607,7 @@ function startAutomaticSync() {
   if(!profile){say('Сначала разблокируй личную копию.');return;}
   openModal('Включить автосохранение', '<p>Изменения будут шифроваться на этом устройстве и отправляться в твой аккаунт, пока эта вкладка открыта и видна. '+
     'Пароль хранится только до закрытия вкладки или выхода. При конфликте изменения остаются здесь.</p>'+
-    passwordField('Отдельный пароль копии',12,'off')+
+    passwordField('Личный пароль',12,'off')+
     '<label class="option"><input type="checkbox" required> Разрешаю автоматически хранить зашифрованные ответы</label>'+modalActions('Включить'),async fields=>{
     const password=fields.get('password');
     const remote=(await cloudRequest('/rest/v1/research_snapshots?select=version,data'))[0];
@@ -5605,18 +5611,18 @@ function onlineRestore(data,local=false) {
 }
 function onlineSync(action,resume=false) {
   if(!online.config?.researchEnabled) return;
-  const title={load:resume?'Разблокировать хранилище':'Открыть облачную копию',save:'Отправить облачную копию',delete:'Удалить облачную копию'}[action];
+  const title={load:resume?'Открыть мои данные':'Открыть данные из облака',save:'Отправить облачную копию',delete:'Удалить облачную копию'}[action];
   if(!title) return;
   const description={
-    load:'Можно открыть облачную копию или зашифрованный черновик этого браузера. После открытия автосохранение включится, если версии совпадают.',
+    load:resume?'':'Выбери, где продолжить, и введи личный пароль.',
     save:'Отдельный пароль шифрует ответы до отправки. Сохрани его, иначе открыть копию будет невозможно. Отправляется только открытый личный профиль, личный маршрут ревности и записи «Отголосков».',
     delete:'Обычная облачная копия и её история будут удалены. Открытые ответы, копии на устройствах и отчёты, отправленные друзьям, останутся.'
   }[action];
-  const fields=action==='delete'?'':passwordField('Отдельный пароль копии',action==='save'?12:1,action==='save'?'new-password':'off');
+  const fields=action==='delete'?'':passwordField('Личный пароль',action==='save'?12:1,action==='save'?'new-password':'off');
   const localChoice=action==='load'&&getDisk('deeper-pending-'+online.member.user_id)?
-    '<label class="option"><input type="checkbox" name="local-draft" checked> Продолжить с черновика этого браузера</label>'+
-      '<label class="option"><input type="checkbox" name="discard-draft"> Если выбираю облачную версию, разрешаю удалить черновик этого браузера</label>':'';
-  openModal(title,'<p>'+description+'</p>'+fields+localChoice+(resume&&action==='load'?'<label class="option"><input type="checkbox" name="protect-device"> Сохранять ответы зашифрованными в этом браузере</label>':'<label class="option"><input type="checkbox" required> Подтверждаю действие</label>')+modalActions(resume?'Разблокировать':'Подтвердить'),async form=>{
+    '<label class="option"><input type="checkbox" name="local-draft" checked> Продолжить с ответами на этом устройстве</label>'+
+      '<label class="option"><input type="checkbox" name="discard-draft"> При открытии данных из облака удалить ожидающие изменения на этом устройстве</label>':'';
+  openModal(title,(description?'<p>'+description+'</p>':'')+fields+localChoice+(resume&&action==='load'?'<details><summary>На личном устройстве</summary><label class="option"><input type="checkbox" name="protect-device"> Сохранять ответы и на этом устройстве</label><p>После закрытия браузера снова понадобится пароль.</p></details>':'<label class="option"><input type="checkbox" required> Подтверждаю действие</label>')+modalActions(resume?'Продолжить':'Подтвердить'),async form=>{
     if(action==='delete') {
       await cloudRequest('/rest/v1/research_snapshots?owner_id=eq.'+encodeURIComponent(online.member.user_id),{method:'DELETE'});
       online.version=null;
@@ -5947,10 +5953,10 @@ function accountUnlock(destination='home'){
   const copy=encryptedAccountLocal();
   if(!copy)return;
   const owner=accountIdentity();
-  openModal('Открыть копию на устройстве',
-    '<p>Введи пароль локального шифрования.</p>'+passwordField()+(profile?
+  openModal('Открыть мои данные',
+    passwordField('Личный пароль')+(profile?
       '<label class="option"><input type="checkbox" required> Заменить открытый прогресс данными этой копии</label>':'')+
-    modalActions('Разблокировать'),async fields=>{
+    modalActions('Продолжить'),async fields=>{
     if(automaticSync?.busy)throw new Error('Дождись завершения текущего сохранения.');
     const password=fields.get('password');
     const data=await unseal(copy,password,'account-local');
@@ -6012,11 +6018,11 @@ function accountRestorePanel(){
       (localSavedAt?'Сохранено на устройстве · '+escape(dateTimeLabel(localSavedAt)):'Локальная копия открыта.'):
       'Зашифрованное сохранение на устройстве выключено.')+'</p></div></div>'+
     (online.config.researchEnabled?'<p class="muted small" id="home-sync-status">'+
-      escape(!profile&&pendingAccountDraft()?'Найдены ожидающие отправки изменения. Разблокируй хранилище, чтобы продолжить.':
-        !profile&&accountCopy?'Разблокируй хранилище, чтобы продолжить.':
+      escape(!profile&&pendingAccountDraft()?'Найдены ожидающие отправки изменения. Открой свои данные, чтобы продолжить.':
+        !profile&&accountCopy?'Открой свои данные, чтобы продолжить.':
         accountCopy===undefined&&!profile?'Облачный статус не удалось проверить. Открой настройки аккаунта.':syncStatus)+'</p>':'')+
-    '<div class="actions">'+(locked?btn('Разблокировать и продолжить','save-resume','primary'):!diskEnabled&&profile?btn('Настроить сохранение','save-setup','primary'):'')+
-    (online.config.researchEnabled&&(!profile||accountCopy)?btn(locked?'Открыть версию из облака':'Разблокировать хранилище','account-cloud-restore',locked?'':'primary'):'')+
+    '<div class="actions">'+(locked?btn('Открыть мои данные','save-resume','primary'):!diskEnabled&&profile?btn('Настроить сохранение','save-setup','primary'):'')+
+    (online.config.researchEnabled&&(!profile||accountCopy)?btn(locked?'Открыть версию из облака':'Открыть мои данные','account-cloud-restore',locked?'':'primary'):'')+
     btn('Аккаунт и код дружбы','go:account','bare')+legacyButton()+'</div></section>';
 }
 const getDisk = key => { try {return localStorage.getItem(key);} catch {return null;} };
@@ -6251,7 +6257,7 @@ function useProfile(slot, destination='interview') {
     });
     return;
   }
-  openModal('Открыть профиль','<p>'+names[slot]+'</p>'+passwordField()+modalActions('Открыть'),async data=>{
+  openModal(destination==='resume'?'Открыть мои данные':'Открыть профиль',(destination==='resume'?'':'<p>'+names[slot]+'</p>')+passwordField('Личный пароль')+modalActions('Продолжить'),async data=>{
     const password=data.get('password');
     const opened=await unseal(stored,password,'private');
     const record = validateProfile(opened);
@@ -6326,13 +6332,13 @@ function homeView() {
   return '<section class="hero atlas-hero immersive-hero"><div class="hero-copy"><p class="atlas-kicker">Inner Atlas · Атлас внутреннего мира</p>'+
     '<h1>глубже,<br><em>чем слова</em></h1><p>'+(profile?'Твой атлас, '+escape(profile.name)+'. ':'')+
     'Исследуй свои реакции и потребности. Находи слова для того, что важно тебе и близким.</p>'+
-    '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+(!accountIdentity()?btn('Личный аккаунт','go:account','bare'):'')+'</div></div>'+
+    '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+(!accountIdentity()?btn('Личный аккаунт','go:account','bare'):!profile?btn('Открыть мои данные','save-resume','bare'):!diskEnabled?btn('Настроить сохранение','save-setup','bare'):'')+'</div></div>'+
     '<div class="atlas-art" aria-hidden="true"><div class="immersive-field"></div><div class="immersive-veil"></div></div></section>'+
     '<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:'16')+'</strong><span>'+
     (profile?'Завершено исследований':'Исследований о себе и отношениях')+'</span></div><div><strong>'+(profile?'Портрет':'Личное')+
     '</strong>'+btn(profile?'Открыть портрет':'Начать в гостевом режиме',profile?'go:portrait':'profile:0:catalog','bare')+'</div>'+
     '<div><span>'+ (current?'Последний результат':'Сохраняй прогресс на своём устройстве')+'</span><div>'+recent+'</div></div></section>'+
-    (!profile&&getDisk(profileKey(0))&&!accountIdentity()?btn('Разблокировать и продолжить','save-resume','primary'):'' )+
+    (!profile&&getDisk(profileKey(0))&&!accountIdentity()?btn('Открыть мои данные','save-resume','primary'):'' )+
     unfinishedCatalog()+(profile?'<div class="actions">'+btn('Близкие люди и их обновления','go:close-people','bare')+btn('Состояние сохранения','save-details','bare')+'</div>':'')+
     '<header class="atlas-section"><div><p class="atlas-kicker">Каталог</p><h2>Исследования</h2></div>'+btn('Весь каталог','go:catalog','bare')+'</header>'+
     '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+
@@ -6682,9 +6688,8 @@ function enableDisk(destination='settings'){
   if(!diskEnabled&&encryptedAccountLocal()){accountUnlock(destination);return;}
   if(diskEnabled)return;
   const cloud=Boolean(accountIdentity()&&online.config?.researchEnabled&&accountCopy===null&&!safetyBlock);
-  openModal('Включить зашифрованное сохранение','<p>Придумай пароль хранилища. Ответы будут автоматически шифроваться на этом устройстве. Пароль понадобится, чтобы открыть их после перезапуска.</p>'+passwordField('Пароль для профиля',12,'new-password')+
-    '<label class="option"><input type="checkbox" required> Разрешаю локальное сохранение зашифрованной копии</label>'+
-    (cloud?'<label class="option"><input type="checkbox" name="cloud"> Синхронизировать обычные исследования с этим аккаунтом</label>':'')+
+  openModal('Настроить сохранение','<p>Придумай личный пароль. Он защитит ответы на этом устройстве и понадобится после закрытия браузера.</p>'+passwordField('Личный пароль',12,'new-password')+
+    (cloud?'<label class="option"><input type="checkbox" name="cloud"> Сохранять обычные ответы и на других устройствах</label>':'')+
     modalActions('Включить сохранение'),async data=>{
     const password=data.get('password');
     const account=accountIdentity();
@@ -6699,7 +6704,7 @@ function enableDisk(destination='settings'){
     if(!account)sessionVault[active]=null;
     dialog.close();
     if(sync){online.version=null;enableCloudAutosave(password,null);}
-    say('Зашифрованное сохранение включено.');go(destination);
+    say('Автосохранение включено.');go(destination);
   });
 }
 function disableDisk(){
