@@ -218,10 +218,11 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <link rel="stylesheet" href="./assets/atlas.css">
 <link rel="stylesheet" href="./assets/library.css">
 <link rel="stylesheet" href="./assets/motion.css">
-<script src="./assets/motion.js"></script>
-<script src="./assets/oauth.js"></script>
+<link rel="stylesheet" href="./assets/immersive.css">
+<script src="./assets/motion.js?v=immersive"></script>
+<script src="./assets/oauth.js?v=immersive"></script>
 <script src="./assets/library-topics.js"></script>
-<script src="./assets/library.js"></script>
+<script src="./assets/library.js?v=immersive"></script>
 </head>
 <body>
 <a class="skip" href="#main">К содержанию</a>
@@ -2436,14 +2437,15 @@ function scoreReading(metric) {
   if(level==='mixed')return scoreMixed[metric.id]??(scoreLabel(metric)+' · выраженность заметно меняется от ситуации к ситуации');
   return scoreMiddle[metric.id]??'По этим ответам заметна умеренная выраженность. Полезно проследить, в каких условиях она проявляется сильнее.';
 }
-const scoringColors=['#709abd','#aa795f','#b79966','#709781','#77969e','#a6a288'];
+const scoringColors=['#216d9c','#a34a29','#23785d','#575a9c','#785b16','#a74765'];
+const chartTone=index=>'var(--chart-'+(index%scoringColors.length+1)+','+scoringColors[index%scoringColors.length]+')';
 function scoreRing(metric,reading=scoreReading(metric)) {
   const {stats,min,max,type}=metric;
   const value=type==='tasks'?stats.average:(stats.average-min)/(max-min);
   const title=scoreLabel(metric)+' · '+scoreValue(metric);
   return '<figure class="score-ring"><svg viewBox="0 0 124 124" role="img" aria-label="'+escape(title)+'"><title>'+escape(title)+'</title>'+
     '<circle cx="62" cy="62" r="48" stroke="#BBC8D9" stroke-opacity=".33" stroke-width="9" fill="none"/>'+
-    '<circle cx="62" cy="62" r="48" stroke="#58B8F4" stroke-width="9" stroke-linecap="round" fill="none" pathLength="100" stroke-dasharray="'+
+    '<circle cx="62" cy="62" r="48" stroke="var(--chart-1,#216d9c)" stroke-width="9" stroke-linecap="round" fill="none" pathLength="100" stroke-dasharray="'+
     (value*100).toFixed(3)+' 100" transform="rotate(-90 62 62)"'+(value===0?' opacity="0"':'')+'/>'+
     '<text x="62" y="64" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="16" font-weight="680">'+escape(scoreValue(metric))+'</text></svg>'+
     '<figcaption><strong>'+escape(scoreLabel(metric))+'</strong><span class="score-level">'+escape(scoreLevel(metric))+'</span><p>'+
@@ -2473,12 +2475,12 @@ function scoreDonut(group) {
       offset+=count/total*100;
       const shareValue=offset-start;
       const gap=group.items.length>1?Math.min(.85,shareValue/4):0;
-      return '<circle cx="70" cy="70" '+geometry+' pathLength="100" fill="none" stroke="'+scoringColors[i%scoringColors.length]+
+      return '<circle cx="70" cy="70" '+geometry+' pathLength="100" fill="none" stroke="'+chartTone(i)+
         '" data-share="'+shareValue.toFixed(6)+'" stroke-dasharray="'+(shareValue-gap).toFixed(6)+' 100" stroke-dashoffset="'+(-start-gap/2).toFixed(6)+
         '" transform="rotate(-90 70 70)"><title>'+escape(label+' — '+count+' из '+total+' · '+share(count))+'</title></circle>';
     }).join('')+(pie?'':'<text x="70" y="71" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="23">'+total+'</text>')+
     '</svg>'+
-    '<ul>'+group.items.map(([label,count],i)=>'<li><span class="score-dot" style="--swatch:'+scoringColors[i%scoringColors.length]+'"></span>'+
+    '<ul>'+group.items.map(([label,count],i)=>'<li><span class="score-dot" style="--swatch:'+chartTone(i)+'"></span>'+
       '<button class="score-legend-option" type="button" data-chart-slice="'+i+'" aria-pressed="false">'+escape(label)+' <b>'+count+' · '+share(count)+'</b></button></li>').join('')+'</ul></div><p class="muted small">Всего '+total+
       (pie?' отмеченных вариантов.':' ответов.')+'</p></figure>';
 }
@@ -2591,7 +2593,10 @@ const interpretationPairs=[
  ['conflict','voice','low','love','ask','high','О нежности проще говорить, чем о разногласиях','Просить об отклике в спокойной обстановке получается проще, чем поднимать трудную тему. Попробуй начать разногласие с той же конкретности: назови событие, потребность и удобное время для разговора.'],
  ['stress','recognize','high','attachment','opening','low','Чувства понятны тебе раньше, чем становятся понятны другому','В напряжении удаётся различить переживание, а говорить о нём бывает трудно. Можно сначала назвать степень готовности к разговору и сообщить, нужен ли отклик сейчас или позже.'],
  ['care','request','high','boundaries','autonomy','high','Просьба о помощи и право принимать решение','В ответах легко попросить о конкретной помощи и важно сохранить за собой окончательное решение. Можно сразу назвать, ищешь ли ты помощь с действием, взгляд со стороны или совместное решение.'],
- ['childhood','critique','high','self','feedback','high','Две темы, которые можно рассмотреть вместе','Отмечены воспоминания о критике и напряжение при замечаниях сегодня. Это совместное наличие двух ответов. Чтобы понять нынешнюю реакцию, полезно отдельно учитывать тон и содержание конкретного разговора.']
+ ['childhood','critique','high','self','feedback','high','Две темы, которые можно рассмотреть вместе','Отмечены воспоминания о критике и напряжение при замечаниях сегодня. Это совместное наличие двух ответов. Чтобы понять нынешнюю реакцию, полезно отдельно учитывать тон и содержание конкретного разговора.'],
+ ['self','kind','high','self','feedback','high','Бережность к себе может сосуществовать с напряжением от замечания','Когда ты оцениваешь собственный поступок, в ответах заметна бережность к себе. Замечание близкого при этом может задевать. Попробуй отдельно назвать, что удалось услышать о поступке и какая часть отклика связана с тоном или моментом разговора.'],
+ ['attachment','promise','high','attachment','uncertainty','high','Надёжность обещаний и спокойствие при неясности могут различаться','В описанных обстоятельствах на обещания близкого можно опереться, а при нехватке информации напряжение всё равно заметно. Если планы меняются, простой сигнал о том, когда появится ясность, даёт конкретную точку опоры.'],
+ ['boundaries','autonomy','high','boundaries','refuse','low','Самостоятельность важна, а сказать «нет» иногда трудно','Решать за себя важно, хотя в ответах на конкретные просьбы отказаться бывает сложнее. Если немедленный ответ неудобен, можно сначала попросить времени и вернуться с решением позже.']
 ];
 function meaningfulLevel(metric){
   if(!metric?.stats||metric.stats.count<2)return null;
@@ -2612,7 +2617,8 @@ function interpretationDepth(result,insight) {
     const step=level==='high'?metric.nextHigh:level==='low'?metric.nextLow:
       level==='mixed'?'Сравни обстоятельства, в которых ответы расходятся. Обрати внимание на роль собеседника и условия разговора.':
       level==='middle'?'Отметь, есть ли ситуация, в которой эта сторона становится особенно важной.':'';
-    return '<div class="score-reading"><h4>'+escape(scoreLabel(metric))+'</h4><p>'+escape(explanation)+'</p>'+
+    return '<div class="score-reading"><h4>'+escape(scoreLabel(metric))+'</h4>'+
+      (metric.stats?'<small class="muted">Ответов по этой шкале: '+metric.stats.count+'</small>':'')+'<p>'+escape(explanation)+'</p>'+
       (step?'<p>'+escape(step)+'</p>':'')+'</div>';
   }).join('');
   const same=interpretPairs([result]);
@@ -3006,8 +3012,8 @@ function scoreRadar(axes,second=false,caption=null) {
     '</p></figcaption><svg class="answer-radar" viewBox="0 0 264 264" role="img" aria-label="Лепестковая диаграмма">'+
     [25,50,75,100].map(level=>'<polygon points="'+axes.map((_,i)=>point(i,level).join(',')).join(' ')+
       '" stroke="#90A3BE" stroke-opacity=".6" fill="none"/>').join('')+
-    '<polygon points="'+path(axes.map(axis=>axis.a))+'" stroke="#58B8F4" stroke-width="2.5" fill="#58B8F4" fill-opacity=".26"/>'+
-    (second?'<polygon points="'+path(axes.map(axis=>axis.b))+'" stroke="#F18EBE" stroke-width="2.5" stroke-dasharray="6 4" fill="none"/>':'')+
+    '<polygon points="'+path(axes.map(axis=>axis.a))+'" data-score-series="mine" stroke="var(--chart-1,#216d9c)" stroke-width="2.5" fill="var(--chart-1,#216d9c)" fill-opacity=".24"><title>Твой результат</title></polygon>'+
+    (second?'<polygon points="'+path(axes.map(axis=>axis.b))+'" data-score-series="friend" stroke="var(--chart-2,#a34a29)" stroke-width="2.5" stroke-dasharray="6 4" fill="none"><title>Результат друга</title></polygon>':'')+
     axes.map((_,i)=>{
       const [x,y]=point(i,115);
       return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="middle" fill="currentColor">'+(i+1)+'</text>';
@@ -3122,7 +3128,9 @@ function scorePortrait(finished,print=false) {
   const links=allResearchObservations(finished.some(study=>study.private)).filter(item=>
     item.researches.length>1&&item.researches.every(id=>completed.has(id))).slice(0,3);
   const overview=ready.filter(({insight})=>insight.scored.some(metric=>metric.stats.count>1)).slice(0,3);
-  return '<div class="score-layout"><header class="atlas-portrait-intro"><p class="atlas-kicker">INNER ATLAS</p><h2>Мой внутренний мир</h2><p>Личный атлас завершённых исследований</p></header><section class="panel"><h2>Главное в твоём портрете</h2><p>Портрет охватывает '+finished.length+
+  const chapters=print?'':'<nav class="immersive-portrait-nav" aria-label="Главы портрета">'+all.map(({result})=>
+    btn(result.study.title,'atlas-jump:portrait-'+result.study.id,'bare')).join('')+'</nav>';
+  return '<div class="score-layout"><header class="atlas-portrait-intro"><p class="atlas-kicker">INNER ATLAS</p><h2>Мой внутренний мир</h2><p>Личный атлас завершённых исследований</p></header>'+chapters+'<section class="panel"><h2>Главное в твоём портрете</h2><p>Портрет охватывает '+finished.length+
     ' завершённых исследований. В каждой теме свой набор вопросов и отдельные показатели.</p>'+
     (overview.length?'<h3>Общий вывод</h3>'+overview.map(({result,insight})=>'<p><strong>'+
       escape(result.study.title)+'.</strong> '+escape(insight.main+'. '+insight.summary+' '+insight.next)+'</p>').join(''):'')+
@@ -3130,7 +3138,7 @@ function scorePortrait(finished,print=false) {
       '<p>'+escape(item.observation+' '+item.step)+'</p>').join(''):'')+'<div class="score-grid">'+
     ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+
       escape(insight.main)+'</strong></p><p>'+escape(insight.summary)+'</p></section>').join('')+'</div></section>'+
-    interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel"'+(print||i===0?' open':'')+'><summary><strong>'+
+    interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel" id="atlas-portrait-'+result.study.id+'" tabindex="-1"'+(print||i===0?' open':'')+'><summary><strong>'+
       escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+(print?interpretationDepth(result,insight):'')+
       (print?'':'<details><summary>Частные наблюдения</summary>'+portraitHighlights(result.study)+'</details>'+
       btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare'))+'</details>').join('')+'</div>';
@@ -3722,7 +3730,7 @@ function catalogTime(study) {
   return '4–8 мин · до 20 мин';
 }
 function atlasArt(study,className=''){
-  return '<img class="'+className+'" src="./assets/atlas-'+escape(study?.id??'orbit')+'.svg" alt="" decoding="async"'+
+  return '<img class="'+className+'" src="./assets/atlas-'+escape(study?.id??'orbit')+'.svg?v=immersive" alt="" decoding="async"'+
     (className==='atlas-cover'?' loading="lazy"':'')+'>';
 }
 function catalogTile(study) {
@@ -4284,7 +4292,7 @@ function researchPrint(title,sections,visuals='',compact=false) {
   const date=new Intl.DateTimeFormat('ru-RU').format(new Date());
   const sectionList=sections.length?sections.map(section=>section.title):['Личный результат','Показатели и диаграммы','Интерпретация','Научная основа'];
   report.innerHTML=('<header class="report-cover"><p class="atlas-kicker">INNER ATLAS · глубже, чем слова</p><h1>'+escape(title)+'</h1><p>'+
-      escape(profile?.name??'Личный отчёт')+' · '+date+'</p>'+atlasArt(null)+'</header>')+
+      escape(profile?.name??'Личный отчёт')+' · '+date+'</p><img src="./assets/immersive-light.svg" alt=""></header>')+
     '<section><h2>Содержание</h2><ol>'+sectionList.map(title=>'<li>'+escape(title)+'</li>').join('')+'</ol></section>'+
     (visuals||(!sections.some(section=>section.score||section.chart)&&sections.length?researchChart(sections):''))+sections.map(section=>'<section><h2>'+escape(section.title)+'</h2>'+scoreSectionView(section)+
       (section.kind==='score-bibliography'?'<ul>'+section.rows.map(([label,doi])=>
@@ -6231,11 +6239,11 @@ function homeView() {
     .sort((a,b)=>(profile.catalog.progress[b.id].date??'').localeCompare(profile.catalog.progress[a.id].date??''));
   const current=entries[0];
   const recent=current?btn(current.title,'catalog-open:'+current.id,'bare'):btn('Выбрать исследование','go:catalog','bare');
-  return '<section class="hero atlas-hero"><div class="hero-copy"><p class="atlas-kicker">Inner Atlas · Атлас внутреннего мира</p>'+
+  return '<section class="hero atlas-hero immersive-hero"><div class="hero-copy"><p class="atlas-kicker">Inner Atlas · Атлас внутреннего мира</p>'+
     '<h1>глубже,<br><em>чем слова</em></h1><p>'+(profile?'Твой атлас, '+escape(profile.name)+'. ':'')+
     'Исследуй свои реакции и потребности. Находи слова для того, что важно тебе и близким.</p>'+
     '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+(!accountIdentity()?btn('Личный аккаунт','go:account','bare'):'')+'</div></div>'+
-    '<div class="atlas-art">'+atlasArt(null)+motionOrbits()+'</div></section>'+
+    '<div class="atlas-art" aria-hidden="true"><div class="immersive-field"></div><div class="immersive-veil"></div></div></section>'+
     '<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:'16')+'</strong><span>'+
     (profile?'Завершено исследований':'Исследований о себе и отношениях')+'</span></div><div><strong>'+(profile?'Портрет':'Личное')+
     '</strong>'+btn(profile?'Открыть портрет':'Начать в гостевом режиме',profile?'go:portrait':'profile:0:catalog','bare')+'</div>'+
@@ -6754,7 +6762,11 @@ document.addEventListener('click',event=>{
   if(route==='agreements'&&['agreement-accept','agreement-withdraw'].includes(action)){decideAgreement(action,value);return;}
   if(action==='go'&&value==='catalog'){catalogFocus=null;catalogReview=false;go('catalog');return;}
   if(action==='google-sign-in'){startGoogleAuth(button);return;}
-  if(action==='atlas-jump'){document.getElementById('atlas-'+value)?.focus();return;}
+  if(action==='atlas-jump'){
+    const chapter=document.getElementById('atlas-'+value);
+    if(chapter instanceof HTMLDetailsElement)chapter.open=true;
+    chapter?.focus();return;
+  }
   if(action.startsWith('intimate-cloud-')){intimateCloudAction(action,value).catch(error=>say(error.message));return;}
   if(action.startsWith('close-')){closeNetworkAction(action,value);return;}
   if(action.startsWith('catalog-')){catalogAction(action,value);return;}

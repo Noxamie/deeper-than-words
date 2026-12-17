@@ -2,7 +2,7 @@
 
 Личное пространство для самопознания и честных разговоров с близкими. Исследуй свои реакции, потребности и способы общения в удобном темпе. Решай сам, какие результаты оставить себе и чем поделиться.
 
-[Открыть приложение](https://noxamie.github.io/deeper-than-words/) · [Библиотека](https://noxamie.github.io/deeper-than-words/?library=index) · [Научная основа](docs/SCIENCE.md) · [Примеры результатов и экранов](https://noxamie.github.io/deeper-than-words/qa/atlas/)
+[Открыть приложение](https://noxamie.github.io/deeper-than-words/) · [Библиотека](https://noxamie.github.io/deeper-than-words/?library=index) · [Научная основа](docs/SCIENCE.md) · [Примеры результатов и экранов](https://noxamie.github.io/deeper-than-words/qa/immersive/)
 
 ## Возможности
 
@@ -50,10 +50,6 @@
 
 Исследования помогают замечать закономерности и подбирать темы для разговора. Шкалы авторские и описывают ответы в конкретных ситуациях. Они не устанавливают диагноз, причину прошлых переживаний или вероятность успешных отношений. [Пояснения и оригинальные публикации](docs/SCIENCE.md) · [Как читать результаты](SCORING.md)
 
-[Галерея INNER ATLAS с экранами, видеодемонстрациями и примерами PDF](https://noxamie.github.io/deeper-than-words/qa/atlas/)
+[Галерея Immersive Experience: скриншоты, видео и PDF](https://noxamie.github.io/deeper-than-words/qa/immersive/)
 
-![Главная страница INNER ATLAS в тёмной теме](docs/qa/atlas/home-dark-1440.png)
-
-### Вход через Google
-
-Файл `docs/google3badf0f280d9f196.html` нужен для подтверждения владения сайтом в Google Search Console при настройке входа через Google. Он не содержит паролей или пользовательских данных. Удалять его не нужно, чтобы подтверждение оставалось действительным.
+![Главная страница INNER ATLAS в тёмной теме](docs/qa/immersive/home-dark-1440.webp)

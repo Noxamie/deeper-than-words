@@ -6,7 +6,7 @@ function googleAccountButton(){
 }
 function googleAccountLayout(emailForm){
   return '<section class="oauth-layout"><div class="oauth-cover"><p class="atlas-kicker">Личное пространство</p>'+
-    '<h2>Твой атлас всегда рядом</h2><img src="./assets/atlas-orbit.svg" alt="">'+
+    '<h2>Твой атлас всегда рядом</h2><img src="./assets/immersive-light.svg" alt="">'+
     '<p>Здесь можно открыть свой профиль, вернуться к исследованиям и настроить доступ для близких.</p></div>'+
     '<div class="oauth-form">'+googleAccountButton()+'<p class="oauth-separator">Или войди с электронной почтой</p>'+emailForm+
     '<p><a href="./privacy.html">Политика конфиденциальности</a></p></div></section>';

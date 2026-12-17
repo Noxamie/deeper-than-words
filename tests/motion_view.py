@@ -15,12 +15,12 @@ with sync_playwright() as pw:
         page.goto(BASE)
         atlas = page.locator('.atlas-art')
         expect(atlas).to_have_attribute('data-in-view', '')
-        scene = atlas.locator('.motion-orbits g')
+        scene = atlas.locator('.immersive-veil')
         if reduced == 'no-preference':
             initial = scene.evaluate('el=>getComputedStyle(el).transform')
-            page.wait_for_function("previous=>getComputedStyle(document.querySelector('.motion-orbits g')).transform!==previous", arg=initial)
-            atlas.hover(position={'x':90,'y':70})
-            assert atlas.evaluate("el=>el.style.getPropertyValue('--orbit-x')")
+            page.wait_for_function("previous=>getComputedStyle(document.querySelector('.immersive-veil')).transform!==previous", arg=initial)
+            page.locator('.immersive-hero').hover(position={'x':90,'y':70})
+            page.wait_for_function("document.querySelector('.atlas-art').style.getPropertyValue('--orbit-x') !== ''")
         else:
             assert scene.evaluate("el=>el.getAnimations().length")==0
         page.locator('#navigation [data-action="go:catalog"]').click()
@@ -34,7 +34,15 @@ with sync_playwright() as pw:
         page.evaluate("()=>{profile=fresh(0);active=0;catalogOpen('childhood');catalogBegin('short')}")
         question = page.locator('#catalog-question')
         expect(question).to_be_visible()
-        assert bool(question.evaluate("el=>el.getAnimations().length"))==(reduced=='no-preference')
+        animations=question.evaluate("el=>el.getAnimations().map(anim=>({timing:anim.effect.getTiming(),frames:anim.effect.getKeyframes()}))")
+        assert bool(animations)==(reduced=='no-preference')
+        if animations:
+            effect=animations[0]
+            assert effect['timing']['duration']==330 and effect['timing']['delay']==0
+            assert effect['timing']['easing']=='cubic-bezier(0.2, 0.7, 0.25, 1)'
+            assert [frame.get('transform') for frame in effect['frames']]==['translateY(10px)','translateY(0px)']
+            assert [frame.get('opacity') for frame in effect['frames']]==['0.12','1']
+
         assert page.evaluate('''() => {
           const metrics=['Опора','Эмоции'].map(label=>({label,type:'scale',stats:{average:3,count:4},min:1,max:5}));
           const chart=scoreGraphs({distributions:[]},{scored:metrics});
@@ -44,6 +52,6 @@ with sync_playwright() as pw:
         page.locator('#atlas-motion').uncheck()
         page.reload()
         expect(page.locator('html')).to_have_attribute('data-motion', 'off')
-        assert page.locator('.motion-orbits g').evaluate('el=>el.getAnimations().length') == 0
+        assert page.locator('.immersive-veil').evaluate('el=>el.getAnimations().length') == 0
         assert not errors, errors
     print('Browser motion, mouse response, filters, question entrance, reduced motion and preference persistence passed.')

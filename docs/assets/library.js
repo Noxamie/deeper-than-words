@@ -66,8 +66,11 @@ function libraryPanel(title,body) {
 }
 function libraryTopic([id,title,study,meaning,example,myth,source,doi,known,limit]) {
   const subject=catalogById[study];
-  return '<article class="library-paper"><p>'+escape(meaning)+'</p><dl class="library-reading">'+
-    [['Как это выглядит',example],['Распространённое заблуждение',myth],['Что известно',known],['Границы этих знаний',limit]].map(([label,body])=>'<div><dt>'+escape(label)+'</dt><dd>'+escape(body)+'</dd></div>').join('')+
+  const sections=[['example','Как это выглядит',example],['myth','Распространённое заблуждение',myth],
+    ['evidence','Что известно',known],['limits','Границы этих знаний',limit]];
+  return '<article class="library-paper immersive-article"><p>'+escape(meaning)+'</p>'+
+    '<nav aria-label="В этой статье">'+sections.map(([key,label])=>btn(label,'atlas-jump:article-'+key,'bare')).join('')+'</nav><dl class="library-reading">'+
+    sections.map(([key,label,body])=>'<div id="atlas-article-'+key+'" tabindex="-1"><dt>'+escape(label)+'</dt><dd>'+escape(body)+'</dd></div>').join('')+
     '</dl><p>'+link('https://doi.org/'+doi,source)+'</p>'+btn(subject.title,'catalog-open:'+study,'bare','arrow')+'</article>';
 }
 function libraryScience() {
@@ -118,7 +121,7 @@ function libraryView() {
   return '<header class="library-hero"><div><p class="atlas-kicker">INNER ATLAS</p><h1>'+escape(title)+'</h1>'+
     (section?'<p>'+escape(section[2])+'</p>':topic?'':'<p>Психология простыми словами, научные источники и помощь с приложением.</p>')+
     (libraryPage==='index'?'':'<p>'+libraryLink(topic?'topics':'index',topic?'Все психологические статьи':'К разделам библиотеки')+'</p>')+
-    '</div><img src="./assets/atlas-orbit.svg" alt=""></header>'+
+    '</div><img src="./assets/immersive-light.svg" alt=""></header>'+
     '<div class="library-search"><label class="field">Поиск по библиотеке<input type="search" id="library-search" placeholder="Например, доверие или пароль"></label>'+
     '<p id="library-count" role="status"></p><ul id="library-results" hidden></ul></div>'+
     (libraryPage==='index'?'<div class="library-index">'+librarySections.map(([id,label,description],i)=>
