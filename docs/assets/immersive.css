@@ -100,3 +100,4 @@ dialog[open]{animation:immersive-dialog var(--motion-enter) cubic-bezier(.16,.88
 .immersive-article>nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 24px}
 .immersive-article .library-reading>div{border-top:1px solid var(--stroke);padding-top:12px;scroll-margin-top:24px}
 .immersive-article .library-reading dt{font:650 clamp(1.35rem,3vw,2.1rem)/1.2 var(--display)}
+@media print{html,body{background:#fff!important}}
