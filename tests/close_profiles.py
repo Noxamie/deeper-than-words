@@ -46,6 +46,7 @@ def access(page,name,mode,updates=True):
     expect(box).not_to_be_visible()
 
 def complete(page,choice=0,repeat=False,study='personality'):
+    if page.locator('dialog').is_visible(): page.keyboard.press('Escape')
     nav(page,'catalog')
     page.locator('[data-action="catalog-open:'+study+'"]').click()
     if repeat:
@@ -53,6 +54,7 @@ def complete(page,choice=0,repeat=False,study='personality'):
         button(page.locator('dialog'),'Начать заново').click()
     elif not page.locator('#catalog-question').count():
         page.locator('[data-action="catalog-mode:short"]').click()
+    if page.locator('dialog').is_visible(): page.keyboard.press('Escape')
     i=0
     while page.locator('#catalog-question').count():
         form=page.locator('#catalog-question')
@@ -114,6 +116,8 @@ with sync_playwright() as pw:
     assert read(b,aid)==[] and read(d,aid)==[]
     a.evaluate("""()=>{selectedResearch='study-personality';catalogOpen('personality');catalogBegin('short')}""")
     assert read(b,aid)==[]
+    # A previous-version text answer must still obey the friend-specific projection.
+    a.evaluate("value=>{catalogState().answers['personality-0-follow']=value}",MARKER)
     complete(a,0)
     expect(a.locator('#status')).to_contain_text('Учебный Б')
     a.locator('.score-report').screenshot(path=OUT/'short.png')

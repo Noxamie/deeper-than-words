@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const code=readFileSync(new URL('../docs/assets/structured-questions.js',import.meta.url),'utf8');
+const {questions,summary}=vm.runInNewContext(code+'\n({questions:atlasIpipQuestions,summary:atlasIpipSummary})');
+const study={id:'personality'};
+const deep=questions(study,'deep');
+assert.equal(deep.length,50);
+assert.equal(questions(study,'short').length,10);
+assert.equal(new Set(deep.map(q=>q.id)).size,50);
+assert(summary(deep,{}).every(axis=>axis.average===null && axis.count===0));
+const allHigh=Object.fromEntries(deep.map(q=>[q.id,q.reverse?0:4]));
+assert(summary(deep,allHigh).every(axis=>axis.average===5 && axis.count===10));
+const allLow=Object.fromEntries(deep.map(q=>[q.id,q.reverse?4:0]));
+assert(summary(deep,allLow).every(axis=>axis.average===1 && axis.count===10));
+for(const [i,q] of deep.entries())if(i%10<3)allHigh[q.id]=5;
+assert(summary(deep,allHigh).every(axis=>axis.average===null && axis.count===7));
+console.log('IPIP: 50 stable identifiers, 10 preview questions, reverse keys and missing answers passed.');

@@ -19,9 +19,11 @@ with sync_playwright() as pw:
     private_text='КОНТРОЛЬНАЯ_СТРОКА_ТОЛЬКО_ЛОКАЛЬНО'
     while page.locator('#catalog-question').count():
         form=page.locator('#catalog-question')
-        if form.locator('textarea').count(): form.locator('textarea').fill(private_text)
-        else: form.locator('[name=option]').first.check()
+        expect(form.locator('textarea,input[name=custom]')).to_have_count(0)
+        form.locator('[name=option]').first.check()
         form.get_by_role('button',name='Дальше',exact=True).click()
+    # Synthetic legacy answer to exercise backward-compatible private export.
+    page.evaluate("value=>{catalogState().answers['intimacy-0-follow']=value}",private_text)
     assert page.evaluate("JSON.stringify(onlineSnapshot(true)).includes('КОНТРОЛЬНАЯ_СТРОКА_ТОЛЬКО_ЛОКАЛЬНО')")
     assert not page.evaluate("JSON.stringify(onlineSnapshot()).includes('КОНТРОЛЬНАЯ_СТРОКА_ТОЛЬКО_ЛОКАЛЬНО')")
     assert not page.evaluate("researchSections('all').some(s=>s.title.includes('интимная близость'))")

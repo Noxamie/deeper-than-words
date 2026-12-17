@@ -1,0 +1,21 @@
+.sidebar-toggle{display:none}
+.atlas-welcome{margin-block:20px}
+.welcome-step{display:grid;gap:12px}
+.welcome-step p{margin:0}
+.welcome-step img{width:100%;height:auto;max-height:210px;object-fit:contain;border-radius:12px;background:var(--bg)}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=off]) .welcome-step{animation:appear .24s ease}
+}
+@media(min-width:761px){
+  .sidebar-toggle{display:inline-flex}
+  .layout[data-sidebar=compact]{grid-template-columns:68px minmax(0,1fr)}
+  .layout[data-sidebar=compact] .side{padding-inline:9px}
+  .layout[data-sidebar=compact] .side .nav button{justify-content:center;padding-inline:0}
+  .layout[data-sidebar=compact] .side :is(.nav button>span:not(.icon),.brand>span:not(.logo),.private){display:none}
+  .layout[data-sidebar=compact] .side .brand{justify-content:center;padding-inline:0}
+  .layout[data-sidebar=hidden]{grid-template-columns:minmax(0,1fr)}
+  .layout[data-sidebar=hidden]>.side{display:none}
+  .layout>div{min-width:0}
+}
+.score-timeline{display:block;width:100%;max-height:230px}
+@media print{.chart-zoom{display:none!important}}

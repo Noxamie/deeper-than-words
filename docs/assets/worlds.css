@@ -105,3 +105,24 @@
 }
 @keyframes theme-sheet-entry{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 :root[data-motion=off] :is(.immersive-field,.worlds-ray,.atlas-cat *){animation:none}
+
+:is([data-skin=celestial],[data-palette=celestial]){--bg:#090b12;--card:#171c2c;--card2:#303d57;--ink:#f1eadb;--accent:#e0c58e;--muted:#c9cce0;--rule:#8896b8;--ambient:#493e75;--art-secondary:#dbb66a;--chart-4:#c2b9ec;--world-illustration:url(world-celestial.svg)}
+:is([data-skin=ink],[data-palette=ink]){--bg:#f3eee3;--card:#fcf8ed;--card2:#e1d9ca;--ink:#262523;--accent:#8b3529;--muted:#55564e;--rule:#72685e;--ambient:#e4d4b8;--art-secondary:#82877b;--world-illustration:url(world-ink.svg)}
+:is([data-skin=dreamscape],[data-palette=dreamscape]){--bg:#eaf1f5;--card:#fbfcff;--card2:#dce7f1;--ink:#283c51;--accent:#3f4b77;--muted:#486073;--rule:#677f94;--ambient:#dacde6;--art-secondary:#799eb4;--world-illustration:url(world-dreamscape.svg)}
+:is([data-skin=film],[data-palette=film]){--bg:#191613;--card:#312821;--card2:#46362c;--ink:#f2e3cd;--accent:#e2bf97;--muted:#d3c7b3;--rule:#9d896b;--ambient:#5c3439;--art-secondary:#acb594;--world-illustration:url(world-film.svg)}
+@media screen{
+  [data-skin=celestial] .immersive-hero .immersive-field,[data-skin=ink] .immersive-hero .immersive-field,
+  [data-skin=dreamscape] .immersive-hero .immersive-field,[data-skin=film] .immersive-hero .immersive-field{
+    mask-image:var(--world-illustration);
+  }
+  [data-skin=ink] .immersive-hero .immersive-field{background:linear-gradient(140deg,var(--ink),var(--accent));opacity:.54;animation:none}
+  [data-skin=ink] :is(.theme-card,.score-figure,.atlas-question){border-radius:3px}
+  [data-skin=ink] :is(.intro h1,.hero h1){letter-spacing:-.03em}
+  [data-skin=dreamscape] :is(.score-figure,.theme-card,.atlas-question){border-radius:26px;box-shadow:0 10px 24px #596d8920}
+  [data-skin=dreamscape] .immersive-hero .immersive-field{background:linear-gradient(135deg,#b79ed2,#93bacb,#d6ad86);opacity:.69}
+  [data-skin=celestial] :is(.atlas-question,.score-figure){border-inline-start-color:#a68d61}
+  [data-skin=film] :is(.theme-card,.score-figure){border-style:double}
+  [data-skin=film] .worlds-ray{background:repeating-linear-gradient(0deg,#f7dfb520 0 1px,transparent 1px 5px)}
+  [data-skin=film] .side{background:linear-gradient(180deg,var(--side) 60%,#292d22)}
+  .theme-sample[data-palette]{background:var(--world-illustration,none) right center/auto 120% no-repeat,var(--bg)}
+}

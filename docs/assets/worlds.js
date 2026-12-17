@@ -9,7 +9,11 @@
     ['emerald', 'Emerald Noir', 'Тёмный изумруд и нефритовый свет', 'dark'],
     ['aurora', 'Aurora Glass', 'Мятный свет на глубоком синем', 'dark'],
     ['linen', 'Soft Linen', 'Тёплый лён и медные оттенки', 'light'],
-    ['cobalt', 'Cobalt Studio', 'Графит с кобальтовым акцентом', 'dark']
+    ['cobalt', 'Cobalt Studio', 'Графит с кобальтовым акцентом', 'dark'],
+    ['celestial', 'Celestial · Звёздный атлас', 'Созвездия на ночном небе', 'dark'],
+    ['ink', 'Japanese Ink · Японская тушь', 'Тушь и тёплая бумага', 'light'],
+    ['dreamscape', 'Dreamscape · Мир сновидений', 'Перламутровые облака', 'light'],
+    ['film', 'Analog Film · Аналоговая плёнка', 'Плёночный свет и тёплое зерно', 'dark']
   ];
   let stored;
   try { stored = localStorage.getItem(key); } catch {}

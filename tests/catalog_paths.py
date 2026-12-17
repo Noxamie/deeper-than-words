@@ -35,6 +35,7 @@ with sync_playwright() as pw:
     def answer():
         form=page.locator('#catalog-question')
         inputs=form.locator('input[name=option]')
+        assert inputs.count() and not form.locator('textarea,input[name=custom]').count()
         if inputs.count():
             # Pick "заметно задевает" on the jealousy scale and "знакомо и неприятно"
             # for Echo. Other situations use a consistent answer to exercise follow-ups.
@@ -48,8 +49,6 @@ with sync_playwright() as pw:
                 inputs.nth(choice).check()
                 if inputs.first.get_attribute('type')=='checkbox' and inputs.count()>1 and rng.random()<0.45:
                     inputs.nth((choice+1)%inputs.count()).check()
-        else:
-            form.locator('textarea').fill('Конкретная синтетическая ситуация.')
         form.get_by_role('button',name='Дальше',exact=True).click()
 
     short_counts=[]

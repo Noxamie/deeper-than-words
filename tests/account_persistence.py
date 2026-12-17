@@ -55,7 +55,7 @@ def unlock_fifth(page, question, answers):
     dialog.get_by_role('button', name='Продолжить').click()
     expect(page.locator('#catalog-question legend')).to_have_text(question)
     expect(page.locator('.atlas-question .atlas-kicker')).to_contain_text('5 /')
-    assert page.evaluate('JSON.stringify(profile.catalog.answers)')==answers
+    assert page.evaluate('profile.catalog.answers')==answers
 
 with TemporaryDirectory() as device, sync_playwright() as pw:
     executable={'executable_path':'/usr/bin/chromium','args':['--no-sandbox']}
@@ -90,8 +90,8 @@ with TemporaryDirectory() as device, sync_playwright() as pw:
             form.get_by_role('button',name='Дальше',exact=True).click()
     expect(page.locator('.atlas-save')).to_have_attribute('data-save-state','local')
     question=page.locator('#catalog-question legend').inner_text()
-    answers=page.evaluate('JSON.stringify(profile.catalog.answers)')
-    assert answers!='{}'
+    answers=page.evaluate('profile.catalog.answers')
+    assert answers
     assert page.evaluate("""secrets=>!JSON.stringify(localStorage).includes(secrets[0]) &&
         !JSON.stringify(localStorage).includes(secrets[1])""",[PASSWORD,ENCRYPTION])
     page.reload()

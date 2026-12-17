@@ -77,14 +77,14 @@ with TemporaryDirectory() as device, sync_playwright() as pw:
     state(page,'local')
     header=page.locator('.atlas-question .atlas-kicker')
     expect(header).to_contain_text('5 /')
-    prior=page.evaluate("JSON.stringify(profile.catalog.answers)")
+    prior=page.evaluate("profile.catalog.answers")
     question=page.locator('#catalog-question legend').inner_text()
     page.reload()
     state(page,'locked')
     unlock(page)
     expect(page.locator('#catalog-question legend')).to_have_text(question)
     expect(header).to_contain_text('5 /')
-    assert page.evaluate("JSON.stringify(profile.catalog.answers)")==prior
+    assert page.evaluate("profile.catalog.answers")==prior
     # The previous release encrypted only the guest profile, without resume metadata.
     page.evaluate('''async secret=>{
         const old=structuredClone(profile);delete old.resumeStudy;
@@ -93,16 +93,13 @@ with TemporaryDirectory() as device, sync_playwright() as pw:
     page.goto(BASE+'?upgraded=1')
     unlock(page)
     expect(header).to_contain_text('5 /')
-    assert page.evaluate("JSON.stringify(profile.catalog.answers)")==prior
-    for _ in range(10):
-        if page.locator('#catalog-question textarea').count():break
-        answer(page)
-    page.locator('#catalog-question textarea').fill(NOTE)
+    assert page.evaluate("profile.catalog.answers")==prior
+    page.locator('#catalog-question input[name=option]').nth(1).check()
     state(page,'local')
     ctx.close()
     ctx,page=boot()
     unlock(page)
-    expect(page.locator('#catalog-question textarea')).to_have_value(NOTE)
+    expect(page.locator('#catalog-question input[name=option]').nth(1)).to_be_checked()
     for _ in range(50):
         if not page.locator('#catalog-question').count():break
         answer(page)
@@ -192,30 +189,30 @@ with TemporaryDirectory() as device, sync_playwright() as pw:
     second,b=device_page()
     state(b,'locked')
     unlock(b)
-    expect(b.locator('#catalog-question textarea')).to_be_visible()
+    expect(b.locator('#catalog-question input[name=option]').first).to_be_visible()
     state(b,'saved')
     first.set_offline(True)
-    a.locator('#catalog-question textarea').fill(NOTE)
+    a.locator('#catalog-question input[name=option]').nth(1).check()
     state(a,'local')
     a.wait_for_function("()=>Boolean(pendingAccountDraft())")
-    assert NOTE not in a.evaluate('pendingAccountDraft()')
+    assert a.evaluate("JSON.parse(pendingAccountDraft()).purpose")=='pending-sync'
     first.close()
     first,a=device_page(folder=cloud_device.name)
     state(a,'locked')
     unlock(a)
-    expect(a.locator('#catalog-question textarea')).to_have_value(NOTE)
+    expect(a.locator('#catalog-question input[name=option]').nth(1)).to_be_checked()
     state(a,'saved')
     failure['status']=403
-    a.locator('#catalog-question textarea').fill(NOTE+' отказ')
+    a.locator('#catalog-question input[name=option]').nth(2).check()
     state(a,'error')
     failure['status']=0
     a.locator('.atlas-save').click()
     action(a,'save-retry').click()
     state(a,'saved')
-    b.locator('#catalog-question textarea').fill(NOTE+' конфликт')
+    b.locator('#catalog-question input[name=option]').first.check()
     state(b,'error')
     assert b.evaluate("Boolean(pendingAccountDraft()) && !automaticSync")
-    expect(b.locator('#catalog-question textarea')).to_have_value(NOTE+' конфликт')
+    expect(b.locator('#catalog-question input[name=option]').first).to_be_checked()
     login(b,OTHER)
     assert b.evaluate("profile.accountOwner===online.member.user_id && !pendingAccountDraft()")
     _,denied=device_page(OTHER,False)

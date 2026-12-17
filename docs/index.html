@@ -220,16 +220,19 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <link rel="stylesheet" href="./assets/motion.css">
 <link rel="stylesheet" href="./assets/immersive.css?v=saving">
 <link rel="stylesheet" href="./assets/refinement.css">
-<script src="./assets/worlds.js"></script>
-<link rel="stylesheet" href="./assets/worlds.css">
+<script src="./assets/worlds.js?v=deep-insight"></script>
+<link rel="stylesheet" href="./assets/worlds.css?v=deep-insight">
 <style>.atlas-profile-image{width:100%;height:100%;border-radius:inherit;object-fit:cover}</style>
 <script src="./assets/motion.js?v=immersive"></script>
 <script src="./assets/oauth.js?v=account-session"></script>
 <script src="./assets/supabase-auth.min.js" defer></script>
 <script src="./assets/account-session.js"></script>
+<script src="./assets/welcome.js"></script>
+<script src="./assets/structured-questions.js"></script>
+<link rel="stylesheet" href="./assets/navigation.css">
 <script src="./assets/library-topics.js"></script>
-<script src="./assets/library.js?v=saving"></script>
-<script src="./assets/save-status.js?v=guided-storage"></script>
+<script src="./assets/library.js?v=welcome"></script>
+<script src="./assets/save-status.js?v=deep-insight"></script>
 </head>
 <body>
 <a class="skip" href="#main">К содержанию</a>
@@ -2516,11 +2519,24 @@ function scoreDonut(group) {
       '<button class="score-legend-option" type="button" data-chart-slice="'+i+'" aria-pressed="false">'+escape(label)+' <b>'+count+' · '+share(count)+'</b></button></li>').join('')+'</ul></div><p class="muted small">Всего '+total+
       (pie?' отмеченных вариантов.':' ответов.')+'</p></figure>';
 }
-function scoreVertical(title,items,max,caption) {
-  return '<figure class="score-figure"><figcaption><strong>'+escape(title)+'</strong><p>'+escape(caption)+'</p></figcaption>'+
-    '<ul class="score-columns" style="--columns:'+items.length+'">'+items.map(([label,count])=>
-      '<li title="'+escape(label+' — '+count)+'"><span class="score-column"><i style="height:'+(100*count/max)+'%"></i></span><strong>'+escape(scoreNumber(count))+'</strong><span>'+escape(label)+'</span></li>'
-    ).join('')+'</ul></figure>';
+function scoreTimeline(label,points,min,max){
+  const first=points[0][0], last=points.at(-1)[0];
+  const coordinates=points.map(([date,value],index)=>{
+    const x=28+264*(first===last?index/(points.length-1):(date-first)/(last-first));
+    const y=114-90*(value-min)/(max-min);
+    return [x.toFixed(2),y.toFixed(2)];
+  });
+  const title='Повторные прохождения · '+label;
+  const dated=points.map(([date,value])=>[dateTimeLabel(new Date(date).toISOString()),scoreNumber(value)]);
+  return '<figure class="score-figure"><figcaption><strong>'+escape(title)+'</strong><p>'+
+    'Сравниваются прохождения, в которых даны ответы на одни и те же вопросы. Высота показывает значение внутри диапазона шкалы.</p></figcaption>'+
+    '<svg class="score-timeline" viewBox="0 0 320 144" role="img" aria-label="'+escape(title)+'">'+
+    '<path d="M28 24V114H292" fill="none" stroke="var(--control-border)"/>'+
+    '<polyline points="'+coordinates.map(point=>point.join(',')).join(' ')+'" fill="none" stroke="var(--chart-1)" stroke-width="2.5"/>'+
+    coordinates.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="var(--chart-1)"><title>'+
+      escape(dated[i].join(' · '))+'</title></circle>').join('')+'</svg>'+
+    '<ol>'+dated.map(([date,value])=>'<li>'+escape(date)+' · '+escape(value)+'</li>').join('')+
+    '</ol>'+btn('Увеличить диаграмму','chart-zoom','bare chart-zoom')+'</figure>';
 }
 function scoreHistory(result) {
   if(result.study.private)return '';
@@ -2534,10 +2550,12 @@ function scoreHistory(result) {
       const data=scoringData(result.study,(q,option)=>option===undefined?map.get(q.prompt):false,plan);
       const earlier=data.metrics.find(m=>m.id===metric.id);
       if(!earlier?.stats||earlier.entries.map(i=>i.id).join()!==metric.entries.map(i=>i.id).join())return [];
-      return [[new Date(run.date).toLocaleDateString('ru-RU'),earlier.stats.average]];
+      const time=Date.parse(run.date);
+      return Number.isFinite(time)?[[time,earlier.stats.average]]:[];
     });
-    return past.length?scoreVertical('Повторные прохождения · '+metric.label,[...past,['Сейчас',metric.stats.average]],metric.max,
-      'Сравниваются только одинаковые вопросы с ответами. Для заданий сравнивается доля ответов с непосредственной проверкой.'):'';
+    const current=Date.parse(catalogEntry(result.study).date??'');
+    return past.length&&Number.isFinite(current)?scoreTimeline(metric.label,
+      [...past,[current,metric.stats.average]].sort(([a],[b])=>a-b),metric.min,metric.max):'';
   }).join('');
 }
 function scoreSentence(text) {
@@ -2836,11 +2854,30 @@ function atlasLeadGauge(metric){
     '<text x="60" y="69" text-anchor="middle" fill="var(--ink)" font-size="29">'+escape(scoreNumber(value))+'</text></svg><figcaption>'+
     escape(metric.label)+' · '+escape(scoreNumber(metric.min))+'–'+escape(scoreNumber(metric.max))+'</figcaption></figure>';
 }
+function atlasIpipReport(study){
+  if(study.id!=='personality')return '';
+  const measures=atlasIpipSummary(atlasIpipQuestions(study,'deep'),catalogState().answers);
+  if(!measures.some(entry=>entry.count))return '';
+  return '<figure class="panel score-figure"><figcaption><strong>Дополнительный профиль IPIP</strong><p>'+
+    'Рабочий перевод открытых пунктов. Среднее показывается только при наличии хотя бы 8 ответов из 10 в области. Пропуски не входят в расчёт. '+
+    'В коротком режиме отдельный профиль IPIP не рассчитывается. Здесь нет норм и процентилей.</p></figcaption><ul class="score-bars">'+
+    measures.map(({label,count,average})=>'<li><span>'+escape(label)+'</span><strong>'+
+      (average===null?'Недостаточно данных':escape(scoreNumber(average))+' из 5')+'</strong>'+
+      (average===null?'':'<span class="research-track" aria-hidden="true"><i style="width:'+((average-1)*25)+'%;background:var(--chart-1)"></i></span>')+
+      '<small>'+count+' из 10 ответов</small></li>').join('')+'</ul>'+
+    '<p><a href="https://ipip.ori.org/newBigFive5broadKey.htm">Английские пункты и ключ IPIP</a></p></figure>';
+}
+function scoreCoverage(result){
+  if(!result.metrics.length)return '';
+  return '<section class="panel"><h3>Полнота ответов</h3><p>Пропущенные пункты не заменяются нулём. Показатели с малым количеством ответов остаются без интерпретации.</p><ul>'+
+    result.metrics.map(metric=>'<li>'+escape(metric.label)+': '+metric.entries.length+' из '+metric.total+
+      (metric.stats?'':' · данных пока недостаточно')+'</li>').join('')+'</ul></section>';
+}
 function scoringScreen(result,interactive=true) {
   const insight=scoreInsight(result), study=result.study, entry=catalogEntry(study);
   const lead=insight.scored[0];
   const sections=[
-    ['metrics','Показатели и диаграммы',scoreCards(result,insight)+scoreGraphs(result,insight)],
+    ['metrics','Показатели и диаграммы',scoreCards(result,insight)+scoreGraphs(result,insight)+atlasIpipReport(study)+scoreCoverage(result)],
     ['interpretation','Интерпретация',scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+intimateMain(result)],
     ['sources','Научные источники','<div class="score-sources">'+scoringSources(study)+
       '<p>Авторские показатели описывают ответы в конкретных ситуациях. Сравнение с населением и клиническая оценка требуют отдельных методик.</p></div>']
@@ -3051,7 +3088,7 @@ function scoreRadar(axes,second=false,caption=null) {
     axes.map((_,i)=>{
       const [x,y]=point(i,115);
       return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="middle" fill="currentColor">'+(i+1)+'</text>';
-    }).join('')+'</svg><ol>'+axes.map(axis=>'<li>'+escape(axis.label)+' · '+scoreNumber(axis.a)+(second?' / '+scoreNumber(axis.b):'')+'</li>').join('')+'</ol></figure>';
+    }).join('')+'</svg><ol>'+axes.map(axis=>'<li>'+escape(axis.label)+' · '+scoreNumber(axis.a)+(second?' / '+scoreNumber(axis.b):'')+'</li>').join('')+'</ol>'+btn('Увеличить диаграмму','chart-zoom','bare chart-zoom')+'</figure>';
 }
 function collectPairScores(mine,theirs) {
   const clean=sections=>sections.flatMap(section=>{
@@ -3614,15 +3651,18 @@ function catalogLabel(q) {
   if(q.kind==='open') return value;
   return Array.isArray(value)?value.map(i=>q.options[i]).join(' · '):q.options[value];
 }
-function catalogPlan(study,mode) {
+function catalogPlan(study,mode,historical=false) {
   const short=mode==='short';
   const position=catalogStudies.indexOf(study);
   let existing=[];
   if(position<9) {
     const core=catalogCore[position].map(index=>position+'-'+index);
     const ids=itinerary(profile.answers,position);
+    if(historical)for(const id of Object.keys(profile.answers)){
+      if(bank[id]?.section===position&&profile.answers[id]?.type==='o'&&!ids.includes(id))ids.push(id);
+    }
     const allowed=short?new Set(core.flatMap(id=>[id,...(branchMap.get(id)??[]).map(q=>q.id)])):null;
-    existing=ids.filter(id=>!allowed||allowed.has(id)).map(id=>({...bank[id],store:'legacy',kind:bank[id].kind}));
+    existing=ids.filter(id=>(historical||bank[id].kind!=='o')&&(!allowed||allowed.has(id))).map(id=>({...bank[id],store:'legacy',kind:bank[id].kind}));
   } else if(study.id==='jealousy'&&jealousyFlow.context) {
     const core=['feed','silence','feeling-mix','need-clarity','cope-talk','compare','replace','loss','urge-check','urge-control','act-ask','act-pressure','need-space'];
     existing=jealousyPlan().filter(q=>!short||core.includes(q.id.replace(/-detail$/,'')))
@@ -3637,18 +3677,19 @@ function catalogPlan(study,mode) {
   const extra=short?[]:intimateQuestions(study);
   const pastGate=catalogState().answers[study.id+'-v2-past'];
   const noPast=!short&&study.id==='intimate-history'&&pastGate!==undefined&&pastGate!==0;
-  const scenarios=(noPast?[]:study.scenarios).slice(0,short?(study.shortLimit??1):study.scenarios.length).flatMap((_,i)=>{
+  const scenarios=(noPast&&!historical?[]:study.scenarios).slice(0,short?(study.shortLimit??1):study.scenarios.length).flatMap((_,i)=>{
     const main=catalogFixed(study,i);
-    if(!catalogAnswered(main)||catalogSkipped(main)||['Нет такого опыта','Не применимо','Не хочу отвечать'].includes(catalogLabel(main))) return [main];
-    return [main,{id:main.id+'-follow',kind:'open',store:'catalog',prompt:main.follow,subject:catalogLabel(main)}];
+    if(!historical||typeof catalogState().answers[main.id+'-follow']!=='string')return [main];
+    return [main,{id:main.id+'-follow',kind:'open',store:'catalog',prompt:main.follow}];
   });
-  return noPast?extra:[...existing,...extra,...scenarios,...scoringQuestions(study)];
+  return noPast&&!historical?extra:[...existing,...extra,...scenarios,...scoringQuestions(study),...catalogReflectionsFor(study),...atlasIpipQuestions(study,mode)];
 }
+
 function catalogSet(q,value) {
   if(q.store==='legacy') {
     profile.answers[q.id]=value;
     const valid=new Set(itinerary(profile.answers));
-    for(const id of Object.keys(profile.answers)) if(!valid.has(id)) delete profile.answers[id];
+    for(const id of Object.keys(profile.answers)) if(!valid.has(id)&&profile.answers[id]?.type!=='o') delete profile.answers[id];
     profile.selection=profile.selection.filter(id=>substantive(profile.answers[id]));
     localWithdraw(active);
   } else if(q.store==='echo') {
@@ -3663,7 +3704,6 @@ function catalogSet(q,value) {
     jealousyFlow.index=Math.min(jealousyFlow.index,jealousyPlan().length-1);
   } else {
     const answers=catalogState().answers;
-    if(q.kind==='choice'&&value!==answers[q.id]) delete answers[q.id+'-follow'];
     answers[q.id]=value;
   }
 }
@@ -3675,6 +3715,27 @@ function catalogCapture() {
     const {mode,phase,context,index,answers}=jealousyFlow;
     state.personal.jealousy=structuredClone({mode,phase,context,index,answers});
   }
+}
+function compatibleTextDraft(draft){
+  if(typeof draft?.question!=='string'||draft.question.length>70||
+     typeof draft.text!=='string'||draft.text.length>1600||
+     typeof draft.custom!=='string'||draft.custom.length>400||
+     !(draft.text.trim()||draft.custom.trim()))return null;
+  return {question:draft.question,text:draft.text,custom:draft.custom};
+}
+function preserveCatalogDraft(studyId){
+  const state=catalogState();
+  const draft=compatibleTextDraft(state.drafts?.[studyId]);
+  if(draft)state.answers[studyId+'-draft-archive']=draft;
+}
+function catalogDraftArchive(study){
+  const state=catalogState();
+  const drafts=[compatibleTextDraft(state.answers[study.id+'-draft-archive']),
+    compatibleTextDraft(state.drafts?.[study.id])].filter(Boolean);
+  if(!drafts.length)return '';
+  const text=[...new Set(drafts.flatMap(draft=>[draft.text,draft.custom]).filter(Boolean))];
+  return '<details class="panel"><summary>Личный черновик прежнего формата</summary><p>Эти записи не участвуют в расчёте и остаются личными.</p>'+
+    text.map(value=>'<blockquote>'+escape(value)+'</blockquote>').join('')+'</details>';
 }
 function catalogValidate(input) {
   const state=emptyCatalog();
@@ -3688,6 +3749,8 @@ function catalogValidate(input) {
     state.drafts[id]={question:draft.question,text:draft.text,custom:draft.custom,options:draft.options};
   }
   for(const study of catalogStudies) {
+    const archive=compatibleTextDraft(input.answers?.[study.id+'-draft-archive']);
+    if(archive)state.answers[study.id+'-draft-archive']=archive;
     const entry=input.progress?.[study.id];
     if(entry) state.progress[study.id]={
       mode:entry.mode==='deep'?'deep':'short',
@@ -3700,7 +3763,7 @@ function catalogValidate(input) {
       publicationDate:typeof entry.publicationDate==='string'&&Number.isFinite(Date.parse(entry.publicationDate))?entry.publicationDate:null,
       publicationPending:entry.publicationPending===true
     };
-    for(const question of [...scoringQuestions(study),...intimateQuestions(study,false)]) {
+    for(const question of [...scoringQuestions(study),...intimateQuestions(study,false),...catalogReflectionsFor(study),...atlasIpipQuestions(study,'deep')]) {
       const value=input.answers?.[question.id];
       if(Number.isInteger(value)&&value>=-1&&value<question.options.length&&(value===-1||question.kind!=='multi'))state.answers[question.id]=value;
       else if(question.kind==='multi'&&Array.isArray(value)&&value.length>0&&value.length<=question.options.length&&
@@ -3713,8 +3776,8 @@ function catalogValidate(input) {
       const value=input.answers?.[key], follow=input.answers?.[key+'-follow'];
       if(Number.isInteger(value)&&value>=-1&&value<scenario[2].length) {
         state.answers[key]=value;
-        if(value>=0&&(follow===-1||typeof follow==='string'&&follow.length<=1600)) state.answers[key+'-follow']=follow;
       }
+      if(follow===-1||typeof follow==='string'&&follow.length<=1600)state.answers[key+'-follow']=follow;
     });
   }
   const savedEcho=input.personal?.echo;
@@ -3865,12 +3928,9 @@ function catalogAdvance(skip,form) {
     else if(q.store==='echo') value=q.options.length-1;
     else if(q.store==='jealousy') value=[-2];
     else value=-1;
-  } else if(q.kind==='o'||q.kind==='open') {
-    const text=data.get('text').trim();
-    if(text) value=q.store==='legacy'?{type:'o',value:text}:text;
   } else {
     const choices=data.getAll('option').map(Number);
-    const custom=q.store==='legacy'&&q.kind==='m'?data.get('custom').trim():'';
+    const custom=q.store==='legacy'&&q.kind==='m'?catalogGet(q)?.custom??'':'';
     if(choices.length||custom) {
       if(q.store==='legacy') value=q.kind==='s'?{type:'s',value:choices[0]}:{type:'m',value:choices,custom};
       else if(q.store==='jealousy'||q.kind==='multi') {
@@ -3882,6 +3942,7 @@ function catalogAdvance(skip,form) {
     }
   }
   if(value===undefined){say('Выбери ответ или пропусти этот вопрос.');return;}
+  preserveCatalogDraft(study.id);
   if(catalogState().drafts)delete catalogState().drafts[study.id];
   entry.modified=new Date().toISOString();
   if(JSON.stringify(value)!==JSON.stringify(catalogGet(q))) {
@@ -3903,6 +3964,7 @@ function captureCatalogDraft(form) {
   const draft={question:entry.cursor,text:String(data.get('text')??'').slice(0,1600),
     custom:String(data.get('custom')??'').slice(0,400),options:data.getAll('option').map(String)};
   const state=catalogState();
+  preserveCatalogDraft(catalogFocus);
   (state.drafts??={})[catalogFocus]=draft;
   entry.modified=new Date().toISOString();
   clearTimeout(draftTimer);
@@ -3917,10 +3979,6 @@ function catalogOptions(q) {
   const saved=catalogState().drafts?.[catalogFocus];
   const draft=saved?.question===q.id?saved:null;
   const answer=catalogGet(q);
-  if(q.kind==='o'||q.kind==='open') {
-    const text=q.store==='legacy'?answer?.type==='o'?answer.value:'':typeof answer==='string'?answer:'';
-    return '<label class="field">Твой ответ<textarea name="text" maxlength="1600">'+escape(draft?.text??text)+'</textarea></label>';
-  }
   const multi=q.kind==='m'||q.kind==='multi';
   const options=q.kind==='s'?[1,2,3,4,5]:q.options;
   const selected=q.store==='legacy'?(answer?.type===q.kind?(multi?answer.value:[answer.value]):[])
@@ -3934,8 +3992,8 @@ function catalogOptions(q) {
       ((draft?draft.options.includes(String(value)):selected.includes(value))?' checked':'')+'>'+escape(label)+'</label>';
   }).join('');
   return (scale?'<div class="scale-choices">'+controls+'</div><p class="scale-meaning"><span>1 — '+
-    escape(meaning[0])+'</span><span>5 — '+escape(meaning[1])+'</span></p>':controls)+
-    (q.store==='legacy'&&q.kind==='m'?'<label class="field">Свой вариант<input name="custom" maxlength="400" value="'+escape(draft?.custom??answer?.custom)+'"></label>':'');
+    escape(meaning[0])+'</span><span>5 — '+escape(meaning[1])+'</span></p>':controls);
+
 }
 const narrativeRules = {
  personality:[
@@ -4004,7 +4062,7 @@ function portraitHighlights(study) {
 
 function catalogSections(study) {
   if(!profile||!canDisplayStudy(study)||!catalogReady(study))return [];
-  const plan=catalogPlan(study,'deep');
+  const plan=catalogPlan(study,'deep',true);
   const rows=questions=>questions.filter(q=>catalogLabel(q)).map(q=>[q.prompt,catalogLabel(q)]);
   const result=[];
   const existing=rows(plan.filter(q=>q.store!=='catalog'));
@@ -4024,6 +4082,10 @@ function catalogSections(study) {
   });
   const extension=rows(plan.filter(q=>q.intimate));
   if(extension.length)result.push({title:'Интимный опыт · ответы на дополнительные вопросы',rows:extension});
+  const reflection=rows(catalogReflectionsFor(study));
+  if(reflection.length)result.push({title:'Дополнительный вопрос для размышления',rows:reflection});
+  const extraRatings=rows(atlasIpipQuestions(study,'deep'));
+  if(extraRatings.length)result.push({title:'Дополнительные вопросы IPIP',rows:extraRatings});
   const ratings=rows(scoringQuestions(study));
   if(ratings.length)result.push({title:'Ответы на вопросы показателей',rows:ratings});
   return [...catalogNarrative(study),...result];
@@ -4036,7 +4098,7 @@ function catalogReport(study) {
   const context=catalogState().combined?catalogNext(study):null;
 
   const result=personalScoring(study);
-  return completionCard(study)+scoringScreen(result)+
+  return completionCard(study)+scoringScreen(result)+catalogDraftArchive(study)+
     '<div id="catalog-publication">'+closePublishedNotice(study.id)+'</div>'+
     '<section class="panel"><div class="actions">'+
       (sections.length?btn('Скачать карточку результата','catalog-result-card')+
@@ -4092,7 +4154,18 @@ function catalogView() {
   }
   if(entry.view==='report')return intro+catalogReport(study);
   if(entry.view==='questions'&&catalogReady(study)) {
-    const plan=catalogPlan(study,entry.mode), q=plan.find(item=>item.id===entry.cursor);
+    const plan=catalogPlan(study,entry.mode);
+    let q=plan.find(item=>item.id===entry.cursor);
+    if(!q){
+      const previous=catalogPlan(study,entry.mode,true);
+      const oldIndex=previous.findIndex(item=>item.id===entry.cursor);
+      const anchor=entry.cursor?.endsWith('-follow')?entry.cursor.slice(0,-7):null;
+      const after=anchor?plan.slice(plan.findIndex(item=>item.id===anchor)+1):
+        previous.slice(oldIndex+1).filter(item=>plan.some(activeQuestion=>activeQuestion.id===item.id));
+      q=after.find(item=>!catalogAnswered(item))??plan.find(item=>!catalogAnswered(item));
+      if(!q)return intro+catalogReport(study);
+      entry.cursor=q.id;
+    }
     if(q) return '<div class="catalog-question-heading">'+intro+'</div><section class="panel narrow atlas-question">'+
       '<div class="question-meta"><p class="atlas-kicker" aria-label="Вопрос '+(plan.indexOf(q)+1)+' из '+plan.length+'">'+
       (plan.indexOf(q)+1)+' / '+plan.length+'</p>'+progressBar(plan.filter(catalogAnswered).length,plan.length)+'</div>'+
@@ -4100,7 +4173,6 @@ function catalogView() {
       (catalogAnswered(q)?'<p class="muted">Сохранённый ответ. Можно оставить его или обновить.</p>':'')+
       '<form id="catalog-question"><fieldset><legend>'+escape(q.prompt)+'</legend>'+
       (q.subject?'<p class="muted small">'+escape(q.subject)+'</p>':'')+
-      (study.private&&(q.kind==='o'||q.kind==='open')?'<p class="muted small">По желанию. Оставь имена и подробности событий личными.</p>':'')+
       catalogOptions(q)+'</fieldset><div class="actions">'+
       '<button class="btn primary">Дальше</button>'+btn('Пропустить','catalog-skip','bare')+
       (catalogAnswered(q)?btn('Оставить сохранённый ответ','catalog-reuse','bare'):'')+
@@ -4735,7 +4807,7 @@ async function onlineRoundSubmit(form,event) {
 }
 
 let pendingMfa = null;
-const dateTimeLabel = value => value ? new Date(value).toLocaleString('ru-RU') : 'Время недоступно';
+const dateTimeLabel = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('ru-RU') : 'Время недоступно';
 function verifiedFactors(user) {
   return (user?.factors??[]).filter(factor=>factor.status==='verified'&&factor.factor_type==='totp');
 }
@@ -5294,8 +5366,8 @@ document.addEventListener('visibilitychange',()=>{
 
 function closeSnapshot(study,entry) {
   if(!profileUuid.test(profile.id)||!entry.completed||entry.updated||!catalogReady(study))return null;
-  const plan=catalogPlan(study,entry.completed);
-  if(!plan.length||!plan.every(catalogAnswered))return null;
+  const plan=catalogPlan(study,entry.completed,true).filter(catalogAnswered);
+  if(!plan.length)return null;
   const result=personalScoring(study,entry.completed);
   const interpretation=scoreInsight(result);
   const detail=study.private?intimateDataset(study):null;
@@ -6154,7 +6226,7 @@ function themeOptions(){
 function atlasMobileNav(){
   return '<nav class="atlas-mobile" aria-label="Быстрая навигация">'+
     [['home','Главная'],['catalog','Темы'],['portrait','Портрет'],['close-people','Близкие'],['settings','Ещё']].map(([key,title])=>
-      '<button type="button" data-action="go:'+key+'"'+(route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+title+'</span></button>').join('')+'</nav>';
+      '<button type="button" data-action="go:'+key+'" title="'+escape(routes[key][0])+'" aria-label="'+escape(routes[key][0])+'"'+(route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+title+'</span></button>').join('')+'</nav>';
 }
 
 const names = ['Гость','Второй участник'];
@@ -6369,7 +6441,9 @@ function useProfile(slot, destination='interview') {
   });
 }
 function navEntry(key) {
-  return '<button type="button" data-action="go:'+key+'"'+(route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+routes[key][0]+'</span></button>';
+  const title=escape(routes[key][0]);
+  return '<button type="button" data-action="go:'+key+'" title="'+title+'" aria-label="'+title+'"'+
+    (route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+title+'</span></button>';
 }
 function go(next, keepFocus=false) {
   if(draftTimer)persist();
@@ -6396,7 +6470,7 @@ function render() {
     return;
   }
   const views = {library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
-  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','library','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+(profile?btn('Заблокировать данные','lock','bare close-profile','lock'):'')+btn('Сделать паузу','safety','bare')+themeOptions()+'</div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
+  app.innerHTML = '<div class="layout" data-sidebar="'+sidebarMode()+'"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','library','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only sidebar-toggle" type="button" data-action="sidebar-cycle" aria-controls="navigation" aria-label="'+sidebarLabel(sidebarMode())+'" title="'+sidebarLabel(sidebarMode())+'">'+icon('menu')+'</button><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+btn('Сделать паузу','safety','bare')+themeOptions()+'</div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
   const entry=route==='catalog'?profile?.catalog?.progress?.[catalogFocus]:null;
   motionAfterRender([route,route==='catalog'?catalogFocus:null,entry?.view,entry?.cursor,
     route==='library'?libraryPage:null,route==='close-people'?closeNetwork.study:null,route==='close-people'?closeNetwork.tab:null].join('|'));
@@ -6437,12 +6511,12 @@ function homeView() {
     'Исследуй свои реакции и потребности. Находи слова для того, что важно тебе и близким.</p>'+
     '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+(!accountIdentity()?btn('Личный аккаунт','go:account','bare'):!profile?btn('Открыть мои данные','save-resume','bare'):'')+'</div></div>'+
     '<div class="atlas-art" aria-hidden="true"><div class="immersive-field"></div><div class="worlds-ray"></div><div class="immersive-veil"></div></div></section>'+
-    '<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:'16')+'</strong><span>'+
+    welcomeCard()+'<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:'16')+'</strong><span>'+
     (profile?'Завершено исследований':'Исследований о себе и отношениях')+'</span></div><div><strong>'+(profile?'Портрет':'Личное')+
     '</strong>'+btn(profile?'Открыть портрет':'Начать в гостевом режиме',profile?'go:portrait':'profile:0:catalog','bare')+'</div>'+
     '<div><span>'+ (current?'Последний результат':'Сохраняй прогресс на своём устройстве')+'</span><div>'+recent+'</div></div></section>'+
     (!profile&&getDisk(profileKey(0))&&!accountIdentity()?btn('Открыть мои данные','save-resume','primary'):'' )+
-    unfinishedCatalog()+(profile?'<div class="actions">'+btn('Близкие люди и их обновления','go:close-people','bare')+btn('Состояние сохранения','save-details','bare')+'</div>':'')+
+    unfinishedCatalog()+(profile?'<div class="actions">'+btn('Близкие люди и их обновления','go:close-people','bare')+'</div>':'')+
     '<header class="atlas-section"><div><p class="atlas-kicker">Каталог</p><h2>Исследования</h2></div>'+btn('Весь каталог','go:catalog','bare')+'</header>'+
     '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+
     motionCatalogFilters()+catalogGrid()+catalogControls()+profilesView('catalog');
@@ -6466,6 +6540,9 @@ function matches(rule,answer) {
 function itinerary(answers,section=null){
   return base.filter(q=>section===null||q.section===section).flatMap(q=>[q.id,...(branchMap.get(q.id)??[]).filter(f=>matches(f.rule,answers[q.id])).map(f=>f.id)]);
 }
+function interviewRoute(section=questionSection){
+  return itinerary(profile.answers,section).filter(id=>bank[id].kind!=='o');
+}
 function progressBar(done,total) {
   return '<div class="progress" role="progressbar" aria-label="Прогресс" aria-valuenow="'+done+'" aria-valuemax="'+total+'"><div style="width:'+Math.min(100,100*done/total)+'%"></div></div>';
 }
@@ -6478,22 +6555,24 @@ function answerText(q, answer) {
 }
 function interviewView(){
   if(!profile) return titled('Каталог исследований')+'<div class="grid three">'+jealousyTile()+echoTile()+'</div>'+heading('Знакомство с собой','Можно отвечать в несколько подходов, возвращаться к вопросам и пропускать любые темы.')+profilesView()+notice('<p>Это пространство для самоанализа. Выбери столько вопросов, сколько тебе комфортно. Чтобы вернуться после закрытия вкладки, включи зашифрованное сохранение в разделе «Конфиденциальность».</p>');
-  if(questionId && itinerary(profile.answers,questionSection).includes(questionId)) return questionView();
+  if(questionId){
+    const playable=interviewRoute();
+    if(!playable.includes(questionId))questionId=playable.find(id=>!profile.answers[id])??'';
+    if(questionId)return questionView();
+  }
   const count=base.filter(q=>q.id in profile.answers).length;
   return heading('Знакомство с собой','Выбери тему или пройди личный маршрут по порядку.',escape(profile.name))+
     '<div class="panel"><div class="row"><div><h2>Личный маршрут</h2><p class="muted">'+count+' из '+base.length+' основных вопросов просмотрено</p></div><div class="actions">'+btn(count?'Продолжить по порядку':'Первый вопрос','section:all','primary','arrow')+(count?btn('Завершить маршрут','finish','bare'):'')+'</div></div>'+progressBar(count,base.length)+'</div>'+catalogGrid()+catalogControls();
 }
 function questionView(){
-  const q=bank[questionId], ids=itinerary(profile.answers,questionSection), index=ids.indexOf(q.id), answer=profile.answers[q.id];
+  const q=bank[questionId], ids=interviewRoute(), index=ids.indexOf(q.id), answer=profile.answers[q.id];
   const selected = answer?.type==='m'?answer.value:[];
   let field = '';
   if(q.kind==='s'){
     const anchors=q.prompt.includes('часто')?['Никогда','Очень часто']:['Совсем нет','В полной мере'];
     field = '<div class="scale">'+[1,2,3,4,5].map(value=>'<label class="option">'+value+'<input type="radio" name="scale" value="'+value+'" '+(answer?.type==='s'&&answer.value===value?'checked':'')+'></label>').join('')+'</div><div class="row small muted"><span>1 · '+anchors[0]+'</span><span>5 · '+anchors[1]+'</span></div>';
   } else if(q.kind==='m'){
-    field=q.options.map((option,i)=>'<label class="option"><input type="checkbox" name="option" value="'+i+'" '+(selected.includes(i)?'checked':'')+'>'+escape(option)+'</label>').join('')+'<label class="field">Свой вариант<input name="custom" maxlength="400" value="'+escape(answer?.custom)+'"></label>';
-  } else {
-    field='<label class="field">Твой ответ<textarea name="text" maxlength="1600" placeholder="Можно ответить в нескольких словах">'+escape(answer?.type==='o'?answer.value:'')+'</textarea></label>';
+    field=q.options.map((option,i)=>'<label class="option"><input type="checkbox" name="option" value="'+i+'" '+(selected.includes(i)?'checked':'')+'>'+escape(option)+'</label>').join('');
   }
   return '<div class="narrow">'+btn('К темам','chapters','bare','back')+'<div class="panel"><div class="row"><p class="eyebrow">'+escape(chapters[q.section].title)+'</p><span class="small muted">'+(index+1)+' / '+ids.length+'</span></div>'+progressBar(index+1,ids.length)+bookmarkButton('interview',q.id)+'<form id="question-form"><h1 style="font-size:clamp(26px,4vw,43px);margin-top:20px">'+escape(q.prompt)+'</h1><p class="small muted">'+(q.id.startsWith('f')?'Уточняющий вопрос · ':'Авторский вопрос · ')+(q.kind==='m'?'Можно выбрать несколько ответов':q.kind==='s'?'Выбери число от 1 до 5':'Можно пропустить')+'</p>'+field+
     '<label class="field">Особый ответ<select name="skip"><option value="">Выбрать при необходимости</option>'+special.map(value=>'<option '+(answer?.type==='skip'&&answer.value===value?'selected':'')+'>'+value+'</option>').join('')+'</select></label><div class="row" style="margin-top:19px"><div class="actions">'+(index?btn('Назад','previous','bare','back'):'')+btn('Пауза','pause','bare')+'</div><div class="actions">'+btn('Пропустить','skip','bare')+'<button class="btn primary" type="submit">Дальше '+icon('arrow')+'</button></div></div></form></div></div>';
@@ -6502,7 +6581,7 @@ function startSection(section){
   if(!profile){requestedSection=section;go('interview');return;}
   requestedSection=null;
   questionSection=section;
-  const ids=itinerary(profile.answers,section);
+  const ids=interviewRoute(section);
   questionId=ids.find(id=>!(id in profile.answers))??ids[0];
   cursor();
   go('interview');
@@ -6517,25 +6596,24 @@ function readQuestion(form) {
   if(data.get('skip')) return {type:'skip',value:data.get('skip')};
   if(q.kind==='s') return data.has('scale')?{type:'s',value:Number(data.get('scale'))}:null;
   if(q.kind==='m'){
-    const value=data.getAll('option').map(Number),custom=data.get('custom').trim();
+    const value=data.getAll('option').map(Number),custom=profile.answers[q.id]?.custom??'';
     return value.length||custom?{type:'m',value,custom}:null;
   }
-  const value=data.get('text').trim();
-  return value?{type:'o',value}:null;
+  return null;
 }
 function saveAnswer(answer){
   const before=JSON.stringify(profile.answers[questionId]);
   if(before===JSON.stringify(answer)) return;
   profile.answers[questionId]=answer;
   const allowed=new Set(itinerary(profile.answers));
-  for (const id of Object.keys(profile.answers)) if(!allowed.has(id)) delete profile.answers[id];
+  for (const id of Object.keys(profile.answers)) if(!allowed.has(id)&&profile.answers[id]?.type!=='o') delete profile.answers[id];
   profile.selection=profile.selection.filter(id=>substantive(profile.answers[id]));
   localWithdraw(active);
 }
 function step(answer) {
-  if(!answer){say('Выбери вариант, напиши ответ или пропусти вопрос.');return;}
+  if(!answer){say('Выбери ответ или пропусти вопрос.');return;}
   saveAnswer(answer);
-  const ids=itinerary(profile.answers,questionSection);
+  const ids=interviewRoute();
   const next=ids[ids.indexOf(questionId)+1];
   questionId=next??'';
   if(!next && questionSection===null){profile.done=true;localWithdraw(active);cursor();go('report');return;}
@@ -6727,7 +6805,7 @@ function validateProfile(input){
   identity(input);
   const answers=validateAnswers(input.answers,true);
   const ids=new Set(itinerary(answers));
-  for (const id of Object.keys(answers)) if(!ids.has(id)) delete answers[id];
+  for (const id of Object.keys(answers)) if(!ids.has(id)&&answers[id]?.type!=='o') delete answers[id];
   const guide=validateGuide(input.guide);
   const section=Number.isInteger(input.section)&&chapters[input.section]?input.section:null;
   return {version:1,id:input.id,name:input.name,accountOwner:typeof input.accountOwner==='string'&&profileUuid.test(input.accountOwner)?input.accountOwner:null,answers,guide,section,catalog:catalogValidate(input.catalog),
@@ -6777,7 +6855,7 @@ function importBox(sharedFile,slot=active){
 function settingsView() {
   const personal = !profile ? profilesView('settings') : '<section class="panel"><h2>Личный профиль</h2>'+
     (active===1?'<form id="name-form" class="row"><label class="field">Имя<input name="name" maxlength="60" required value="'+escape(profile.name)+'"></label><button type="submit" class="btn">Сохранить имя</button></form>':'<p>'+escape(profile.name)+'</p>')+
-    '<p class="muted">'+(diskEnabled?'Включено зашифрованное сохранение в этом браузере.':'Сейчас ответы остаются в открытом профиле этой вкладки. Можно включить сохранение с паролем.')+'</p><div class="actions">'+(diskEnabled?btn('Выключить сохранение','disable-disk'):btn('Включить сохранение','enable-disk','primary','lock'))+btn('Скачать личную копию','private-export')+btn('Восстановить копию','private-import')+btn('Удалить свои ответы','remove-private','bare')+'</div></section>';
+    '<p class="muted">'+(diskEnabled?'Включено зашифрованное сохранение в этом браузере.':'Сейчас ответы остаются в открытом профиле этой вкладки. Можно включить сохранение с паролем.')+'</p><div class="actions">'+(diskEnabled?btn('Выключить сохранение','disable-disk'):btn('Включить сохранение','enable-disk','primary','lock'))+btn('Заблокировать данные','lock','bare','lock')+btn('Скачать личную копию','private-export')+btn('Восстановить копию','private-import')+btn('Удалить свои ответы','remove-private','bare')+'</div></section>';
   return heading('Настройки','Управляй сохранением, переносом и удалением своих ответов.')+
     '<section class="panel theme-settings"><h2>Оформление</h2>'+atlasWorlds.cards()+motionSettings()+'<label class="option"><input type="checkbox" id="atlas-completion"'+(getDisk('atlas-completion')==='off'?'':' checked')+'> Показывать поздравление после исследования</label></section>'+
     '<div class="actions">'+btn('Аккаунт и код дружбы','go:account','primary')+btn('Научная база','go:science','bare')+legacyButton()+'</div>'+
@@ -6995,6 +7073,19 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||working) return;
   const [action,value,destination]=button.dataset.action.split(':');
+  if(action==='chart-zoom'){
+    const figure=button.closest('figure')?.cloneNode(true);
+    if(figure){
+      figure.querySelectorAll('.chart-zoom').forEach(item=>item.remove());
+      openModal('Диаграмма',figure.outerHTML+'<div class="actions">'+btn('Закрыть','close','bare')+'</div>',async()=>{});
+    }
+    return;
+  }
+  if(action==='sidebar-cycle'){cycleSidebar(button);return;}
+  if(action==='welcome'&&/^[0-3]$/.test(value)){showWelcome(Number(value));return;}
+  if(action==='welcome-skip'){finishWelcome();return;}
+  if(action==='welcome-finish'){finishWelcome(value);return;}
+  if(action==='welcome-guest'){finishWelcome('catalog');if(!accountIdentity()&&!profile)useProfile(0,'catalog');return;}
   if(action==='use-google-avatar'||action==='clear-account-avatar'){
     if(accountIdentity()&&(action==='clear-account-avatar'||googleAvatar())){
       try{putDisk(avatarKey(),action==='use-google-avatar'?'google':null);render();}
@@ -7115,7 +7206,7 @@ document.addEventListener('click',event=>{
     case 'pause': go('home');say('Можно вернуться к интервью из своего профиля.');break;
     case 'skip': step({type:'skip',value:special[3]});break;
     case 'previous':{
-      const ids=itinerary(profile.answers,questionSection);
+      const ids=interviewRoute();
       questionId=ids[ids.indexOf(questionId)-1];cursor();go('interview');break;
     }
     case 'finish':
