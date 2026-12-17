@@ -115,3 +115,7 @@ dialog[open]{animation:immersive-dialog var(--motion-enter) cubic-bezier(.16,.88
 @media(max-width:1050px){.atlas-save [data-save-label]{display:none}}
 @media(max-width:480px){.top .tools{gap:3px}.atlas-save{padding-inline:7px}.top .btn[data-action=safety]{padding-inline:7px;font-size:.7rem}}
 .atlas-resume{border-left:3px solid var(--accent);border-radius:4px 4px 22px 4px}
+@media screen{
+  .top{position:sticky;top:0;z-index:2}
+  .atlas-report-section,.immersive-article .library-reading>div,[id^=atlas-portrait-]{scroll-margin-top:100px}
+}
