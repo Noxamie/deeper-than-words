@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="480" viewBox="0 0 600 480">
+  <g fill="#fff">
+    <path opacity=".13" d="m96 342 159-290L496 153 485 359 296 442Z"/>
+    <path opacity=".47" d="m96 342 159-290 6 174Z"/>
+    <path opacity=".73" d="m255 52 241 101-235 73Z"/>
+    <path opacity=".20" d="m261 226 235-73-11 206Z"/>
+    <path opacity=".56" d="m261 226 224 133-189 83Z"/>
+    <path opacity=".28" d="m96 342 165-116 35 216Z"/>
+    <path opacity=".83" d="m261 226 235-73-154 94Z"/>
+    <path opacity=".34" d="m508 121 18-33 33 11-13 51ZM63 234l14-81 63 13-38 54Zm438 175 40-48-2 57Z"/>
+  </g>
+  <g fill="none" stroke="#fff">
+    <path opacity=".81" stroke-width="1.4" d="m96 342 159-290L496 153 485 359 296 442 96 342l165-116 235-73M255 52l6 174 224 133M261 226l35 216"/>
+    <path opacity=".37" d="m115 354 79-31m140-231 172 34m-39 260-143 68M61 253l4-22m476-116 26 8"/>
+    <ellipse cx="288" cy="254" rx="226" ry="116" opacity=".22" transform="rotate(-27 288 254)" stroke-dasharray="2 7"/>
+    <path opacity=".6" d="M196 58v16m-8-8h16m223 344v18m-9-9h18M552 234v10m-5-5h10"/>
+  </g>
+</svg>

@@ -220,6 +220,8 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <link rel="stylesheet" href="./assets/motion.css">
 <link rel="stylesheet" href="./assets/immersive.css?v=saving">
 <link rel="stylesheet" href="./assets/refinement.css">
+<script src="./assets/worlds.js"></script>
+<link rel="stylesheet" href="./assets/worlds.css">
 <script src="./assets/motion.js?v=immersive"></script>
 <script src="./assets/oauth.js?v=immersive"></script>
 <script src="./assets/library-topics.js"></script>
@@ -2621,6 +2623,8 @@ const interpretationPairs=[
  ['childhood','critique','high','self','feedback','high','Две темы, которые можно рассмотреть вместе','Отмечены воспоминания о критике и напряжение при замечаниях сегодня. Это совместное наличие двух ответов. Чтобы понять нынешнюю реакцию, полезно отдельно учитывать тон и содержание конкретного разговора.'],
  ['self','kind','high','self','feedback','high','Бережность к себе может сосуществовать с напряжением от замечания','Когда ты оцениваешь собственный поступок, в ответах заметна бережность к себе. Замечание близкого при этом может задевать. Попробуй отдельно назвать, что удалось услышать о поступке и какая часть отклика связана с тоном или моментом разговора.'],
  ['attachment','promise','high','attachment','uncertainty','high','Надёжность обещаний и спокойствие при неясности могут различаться','В описанных обстоятельствах на обещания близкого можно опереться, а при нехватке информации напряжение всё равно заметно. Если планы меняются, простой сигнал о том, когда появится ясность, даёт конкретную точку опоры.'],
+ ['stress','recognize','high','conflict','voice','low','Замечать напряжение и начать трудный разговор — разные задачи','Если замечаешь напряжение до того, как разговор становится тяжёлым, можно использовать этот момент, чтобы договориться о паузе. Попробуй назвать время возвращения и одну тему, с которой вы начнёте.'],
+ ['self','kind','low','care','request','high','Поддержка других может быть доступнее внутренней поддержки','Если в трудный момент легче обратиться к кому-то, чем сказать себе что-то бережное, вспомни слова, которые действительно помогли. Запиши одну фразу, которую можно использовать до встречи или звонка.'],
  ['boundaries','autonomy','high','boundaries','refuse','low','Самостоятельность важна, а сказать «нет» иногда трудно','Решать за себя важно, хотя в ответах на конкретные просьбы отказаться бывает сложнее. Если немедленный ответ неудобен, можно сначала попросить времени и вернуться с решением позже.']
 ];
 function meaningfulLevel(metric){
@@ -2634,7 +2638,7 @@ function interpretPairs(results) {
     meaningfulLevel(values.get(a)?.find(m=>m.id===x))===l&&meaningfulLevel(values.get(b)?.find(m=>m.id===y))===r);
 }
 function interpretationDepth(result,insight) {
-  if(catalogEntry(result.study).completed!=='deep'||!insight.scored.length)return '';
+  if(!catalogEntry(result.study).completed||!insight.scored.length)return '';
   const [title]=interpretationContexts[result.study.id];
   const metrics=result.metrics.map(metric=>{
     const level=meaningfulLevel(metric);
@@ -2836,11 +2840,11 @@ function scoringScreen(result,interactive=true) {
     ['sources','Научные источники','<div class="score-sources">'+scoringSources(study)+
       '<p>Авторские показатели описывают ответы в конкретных ситуациях. Сравнение с населением и клиническая оценка требуют отдельных методик.</p></div>']
   ];
-  return '<article class="score-report score-layout"><header class="score-hero atlas-report"><div class="atlas-report-copy">'+
+  return '<article'+(interactive?' id="atlas-result" tabindex="-1"':'')+' class="score-report score-layout"><header class="score-hero atlas-report"><div class="atlas-report-copy">'+
     '<h2 class="atlas-kicker">Личный отчёт</h2><p class="score-study">'+escape(study.title)+(entry.date?' · '+escape(dateTimeLabel(entry.date)):'')+
     '</p><p class="score-headline">'+escape(insight.main)+'</p><p class="score-summary">'+escape(insight.summary)+'</p>'+
     (entry.completed?'':'<p class="muted">Предварительный результат</p>')+
-    (interactive?btn('Скачать полный отчёт PDF','catalog-result-pdf','primary'):'')+'</div>'+
+    (interactive?btn('Сохранить отчёт в PDF','catalog-result-pdf','primary'):'')+'</div>'+
     '<div class="atlas-report-art">'+atlasArt(study)+(lead?atlasLeadGauge(lead):'')+'</div></header>'+
     (interactive?'<nav class="atlas-toc" aria-label="Содержание">'+sections.map(([key,title])=>btn(title,'atlas-jump:'+key,'bare')).join('')+'</nav>':'')+
     sections.map(([key,title,body])=>'<section class="atlas-report-section" id="atlas-'+key+'" tabindex="-1"><h3>'+title+'</h3>'+
@@ -3127,7 +3131,10 @@ function pairScoreView(rows,mine,theirs) {
   for(const axis of axes)groups.set(axis.study,[...(groups.get(axis.study)??[]),axis]);
   return motionPairIntro()+ownResults(mine,'Твои раскрытые результаты')+ownResults(theirs,'Результаты, раскрытые другом')+
     [...groups].map(([id,items])=>'<section class="panel"><h3>'+escape(catalogById[id].title)+'</h3>'+
-      '<figure class="score-figure"><figcaption><strong>Сопоставимые показатели</strong><p>Сплошной столбец — ты, полосатый — друг. Используются одинаковые вопросы, якоря и контекст. Для заданий высота соответствует доле решений с прямой проверкой.</p></figcaption>'+
+      '<figure class="score-figure pair-columns"><figcaption><strong>Сопоставимые показатели</strong><p>Сплошной столбец — ты, полосатый — друг. Используются одинаковые вопросы, якоря и контекст. Для заданий высота соответствует доле решений с прямой проверкой.</p></figcaption>'+
+      '<div class="actions pair-chart-actions" role="group" aria-label="Выделить участника">'+
+      [['both','Оба'],['first','Мои показатели'],['second','Показатели друга']].map(([mode,label])=>
+        '<button type="button" class="btn bare" data-pair-emphasis="'+mode+'" aria-pressed="'+(mode==='both')+'">'+label+'</button>').join('')+'</div>'+
       '<ul class="score-columns" style="--columns:'+items.length+'">'+items.map(axis=>'<li><span class="score-column score-paired">'+
         [axis.a,axis.b].map(value=>'<i style="height:'+(value/axis.max*100)+'%"></i>').join('')+'</span><strong>'+
         escape(scoreValue(axis.first)+' / '+scoreValue(axis.second))+'</strong><span>'+escape(axis.label)+'</span></li>').join('')+
@@ -3795,6 +3802,30 @@ function catalogBegin(mode) {
   persist();
   go('catalog');
 }
+const completionMessages=[
+  'Ещё один шаг к пониманию себя.',
+  'Спасибо, что нашлось время для себя.',
+  'Сейчас можно остановиться и выдохнуть.',
+  'У тебя появилось ещё немного пространства для размышлений.',
+  'Можно немного отдохнуть.',
+  'Сегодня у тебя был разговор с собой.'
+];
+let catalogCelebration=null;
+function completionCard(study){
+  if(catalogCelebration?.study!==study.id||catalogCelebration.owner!==profile.id)return '';
+  catalogCelebration=null;
+  if(getDisk('atlas-completion')==='off')return '';
+  const reaction=study.private?4:catalogStudies.indexOf(study)%completionMessages.length;
+  return '<section class="atlas-completion panel" aria-labelledby="completion-title">'+
+    '<svg class="atlas-cat" data-reaction="'+reaction+'" viewBox="0 0 120 90" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'+
+    '<path class="cat-tail" d="M75 73q28 4 25-15t-11-8"/><g class="cat-body">'+
+    '<path d="M36 72q-7-8-4-23l-2-26 19 10q8-2 17 0l17-10-2 26q6 27-16 29H48q-7 0-12-6Z"/>'+
+    '<path class="cat-eyes" d="M43 52q3-5 7 0m13 0q4-5 7 0"/><path d="M53 59q4 5 8 0m-30 0-11-3m11 9-10 1m61-7 10-3m-10 9 10 1"/>'+
+    '<path class="cat-paw" d="M36 72q-9-13-15-9t5 14"/><path class="cat-heart" d="M58 25C46 18 48 9 54 11q3 0 4 4 3-7 8-3 6 5-8 13Z"/></g></svg>'+
+    '<div><h2 id="completion-title">Исследование завершено</h2><p>'+completionMessages[reaction]+'</p>'+
+    '<p class="muted small" data-completion-save role="status">'+escape(saveStatus().label)+'</p><div class="actions">'+
+    btn('Открыть мой результат','atlas-jump:result','primary')+btn('К исследованиям','catalog-list','bare')+'</div></div></section>';
+}
 function catalogComplete(study,entry) {
   entry.view='report';
   entry.cursor=null;
@@ -3805,6 +3836,7 @@ function catalogComplete(study,entry) {
   entry.publicationDate=entry.date;
   entry.publicationPending=!study.private;
   closePublicationStatus=null;
+  catalogCelebration={study:study.id,owner:profile.id};
   persist();
   go('catalog');
   closeAutoPublish(study,entry);
@@ -3993,14 +4025,10 @@ function catalogReport(study) {
   const context=catalogState().combined?catalogNext(study):null;
 
   const result=personalScoring(study);
-  return scoringScreen(result)+
-    (closePublicationStatus?.owner===profile.id&&closePublicationStatus.study===study.id?
-      notice('<p>Результаты сохранены. '+(closePublicationStatus.names.length?
-        'Исследование доступно: '+escape(closePublicationStatus.names.join(', '))+'.':'Доступ к публикациям не изменился.')+'</p>'+
-        btn('Управлять доступом','go:close-people','bare')):'')+
+  return completionCard(study)+scoringScreen(result)+
+    '<div id="catalog-publication">'+closePublishedNotice(study.id)+'</div>'+
     '<section class="panel"><div class="actions">'+
-      (sections.length?btn('Сохранить отчёт в PDF','catalog-result-pdf','primary')+
-        btn('Скачать карточку результата','catalog-result-card')+
+      (sections.length?btn('Скачать карточку результата','catalog-result-card')+
         btn('Скачать или выбрать материалы для друга','catalog-export'):'')+
       (study.private&&intimateDataset(study)?btn('Личные диаграммы PNG','catalog-intimate-chart:png')+
         btn('Личные диаграммы SVG','catalog-intimate-chart:svg'):'')+
@@ -5265,6 +5293,12 @@ function flushClosePublications(){
   }
 }
 window.addEventListener('online',flushClosePublications);
+function closePublishedNotice(studyId){
+  if(!closePublicationStatus||closePublicationStatus.owner!==profile?.id||closePublicationStatus.study!==studyId)return '';
+  const names=closePublicationStatus.names;
+  return notice('<p>'+(names.length?'Исследование доступно: '+escape(names.join(', '))+'.':'Доступ к публикациям не изменился.')+'</p>'+
+    btn('Управлять доступом','go:close-people','bare'));
+}
 async function closeAutoPublish(study,entry) {
   if(!closeAvailable()||study.private)return;
   const actor=online.member.user_id;
@@ -5294,11 +5328,12 @@ async function closeAutoPublish(study,entry) {
     const names=accepted.filter(friend=>result.includes(friend.friend_id)).map(friend=>friend.display_name);
     closePublicationStatus={owner:identity,study:study.id,names};
     if(route==='catalog'&&catalogFocus===study.id) {
-      render();
-      say(names.length?'Результаты сохранены. Доступно: '+names.join(', ')+'.':'Результаты сохранены. Доступ не изменился.');
+      const slot=document.getElementById('catalog-publication');
+      if(slot)slot.innerHTML=closePublishedNotice(study.id);
+      say(names.length?'Исследование доступно: '+names.join(', ')+'.':'Доступ к публикациям не изменился.');
     }
   } catch(error) {
-    if(error.status!==404&&same())say('Результаты сохранены на устройстве. Публикация будет проверена при следующем подключении.');
+    if(error.status!==404&&same())say('Публикация будет проверена при следующем подключении.');
   } finally {closePublishing.delete(snapshot.p_version);}
 }
 let closeAccessState=null;
@@ -5350,8 +5385,11 @@ async function closeAccess(friendId,inline=false,shareAll=false) {
     '<li>'+escape(catalogById[item.study].title)+' · '+escape(labels[existing[item.study]]??'')+
       (projection?btn('Посмотреть опубликованный результат','close-preview:'+friendId+'|'+item.study,'bare'):'')+'</li>').join('');
   const title='Что '+person.display_name+' может видеть обо мне';
+  const allOrdinary=same&&catalogStudies.filter(study=>!study.private).every(study=>existing[study.id]);
   const markup='<p>Интимные результаты скрыты по умолчанию. Открытие всех обычных исследований не включает ответы, будущие публикации или материалы 18+ автоматически. Скачанные копии остаются у получателя.</p>'+
     (!same&&grant.profile_key?'<p><strong>Выбран другой личный профиль. Сохранение заменит доступ и снимет его с прежних публикаций.</strong></p>':'')+
+    (shareAll?'<label class="option"><input type="checkbox" role="switch" name="share-all"'+(allOrdinary?' checked':'')+
+      '> Поделиться всеми обычными результатами</label><p class="muted small">Этот переключатель меняет выбранный режим. Нажми «Сохранить доступ», чтобы применить его.</p>':'')+
     '<label class="field">Быстро изменить доступ<select name="preset"><option value="selected">Выбрать направления ниже</option>'+
     '<option value="results">Открыть всё обычное для этого человека</option><option value="answers">Открыть всё обычное и показать мои ответы</option>'+
     '<option value="closed">Скрыть всё от этого человека</option></select></label>'+
@@ -5399,15 +5437,7 @@ async function closeAccess(friendId,inline=false,shareAll=false) {
   if(inline){
     closeAccessState={title,markup,submit,actor};
     go('close-access-page');
-  }else if(shareAll){
-    openModal('Поделиться всем с '+person.display_name,
-      '<p>Друг увидит обычные завершённые исследования, диаграммы и ответы. Новые результаты будут открываться автоматически. Материалы 18+ остаются закрытыми.</p>'+
-      '<label class="option"><input type="checkbox" required> Открыть этому человеку обычные исследования и ответы</label>'+
-      '<input type="hidden" name="preset" value="answers"><input type="hidden" name="publish-new" value="yes">'+
-      (same&&grant.publish_updates?'<input type="hidden" name="publish-updates" value="yes">':'')+
-      (same&&grant.show_joint?'<input type="hidden" name="show-joint" value="yes">':'')+
-      modalActions('Поделиться всем'),submit);
-  }else openModal(title,markup,submit);
+  }else openModal(shareAll?'Поделиться всем с '+person.display_name:title,markup,submit);
 }
 async function closePublishManual(friendId) {
   const person=closePerson(friendId);
@@ -6035,22 +6065,10 @@ function say(message) {
   clearTimeout(statusTimer);
   statusTimer = setTimeout(()=>status.textContent='',5200);
 }
-const systemTheme=matchMedia('(prefers-color-scheme: dark)');
-function themeChoice(){
-  const value=getDisk('deeper-words-theme');
-  return ['dark','light','system'].includes(value)?value:'system';
-}
-function preferredTheme(){
-  const choice=themeChoice();
-  return choice==='system'?(systemTheme.matches?'dark':'light'):choice;
-}
-function applyTheme(){document.documentElement.dataset.theme=preferredTheme();}
-systemTheme.addEventListener('change',applyTheme);
-applyTheme();
 function themeOptions(){
-  return helpControl('<label class="theme-options"><select id="atlas-theme" aria-label="Тема оформления">'+
-    [['system','Система'],['light','Светлая'],['dark','Тёмная']].map(([value,label])=>
-      '<option value="'+value+'"'+(themeChoice()===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>','theme');
+  return '<button class="btn bare theme-trigger" type="button" data-action="theme-open" aria-label="Оформление" aria-haspopup="dialog" title="Выбрать оформление">'+
+    '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-3.7 1.6 1.6 0 0 1 1-2.9H18a3 3 0 0 0 3-3c0-4.5-4-8.4-9-8.4Z"/><path stroke-linecap="round" stroke-width="2.4" d="M7.5 10h.1m3.3-3h.1m4.2 1.1h.1"/></svg>'+
+    '<span>Оформление</span></button>';
 }
 function atlasMobileNav(){
   return '<nav class="atlas-mobile" aria-label="Быстрая навигация">'+
@@ -6333,7 +6351,7 @@ function homeView() {
     '<h1>глубже,<br><em>чем слова</em></h1><p>'+(profile?'Твой атлас, '+escape(profile.name)+'. ':'')+
     'Исследуй свои реакции и потребности. Находи слова для того, что важно тебе и близким.</p>'+
     '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+(!accountIdentity()?btn('Личный аккаунт','go:account','bare'):!profile?btn('Открыть мои данные','save-resume','bare'):!diskEnabled?btn('Настроить сохранение','save-setup','bare'):'')+'</div></div>'+
-    '<div class="atlas-art" aria-hidden="true"><div class="immersive-field"></div><div class="immersive-veil"></div></div></section>'+
+    '<div class="atlas-art" aria-hidden="true"><div class="immersive-field"></div><div class="worlds-ray"></div><div class="immersive-veil"></div></div></section>'+
     '<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:'16')+'</strong><span>'+
     (profile?'Завершено исследований':'Исследований о себе и отношениях')+'</span></div><div><strong>'+(profile?'Портрет':'Личное')+
     '</strong>'+btn(profile?'Открыть портрет':'Начать в гостевом режиме',profile?'go:portrait':'profile:0:catalog','bare')+'</div>'+
@@ -6676,7 +6694,7 @@ function settingsView() {
     (active===1?'<form id="name-form" class="row"><label class="field">Имя<input name="name" maxlength="60" required value="'+escape(profile.name)+'"></label><button type="submit" class="btn">Сохранить имя</button></form>':'<p>'+escape(profile.name)+'</p>')+
     '<p class="muted">'+(diskEnabled?'Включено зашифрованное сохранение в этом браузере.':'Сейчас ответы остаются в открытом профиле этой вкладки. Можно включить сохранение с паролем.')+'</p><div class="actions">'+(diskEnabled?btn('Выключить сохранение','disable-disk'):btn('Включить сохранение','enable-disk','primary','lock'))+btn('Скачать личную копию','private-export')+btn('Восстановить копию','private-import')+btn('Удалить свои ответы','remove-private','bare')+'</div></section>';
   return heading('Настройки','Управляй сохранением, переносом и удалением своих ответов.')+
-    '<section class="panel"><h2>Оформление</h2>'+motionSettings()+'</section>'+
+    '<section class="panel theme-settings"><h2>Оформление</h2>'+atlasWorlds.cards()+motionSettings()+'<label class="option"><input type="checkbox" id="atlas-completion"'+(getDisk('atlas-completion')==='off'?'':' checked')+'> Показывать поздравление после исследования</label></section>'+
     '<div class="actions">'+btn('Аккаунт и код дружбы','go:account','primary')+btn('Научная база','go:science','bare')+legacyButton()+'</div>'+
     (!accountIdentity()?'<details class="panel"><summary>Офлайн-обмен файлами</summary>'+btn('Открыть совместные файлы','go:together','bare')+btn('Разговор без аккаунта','go:talk','bare')+'</details>':'')+
     notice('<p>На общем устройстве закрывай профиль перед тем, как передать экран. В активном профиле ответы можно прочитать. Зашифрованные данные могут оставаться в резервных копиях браузера и устройства. Запомни пароль: восстановить его здесь невозможно.</p>')+personal+
@@ -6861,14 +6879,32 @@ app.addEventListener('submit',event=>{
   }
 });
 document.addEventListener('change',event=>{
-  if(event.target.id!=='atlas-theme')return;
-  try{putDisk('deeper-words-theme',event.target.value);}catch{}
-  applyTheme();
+  if(event.target.name==='share-all'&&event.target.form?.elements.preset){
+    event.target.form.elements.preset.value=event.target.checked?'results':'closed';
+  }
+  if(event.target.name==='preset'&&event.target.form?.elements['share-all']){
+    const toggle=event.target.form.elements['share-all'];
+    toggle.checked=['results','answers'].includes(event.target.value);
+    toggle.indeterminate=event.target.value==='selected';
+  }
+  if(event.target.id==='atlas-completion'){
+    try{putDisk('atlas-completion',event.target.checked?'on':'off');}catch{}
+  }
 });
 document.addEventListener('click',event=>{
+  const emphasis=event.target.closest('[data-pair-emphasis]');
+  if(emphasis){
+    const figure=emphasis.closest('.pair-columns');
+    figure.dataset.emphasis=emphasis.dataset.pairEmphasis;
+    figure.querySelectorAll('[data-pair-emphasis]').forEach(item=>item.setAttribute('aria-pressed',String(item===emphasis)));
+    return;
+  }
+  const themeCard=event.target.closest('.theme-settings .theme-card');
+  if(themeCard){atlasWorlds.open(themeCard.value);return;}
   const button=event.target.closest('button[data-action]');
   if(!button||working) return;
   const [action,value,destination]=button.dataset.action.split(':');
+  if(action==='theme-open'){atlasWorlds.open();return;}
   if(route==='agreements'&&action==='agreement-refresh'){openAgreements(agreementFriend).catch(error=>say(error.message));return;}
   if(route==='agreements'&&['agreement-accept','agreement-withdraw'].includes(action)){decideAgreement(action,value);return;}
   if(action==='go'&&value==='catalog'){catalogFocus=null;catalogReview=false;go('catalog');return;}

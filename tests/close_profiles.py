@@ -96,6 +96,18 @@ with sync_playwright() as pw:
     local_profile(a)
     local_profile(b)
     assert a.evaluate("id=>cloudRpc('profile_access',{p_friend:id})",bid)['materials']=={}
+    nav(a,'close-people')
+    card=a.locator('.close-person').filter(has_text='Учебный Б')
+    button(card,'Поделиться всем').click()
+    permissions=a.locator('dialog')
+    switch=permissions.get_by_role('switch', name='Поделиться всеми обычными результатами')
+    expect(switch).not_to_be_checked()
+    switch.check()
+    expect(permissions.locator('[name=preset]')).to_have_value('results')
+    switch.uncheck()
+    expect(permissions.locator('[name=preset]')).to_have_value('closed')
+    a.keyboard.press('Escape')
+    assert a.evaluate("id=>cloudRpc('profile_access',{p_friend:id})",bid)['materials']=={}
     access(a,'Учебный Б','answers',True)
     access(a,'Учебный В','summary',False)
     access(b,'Учебный А','results',True)
@@ -184,35 +196,26 @@ with sync_playwright() as pw:
       });
       return response.headers.get('Cache-Control')?.includes('no-store')??false;
     }''',aid)
-    # First enable a directed intimate grant on the isolated server. The real UI
-    # requires the environment toggle and a separate consent before sending.
-    a.evaluate('''async id=>{
+    # The current ordinary sharing RPC rejects intimate directions.
+    assert a.evaluate("""async id=>{
       const grant=await cloudRpc('profile_access',{p_friend:id});
-      await cloudRpc('set_profile_access',{p_friend:id,p_profile:profile.id,p_revision:grant.revision,
-        p_materials:{...grant.materials,intimacy:'results'},p_new:true,p_updates:true});
-      online.config.intimateSharing=true;
-      adultScopes.add(personalOwner());
-    }''',bid)
+      try{
+        await cloudRpc('set_profile_access',{p_friend:id,p_profile:profile.id,p_revision:grant.revision,
+          p_materials:{...grant.materials,intimacy:'results'},p_new:true,p_updates:true});
+        return false;
+      }catch(error){return [400,403].includes(error.status);}
+    }""",bid)
+    assert 'intimacy' not in a.evaluate("id=>cloudRpc('profile_access',{p_friend:id})",bid)['materials']
+    a.evaluate("adultScopes.add(personalOwner())")
     complete(a,0,study='intimacy')
-    assert read(b,aid,'intimacy')==[]
-    assert read(c,aid,'intimacy')==[]
-    assert a.evaluate('''async ()=>{
-      const study=catalogById.intimacy;
-      const snapshot=closeSnapshot(study,catalogEntry(study));
-      const reject=async (target,consent)=>closePublish(snapshot,target,false,consent).then(()=>false,error=>error.status===403);
-      return await reject(null,true)&&await reject(online.member.user_id,true);
-    }''')
+    for reader in (b,c,d):
+        assert read(reader,aid,'intimacy')==[]
     open_other(a,'Учебный Б')
     button(a,'Открыть ранее завершённое исследование').click()
-    box=a.locator('dialog')
-    box.locator('[name=study]').select_option('intimacy')
-    button(box,'Открыть исследование').click()
-    expect(box).to_contain_text('Подтверди отдельное согласие')
-    box.locator('[name=intimate]').check()
-    button(box,'Открыть исследование').click()
-    expect(box).not_to_be_visible()
-    assert len(read(b,aid,'intimacy'))==1
-    assert read(c,aid,'intimacy')==[] and read(d,aid,'intimacy')==[]
+    expect(a.locator('dialog')).to_be_visible()
+    expect(a.locator('dialog [name=study] option[value=intimacy]')).to_have_count(0)
+    a.keyboard.press('Escape')
+    expect(a.locator('dialog')).to_be_hidden()
     access(a,'Учебный Б','results')
     assert latest(b,aid)['answers']==[]
     access(a,'Учебный Б','closed')

@@ -2,7 +2,7 @@
 
 Личное пространство для самопознания и честных разговоров с близкими. Исследуй свои реакции, потребности и способы общения в удобном темпе. Решай сам, какие результаты оставить себе и чем поделиться.
 
-[Открыть приложение](https://noxamie.github.io/deeper-than-words/) · [Библиотека](https://noxamie.github.io/deeper-than-words/?library=index) · [Научная основа](docs/SCIENCE.md) · [Примеры результатов и экранов](https://noxamie.github.io/deeper-than-words/qa/immersive/)
+[Открыть приложение](https://noxamie.github.io/deeper-than-words/) · [Библиотека](https://noxamie.github.io/deeper-than-words/?library=index) · [Научная основа](docs/SCIENCE.md) · [Примеры результатов и экранов](https://noxamie.github.io/deeper-than-words/qa/worlds/)
 
 ## Возможности
 
@@ -50,8 +50,10 @@
 
 Исследования помогают замечать закономерности и подбирать темы для разговора. Шкалы авторские и описывают ответы в конкретных ситуациях. Они не устанавливают диагноз, причину прошлых переживаний или вероятность успешных отношений. [Пояснения и оригинальные публикации](docs/SCIENCE.md) · [Как читать результаты](SCORING.md)
 
-[Галерея Immersive Experience: скриншоты, видео и PDF](https://noxamie.github.io/deeper-than-words/qa/immersive/)
+## Оформление
 
-[Три тёмные концепции, новый экран исследования и автосохранение](https://noxamie.github.io/deeper-than-words/qa/refinement/)
+В верхней панели нажми **Оформление**. Выбери одну из восьми тем или режим **Как на устройстве**. Тему можно сначала посмотреть и затем применить. Выбор сохраняется в браузере. В настройках можно отключить декоративное движение и поздравление после исследования.
 
-![Главная страница INNER ATLAS в тёмной теме](docs/qa/refinement/home-dark-1440.webp)
+[Галерея тем, скриншоты, видео и примеры PDF](https://noxamie.github.io/deeper-than-words/qa/worlds/)
+
+![Cinematic Amber на компьютере](docs/qa/worlds/amber-home.webp)

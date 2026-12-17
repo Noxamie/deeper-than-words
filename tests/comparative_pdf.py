@@ -29,6 +29,7 @@ with sync_playwright() as pw:
         (b,[2,2,0],'Demo participant A','подходит и для отдыха, и для знакомства','b')]:
         nav(participant,'catalog')
         assert participant.evaluate("profile?.accountOwner===online.member?.user_id && !!profile")
+        participant.locator('#research-catalog [data-action="catalog-open:personality"]').click()
         participant.locator('[data-action="catalog-mode:short"]').click()
         index=0
         while participant.locator('#catalog-question').count():
@@ -52,9 +53,9 @@ with sync_playwright() as pw:
         participant.pdf(path=root/('participant-'+suffix+'.pdf'),print_background=True)
         nav(participant,'portrait')
         expect(participant.locator('main')).to_contain_text(expected)
-        nav(participant,'insights')
-        participant.locator('#research-select select').select_option('study-personality')
-        button(participant,'Открыть отчёт').click()
+        nav(participant,'catalog')
+        participant.locator('#research-catalog [data-action="catalog-open:personality"]').click()
+        participant.locator('[data-action="catalog-export"]').click()
         selected.check()
         participant.get_by_label('Получатель').select_option(label=friend)
         button(participant,'Поделиться выбранным с другом').click()

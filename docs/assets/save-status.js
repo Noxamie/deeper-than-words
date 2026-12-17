@@ -51,6 +51,8 @@ function refreshSaveBadge(){
   const button=document.querySelector('.atlas-save');
   if(!button)return;
   const state=saveStatus();
+  const completion=document.querySelector('[data-completion-save]');
+  if(completion&&completion.textContent!==state.label)completion.textContent=state.label;
   if(button.dataset.saveState===state.key&&button.title===state.description)return;
   button.dataset.saveState=state.key;
   button.title=state.description;
