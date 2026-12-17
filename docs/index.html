@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://lh3.googleusercontent.com; font-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
 <title>глубже, чем слова</title><link rel="icon" href="./assets/atlas-mark.svg">
 <style>:root{--hero:url(./assets/atlas-orbit.svg)}
 /* Лунный свет */
@@ -222,13 +222,14 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <link rel="stylesheet" href="./assets/refinement.css">
 <script src="./assets/worlds.js"></script>
 <link rel="stylesheet" href="./assets/worlds.css">
+<style>.atlas-profile-image{width:100%;height:100%;border-radius:inherit;object-fit:cover}</style>
 <script src="./assets/motion.js?v=immersive"></script>
 <script src="./assets/oauth.js?v=account-session"></script>
 <script src="./assets/supabase-auth.min.js" defer></script>
 <script src="./assets/account-session.js"></script>
 <script src="./assets/library-topics.js"></script>
 <script src="./assets/library.js?v=saving"></script>
-<script src="./assets/save-status.js?v=refinement"></script>
+<script src="./assets/save-status.js?v=guided-storage"></script>
 </head>
 <body>
 <a class="skip" href="#main">К содержанию</a>
@@ -3790,6 +3791,7 @@ function catalogOpen(id) {
   catalogReview=false;
   go('catalog');
 }
+const guidedSaveOffered=new Set();
 function catalogBegin(mode) {
   const study=catalogById[catalogFocus];
   if(!profile||!canDisplayStudy(study)||!['short','deep'].includes(mode))return;
@@ -3805,6 +3807,11 @@ function catalogBegin(mode) {
   }
   persist();
   go('catalog');
+  const owner=accountIdentity();
+  if(owner&&!guidedSaveOffered.has(owner)&&!diskEnabled&&!encryptedAccountLocal()&&!dialog.open){
+    guidedSaveOffered.add(owner);
+    enableDisk('catalog',true);
+  }
 }
 const completionMessages=[
   'Ещё один шаг к пониманию себя.',
@@ -4103,7 +4110,7 @@ function catalogView() {
   }
   return intro+'<section class="panel"><h2>Что можно узнать</h2><p>'+escape(study.learn)+'</p><p>'+catalogTime(study)+'</p>'+
     '<p>Сохранённые ответы на те же вопросы учитываются автоматически. Любой вопрос можно пропустить. </p><div class="actions">'+
-    (!diskEnabled?btn('Настроить сохранение','save-setup','bare'):'')+btn('Короткий режим','catalog-mode:short','primary')+btn('Углублённый режим','catalog-mode:deep')+btn('Открыть отчёт','catalog-report','bare')+
+    (!diskEnabled&&!accountIdentity()?btn('Настроить сохранение','save-setup','bare'):'')+btn('Короткий режим','catalog-mode:short','primary')+btn('Углублённый режим','catalog-mode:deep')+btn('Открыть отчёт','catalog-report','bare')+
     full+pairs+'</div></section>';
 }
 function catalogControls(){
@@ -4753,8 +4760,13 @@ async function onlineFinishLogin(session,{restoring=false,remember=true}={}) {
   online.session=session;online.version=null;savedCloudAt=null;pendingMfa=null;
   try {
     if(online.config.restrictedResearch){
-      try {online.config.researchEnabled=await cloudRpc('research_pilot_ready')===true;}
-      catch {online.config.researchEnabled=false;}
+      try {online.config.researchEnabled=await cloudRpc('research_available')===true;}
+      catch(error) {
+        if(error.status===404){
+          try {online.config.researchEnabled=await cloudRpc('research_pilot_ready')===true;}
+          catch {online.config.researchEnabled=false;}
+        }else online.config.researchEnabled=false;
+      }
     }
     await onlineRefresh();
     await discoverSessionSecurity();
@@ -5515,25 +5527,77 @@ function closeNetworkAction(action,value) {
   if(closeAvailable())refreshCloseNetwork();else render();
 }
 
+function avatarKey(){
+  return 'atlas-avatar:'+online.config.url+':'+accountIdentity();
+}
+function googleAvatar(){
+  if(!online.session?.atlasGoogle)return '';
+  const metadata=online.session.user?.user_metadata;
+  try{
+    const url=new URL(metadata?.picture??metadata?.avatar_url);
+    return url.origin==='https://lh3.googleusercontent.com'?url.href:'';
+  }catch{return '';}
+}
+function accountAvatar(member){
+  const stored=accountIdentity()?getDisk(avatarKey()):'';
+  const picture=stored==='google'?googleAvatar():/^data:image\/webp;base64,/.test(stored??'')?stored:'';
+  return '<div class="avatar" aria-hidden="true">'+(picture?
+    '<img class="atlas-profile-image" alt="" referrerpolicy="no-referrer" src="'+escape(picture)+'">':
+    escape((member?.display_name??'У').slice(0,1).toLocaleUpperCase('ru')))+'</div>';
+}
+async function setLocalAvatar(file){
+  const owner=accountIdentity();
+  if(!owner||!file)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3000000)
+    throw new Error('Выбери PNG, JPEG или WebP размером до 3 МБ.');
+  const bitmap=await createImageBitmap(file,{resizeWidth:128,resizeHeight:128});
+  const canvas=document.createElement('canvas');
+  canvas.width=128;canvas.height=128;
+  try{canvas.getContext('2d').drawImage(bitmap,0,0,128,128);}
+  finally{bitmap.close();}
+  if(accountIdentity()!==owner)return;
+  const image=canvas.toDataURL('image/webp',.84);
+  if(!image.startsWith('data:image/webp;base64,'))throw new Error('Этот браузер не смог сохранить изображение.');
+  putDisk(avatarKey(),image);
+  render();
+}
 function accountView() {
   const intro=heading('Аккаунт и друзья','Доступ с разных устройств, коды дружбы и результаты, которыми ты решил(а) поделиться.')+
-    (online.member?accountRestorePanel():btn('Гостевой режим','go:home','bare'));
+    (!online.member?btn('Гостевой режим','go:home','bare'):'');
   if(accountSessionUnavailable)return intro+'<section class="panel"><h2>Проверка сеанса отложена</h2><p>Проверь подключение. Если сохранённый сеанс действителен, входить заново не потребуется.</p>'+btn('Проверить снова','account-session-retry','primary')+'</section>';
   if(!online.config) return intro+notice('<p>Облачный проект пока не настроен. Исследования и экспорт доступны в локальном режиме. '+
     'Порядок подключения описан в <a href="./SETUP.html">инструкции</a>.</p>');
   if(recoveryToken) return intro+'<form id="cloud-password" class="panel"><h2>Задать новый пароль</h2>'+
     passwordField('Новый пароль',12,'new-password')+'<button class="btn primary">Сохранить пароль</button></form>';
   if(pendingMfa)return intro+mfaLoginView();
-  if(!online.session) return intro+googleAccountLayout('<form class="panel narrow" id="cloud-auth"><h2>Вход или регистрация</h2><label class="field">Email<input type="email" name="email" required autocomplete="email"></label>'+
+  if(!online.session) return intro+googleAccountLayout('<form class="panel narrow" id="cloud-auth"><h2>Вход по электронной почте</h2><label class="field">Email<input type="email" name="email" required autocomplete="email"></label>'+
     '<label class="field">Пароль<input type="password" name="password" minlength="12" required autocomplete="current-password"></label><div class="actions">'+
-    '<button name="mode" value="signin" class="btn primary">Войти</button><button name="mode" value="signup" class="btn">Создать аккаунт</button></div></form>'+
-    '<details class="panel"><summary>Восстановить пароль</summary><form id="cloud-recovery"><label class="field">Адрес для восстановления<input type="email" name="email" required></label><button class="btn">Отправить ссылку</button></form></details>');
+    '<button name="mode" value="signin" class="btn primary">Войти</button>'+
+    (online.config.emailRegistration===false?'':'<button name="mode" value="signup" class="btn">Создать аккаунт</button>')+'</div></form>'+
+    (online.config.emailRegistration===false?'<p class="muted small">Для нового аккаунта выбери Google.</p>':
+    '<details class="panel"><summary>Восстановить пароль</summary><form id="cloud-recovery"><label class="field">Адрес для восстановления<input type="email" name="email" required></label><button class="btn">Отправить ссылку</button></form></details>'));
   const member=online.member;
-  const settings='<form class="panel" id="cloud-name"><h2>Личный аккаунт</h2><label class="field">Имя, которое увидят друзья<input name="name" maxlength="60" required value="'+
-    escape(member?.display_name??'')+'"></label><div class="actions"><button class="btn primary">Сохранить имя</button>'+btn('Выйти из аккаунта','cloud-logout','bare')+'</div>'+
-    (member?'<p>Твой постоянный код дружбы</p><p><code class="word">'+escape(displayedFriendCode(member.friend_code))+'</code></p><div class="actions">'+
-      btn('Скопировать код','cloud-copy-code','bare')+btn('Заменить код','cloud-rotate-code','bare')+'</div>':'')+'</form>';
+  const joined=online.session.user?.created_at;
+  const completed=catalogStudies.filter(study=>canDisplayStudy(study)&&profile?.catalog?.progress?.[study.id]?.completed).length;
+  const googleName=online.session.atlasGoogle&&online.session.user?.user_metadata?.full_name;
+  const settings='<section class="panel"><div class="profile">'+accountAvatar(member)+'<div><h2>'+
+    escape(member?.display_name??'Личный аккаунт')+'</h2><p class="muted small">'+escape(saveStatus().label)+
+    (joined&&Number.isFinite(Date.parse(joined))?' · Участие с '+escape(new Date(joined).toLocaleDateString('ru-RU')):'')+
+    (profile?' · Завершено исследований: '+completed:'')+'</p></div></div>'+
+    '<form id="cloud-name">'+(member?'<p>Код дружбы <code class="word">'+escape(displayedFriendCode(member.friend_code))+
+      '</code></p>'+btn('Скопировать код','cloud-copy-code','bare'):'')+
+    (!profile?btn('Открыть мои данные','save-resume','primary'):'')+
+    '<label class="field">Имя, которое увидят друзья<input name="name" maxlength="60" required value="'+
+    escape(member?.display_name??'')+'"></label><div class="actions">'+
+    (typeof googleName==='string'&&googleName.trim()&&googleName.trim()!==member?.display_name?
+      '<button class="btn bare" type="button" data-action="use-google-name">Вставить имя из Google</button>':'')+
+    '<button type="submit" class="btn primary">Сохранить имя</button>'+btn('Выйти из аккаунта','cloud-logout','bare')+
+    (member?btn('Заменить код','cloud-rotate-code','bare'):'')+'</div></form></section>';
   if(!member) return intro+settings;
+  const avatarControls='<details class="panel"><summary>Аватар на этом устройстве</summary>'+
+    '<label class="field">Выбрать изображение<input type="file" id="account-avatar-file" accept="image/png,image/jpeg,image/webp"></label>'+
+    '<div class="actions">'+(googleAvatar()?btn('Использовать аватар Google','use-google-avatar','bare'):'')+
+    (getDisk(avatarKey())?btn('Вернуться к инициалу','clear-account-avatar','bare'):'')+'</div></details>';
   const authControls='<details class="panel" id="account-security"><summary>Безопасность аккаунта</summary>'+
     (online.session.atlasGoogle?'<p>Вход выполнен через Google.</p>':'<form id="cloud-password">'+
     passwordField('Новый пароль',12,'new-password')+'<button class="btn">Изменить пароль</button></form>')+
@@ -5546,14 +5610,14 @@ function accountView() {
       (friend.accepted&&agreementPortalAvailable()?btn('Договорённости','cloud-agreements:'+friend.friend_id,'bare'):'')+
       btn(friend.accepted?'Удалить друга':'Удалить запрос','cloud-remove:'+friend.friend_id,'bare')+'</span></li>').join('')+'</ul>':'')+
     btn('Обновить список','cloud-refresh','bare')+'</section>';
-  if(!online.config.researchEnabled) return intro+settings+authControls+friends+notice('<p>Облачное хранение исследований отключено. Аккаунт и дружба не передают ответы.</p>');
-  const sync='<section class="panel"><h2>Зашифрованная синхронизация</h2><p>На другом телефоне войди в тот же аккаунт и открой копию тем же отдельным паролем. '+
+  if(!online.config.researchEnabled) return intro+settings+avatarControls+authControls+friends+notice('<p>Облачное хранение исследований отключено. Аккаунт и дружба не передают ответы.</p>');
+  const sync='<details class="panel"><summary>Копии и история сохранения</summary><p>На другом телефоне войди в тот же аккаунт и открой копию тем же отдельным паролем. '+
     'После открытия копии изменения обычных исследований сохраняются автоматически, пока копия открыта. На новом устройстве её нужно открыть своим паролем. Интимные исследования остаются на устройстве без отдельного согласия.</p>'+
     (resumeCloudStudy&&profile?btn('Продолжить с сохранённого вопроса','catalog-open:'+resumeCloudStudy,'primary'):'')+'<div class="actions">'+
     btn('Отправить копию','cloud-sync:save','primary')+btn('Открыть копию','cloud-sync:load')+
     btn('Удалить копию из облака','cloud-sync:delete','bare')+'</div><p id="sync-status" class="muted" role="status">'+escape(syncStatus)+'</p><div class="actions">'+
     (automaticSync?btn('Выключить автосохранение','cloud-auto-stop'):btn('Включить автосохранение','cloud-auto'))+
-    btn('Предыдущие версии','cloud-history','bare')+'</div></section>';
+    btn('Предыдущие версии','cloud-history','bare')+'</div></details>';
   const reports='<section class="panel"><h2>Обмен результатами</h2><p>Отправить разделы можно в «Графиках и отчётах».</p>'+
     (online.reports.length?online.reports.map(report=>{
       const sent=report.owner_id===member.user_id;
@@ -5562,12 +5626,13 @@ function accountView() {
         (friend?' · '+escape(friend.display_name):'')+'</summary>'+sharedSectionsView(onlineSections(report.data))+
         (sent?btn('Отозвать доступ','cloud-revoke:'+report.id,'bare'):'')+'</details>';
     }).join(''):'<p class="muted">Пока нет отправленных или полученных отчётов.</p>')+'</section>';
-  return intro+settings+authControls+friends+sync+reports+pairOverviews()+onlineRoundsView();
+  return intro+settings+avatarControls+authControls+friends+sync+reports+pairOverviews()+onlineRoundsView();
 }
 async function onlineAuth(form, mode) {
   const data=new FormData(form);
   const credentials={email:data.get('email').trim(),password:data.get('password')};
   if(mode==='signup') {
+    if(online.config.emailRegistration===false)throw new Error('Создай аккаунт через Google.');
     await cloudRequest('/auth/v1/signup?redirect_to='+encodeURIComponent(authPageUrl()),{method:'POST',body:credentials,token:null});
     form.reset();
     say('Проверь почту, подтверди адрес и затем войди.');
@@ -6064,17 +6129,10 @@ function legacyButton(){
 function accountRestorePanel(){
   if(!accountIdentity())return '';
   const locked=!diskEnabled&&encryptedAccountLocal();
-  return '<section class="panel"><div class="profile"><div class="avatar" aria-hidden="true">'+
-    escape(online.member.display_name.slice(0,1).toLocaleUpperCase('ru'))+'</div><div><h2>'+escape(online.member.display_name)+'</h2>'+
-    '<p class="muted small" data-local-save-status>'+(locked?'Прогресс защищён паролем.':diskEnabled?
-      (localSavedAt?'Сохранено на устройстве · '+escape(dateTimeLabel(localSavedAt)):'Локальная копия открыта.'):
-      'Зашифрованное сохранение на устройстве выключено.')+'</p></div></div>'+
-    (locked?'<p class="small muted">Вход в аккаунт сохраняется. Личный пароль нужен для открытия зашифрованных ответов.</p>':'')+
-    (online.config.researchEnabled?'<p class="muted small" id="home-sync-status">'+
-      escape(!profile&&pendingAccountDraft()?'Найдены ожидающие отправки изменения. Открой свои данные, чтобы продолжить.':
-        !profile&&accountCopy?'Открой свои данные, чтобы продолжить.':
-        accountCopy===undefined&&!profile?'Облачный статус не удалось проверить. Открой настройки аккаунта.':syncStatus)+'</p>':'')+
-    '<div class="actions">'+(locked?btn('Открыть мои данные','save-resume','primary'):!diskEnabled&&profile?btn('Настроить сохранение','save-setup','primary'):'')+
+  return '<section class="panel"><div class="profile">'+accountAvatar(online.member)+'<div><h2>'+escape(online.member.display_name)+'</h2>'+
+    '<p class="muted small" data-local-save-status>'+escape(saveStatus().label)+'</p></div></div>'+
+    (locked?'<p class="small muted">Введи личный пароль, чтобы продолжить с сохранённого вопроса.</p>':'')+
+    '<div class="actions">'+(locked?btn('Открыть мои данные','save-resume','primary'):'')+
     (online.config.researchEnabled&&(!profile||accountCopy)?btn(locked?'Открыть версию из облака':'Открыть мои данные','account-cloud-restore',locked?'':'primary'):'')+
     btn('Аккаунт и код дружбы','go:account','bare')+legacyButton()+'</div></section>';
 }
@@ -6377,7 +6435,7 @@ function homeView() {
   return '<section class="hero atlas-hero immersive-hero"><div class="hero-copy"><p class="atlas-kicker">Inner Atlas · Атлас внутреннего мира</p>'+
     '<h1>глубже,<br><em>чем слова</em></h1><p>'+(profile?'Твой атлас, '+escape(profile.name)+'. ':'')+
     'Исследуй свои реакции и потребности. Находи слова для того, что важно тебе и близким.</p>'+
-    '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+(!accountIdentity()?btn('Личный аккаунт','go:account','bare'):!profile?btn('Открыть мои данные','save-resume','bare'):!diskEnabled?btn('Настроить сохранение','save-setup','bare'):'')+'</div></div>'+
+    '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+(!accountIdentity()?btn('Личный аккаунт','go:account','bare'):!profile?btn('Открыть мои данные','save-resume','bare'):'')+'</div></div>'+
     '<div class="atlas-art" aria-hidden="true"><div class="immersive-field"></div><div class="worlds-ray"></div><div class="immersive-veil"></div></div></section>'+
     '<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:'16')+'</strong><span>'+
     (profile?'Завершено исследований':'Исследований о себе и отношениях')+'</span></div><div><strong>'+(profile?'Портрет':'Личное')+
@@ -6728,14 +6786,18 @@ function settingsView() {
     '<section class="panel"><h2>Как хранятся данные</h2><p>Зашифрованные копии используют AES-GCM и пароль с PBKDF2. В совместном режиме выбранные записи хранятся в памяти открытой страницы. Скачанные файлы остаются у получательниц. Тема оформления сохраняется отдельно.</p><p class="muted">При включении синхронизации отправляется зашифрованная копия. Публикации для близких настраиваются отдельно. Очистка данных браузера или выход из приватного режима могут удалить локальную копию. Сохрани зашифрованный файл, если нужен резерв.</p>'+
     (safetyBlock?btn('Разрешить совместные режимы','restore-shared','bare'):'')+'</section>';
 }
-function enableDisk(destination='settings'){
+function enableDisk(destination='settings',guided=false){
   if(!profile)return;
   if(!diskEnabled&&encryptedAccountLocal()){accountUnlock(destination);return;}
   if(diskEnabled)return;
   const cloud=Boolean(accountIdentity()&&online.config?.researchEnabled&&accountCopy===null&&!safetyBlock);
-  openModal('Настроить сохранение','<p>Придумай личный пароль. Он защитит ответы на этом устройстве и понадобится после закрытия браузера.</p>'+passwordField('Личный пароль',12,'new-password')+
-    (cloud?'<label class="option"><input type="checkbox" name="cloud"> Сохранять обычные ответы и на других устройствах</label>':'')+
-    modalActions('Включить сохранение'),async data=>{
+  const initialProfile=profile;
+  const initialAccount=accountIdentity();
+  openModal(guided?'Защити свои ответы':'Настроить сохранение',
+    '<p>Задай личный пароль один раз. После этого ответы сохраняются автоматически. Пароль понадобится, когда вновь откроешь защищённые данные.</p>'+
+    passwordField('Личный пароль',12,'new-password')+
+    (cloud?'<label class="option"><input type="checkbox" name="cloud"'+(guided?' checked':'')+'> Сохранять обычные ответы и на других устройствах</label>':'')+
+    modalActions(guided?'Сохранить и продолжить':'Включить сохранение'),async data=>{
     const password=data.get('password');
     const account=accountIdentity();
     const localAt=new Date().toISOString();
@@ -6744,6 +6806,7 @@ function enableDisk(destination='settings'){
     const sync=cloud&&data.has('cloud');
     const box=await seal(account?{...onlineSnapshot(true),localSavedAt:localAt,autoCloud:sync,cloudVersion:null}:{...profile,localSavedAt:localAt,localRuns:collectionFor(savedRuns,[])},
       password,account?'account-local':'private');
+    if(profile!==initialProfile||accountIdentity()!==initialAccount)throw new Error('Профиль сменился. Открой настройки сохранения заново.');
     try{putDisk(profileStorageKey(active),box);}catch{throw new Error('Браузер заблокировал сохранение. Можно скачать зашифрованный файл.');}
     storagePassword=password;diskEnabled=true;localSavedAt=localAt;localSaveError=false;deviceCloudEnabled=sync;
     if(!account)sessionVault[active]=null;
@@ -6906,6 +6969,7 @@ app.addEventListener('submit',event=>{
   }
 });
 document.addEventListener('change',event=>{
+  if(event.target.id==='account-avatar-file')setLocalAvatar(event.target.files[0]).catch(error=>say(error.message));
   if(event.target.name==='share-all'&&event.target.form?.elements.preset){
     event.target.form.elements.preset.value=event.target.checked?'results':'closed';
   }
@@ -6931,6 +6995,19 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||working) return;
   const [action,value,destination]=button.dataset.action.split(':');
+  if(action==='use-google-avatar'||action==='clear-account-avatar'){
+    if(accountIdentity()&&(action==='clear-account-avatar'||googleAvatar())){
+      try{putDisk(avatarKey(),action==='use-google-avatar'?'google':null);render();}
+      catch{say('Не удалось сохранить аватар в браузере.');}
+    }
+    return;
+  }
+  if(action==='use-google-name'){
+    const name=online.session?.user?.user_metadata?.full_name;
+    const field=document.querySelector('#cloud-name input[name=name]');
+    if(field&&typeof name==='string'){field.value=name.trim().slice(0,60);field.focus();}
+    return;
+  }
   if(action==='account-session-retry'){recoverAccountSession();return;}
   if(action==='theme-open'){atlasWorlds.open();return;}
   if(route==='agreements'&&action==='agreement-refresh'){openAgreements(agreementFriend).catch(error=>say(error.message));return;}

@@ -12,7 +12,8 @@ BASE = os.environ.get('DEEPER_TEST_URL', 'http://127.0.0.1:3076/')
 CLOUD = 'https://oauthfixture.supabase.co'
 USER = '00000000-0000-0000-0000-000000000001'
 KEY = 'atlas-google-pkce'
-GOOGLE_USER = {'id': USER, 'factors': [], 'app_metadata': {'provider': 'google'}}
+GOOGLE_USER = {'id': USER, 'factors': [], 'app_metadata': {'provider': 'google'},
+               'user_metadata': {'full_name': 'Имя из Google', 'picture': 'https://lh3.googleusercontent.com/synthetic'}}
 
 def jwt_part(value):
     return base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip('=')
@@ -28,7 +29,7 @@ with sync_playwright() as pw:
     exchanges = []
     page = browser.new_page(reduced_motion='reduce')
     page.route('**/cloud-config.json', lambda r: r.fulfill(json={
-        'url': CLOUD, 'key': 'sb_publishable_synthetic_oauth_fixture', 'restrictedResearch': True
+        'url': CLOUD, 'key': 'sb_publishable_synthetic_oauth_fixture', 'restrictedResearch': True, 'emailRegistration': False
     }))
 
     def provider(route):
@@ -47,7 +48,7 @@ with sync_playwright() as pw:
         if path.endswith('/member_profiles'):
             route.fulfill(json=[{'user_id': USER, 'display_name': 'Учебный профиль', 'friend_code': 'fictionalcode'}])
             return
-        if path.endswith('/research_pilot_ready'):
+        if path.endswith(('/research_available','/research_pilot_ready')):
             route.fulfill(json=False)
             return
         route.fulfill(json=[])
@@ -58,6 +59,7 @@ with sync_playwright() as pw:
     start = page.get_by_role('button', name='Продолжить через Google')
     expect(start).to_be_visible()
     expect(page.locator('#cloud-auth input[type=email]')).to_be_visible()
+    expect(page.locator('#cloud-auth button[value=signup]')).to_have_count(0)
     start.click()
     page.wait_for_url(CLOUD+'/**')
     assert target['provider']==['google'] and target['code_challenge_method']==['s256']
@@ -79,5 +81,17 @@ with sync_playwright() as pw:
     assert page.url==BASE
     page.goto(BASE+'?code=untracked-return')
     expect(page.locator('#status')).to_contain_text('Срок входа истёк')
+    page.locator('#navigation [data-action="go:account"]').click()
+    expect(page.locator('#cloud-name code')).to_be_visible()
+    page.get_by_role('button', name='Вставить имя из Google').click()
+    expect(page.get_by_label('Имя, которое увидят друзья')).to_have_value('Имя из Google')
+    assert page.locator('.atlas-profile-image').count()==0
+    page.route('https://lh3.googleusercontent.com/**', lambda route: route.fulfill(status=204))
+    page.get_by_text('Аватар на этом устройстве', exact=True).click()
+    page.get_by_role('button', name='Использовать аватар Google').click()
+    expect(page.locator('.atlas-profile-image')).to_have_attribute('src','https://lh3.googleusercontent.com/synthetic')
+    page.get_by_text('Аватар на этом устройстве', exact=True).click()
+    page.get_by_role('button', name='Вернуться к инициалу').click()
+    expect(page.locator('.atlas-profile-image')).to_have_count(0)
     assert len(exchanges)==1
     print('Google OAuth initiation, PKCE exchange, same-tab callback, persisted session, cancellation and discarded untracked code passed.')

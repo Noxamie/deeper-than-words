@@ -30,7 +30,7 @@ def fill_storage(page):
         modal.screenshot(path=Path(CAPTURES)/'setup.png',animations='disabled')
     modal.locator('[name=password]').fill(PASSWORD)
     if modal.locator('[name=cloud]').count():modal.locator('[name=cloud]').check()
-    modal.get_by_role('button',name='Включить сохранение').click()
+    modal.locator('button[type=submit]').click()
     expect(modal).to_be_hidden()
 
 def answer(page):
@@ -141,7 +141,7 @@ with TemporaryDirectory() as device, sync_playwright() as pw:
             owner=request.headers.get('authorization','').split('fixture-')[-1] or actor
             if path.endswith('/member_profiles'):
                 route.fulfill(json=[{'user_id':owner,'display_name':'Демо','friend_code':'demosynthetic'}])
-            elif path.endswith('research_pilot_ready'):
+            elif path.endswith(('research_available','research_pilot_ready')):
                 route.fulfill(json=allow)
             elif path.endswith('research_snapshots'):
                 route.fulfill(json=[copies[owner]] if owner in copies else [])
@@ -176,8 +176,6 @@ with TemporaryDirectory() as device, sync_playwright() as pw:
     first,a=device_page(folder=cloud_device.name)
     action(a,'catalog-open:personality').click()
     action(a,'catalog-mode:short').click()
-    action(a,'save-details').click()
-    action(a,'save-setup').click()
     failure['hold']=True
     fill_storage(a)
     state(a,'saving')

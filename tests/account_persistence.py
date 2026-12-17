@@ -73,8 +73,10 @@ with TemporaryDirectory() as device, sync_playwright() as pw:
     nav(page,'catalog')
     page.locator('#main [data-action="catalog-open:personality"]').first.click()
     page.locator('[data-action="catalog-mode:short"]').click()
-    page.locator('[data-action=save-details]').click()
-    page.locator('[data-action=save-setup]').first.click()
+    expect(page.locator('dialog')).to_have_text(__import__('re').compile('Защити свои ответы'))
+    if page.locator('dialog [name=cloud]').count():
+        expect(page.locator('dialog [name=cloud]')).to_be_checked()
+        page.locator('dialog [name=cloud]').uncheck()
     page.locator('dialog [name=password]').fill(ENCRYPTION)
     page.locator('dialog button[type=submit]').click()
     expect(page.locator('.atlas-save')).to_have_attribute('data-save-state','local')

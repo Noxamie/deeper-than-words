@@ -31,6 +31,8 @@ with sync_playwright() as pw:
         assert participant.evaluate("profile?.accountOwner===online.member?.user_id && !!profile")
         participant.locator('#research-catalog [data-action="catalog-open:personality"]').click()
         participant.locator('[data-action="catalog-mode:short"]').click()
+        expect(participant.locator('dialog')).to_be_visible()
+        participant.keyboard.press('Escape')
         index=0
         while participant.locator('#catalog-question').count():
             form=participant.locator('#catalog-question')
@@ -74,6 +76,7 @@ with sync_playwright() as pw:
     expect(a.locator('#print-report')).not_to_contain_text('Нейтральное описание вымышленного эпизода')
     a.pdf(path=root/'shared-report.pdf',print_background=True)
     identity=a.evaluate('online.member.user_id')
+    a.get_by_text('Копии и история сохранения',exact=True).click()
     button(a,'Отправить копию').click()
     dialog=a.locator('dialog')
     dialog.locator('[name=password]').fill(__import__('secrets').token_urlsafe(24))

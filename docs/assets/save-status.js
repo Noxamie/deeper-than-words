@@ -25,7 +25,7 @@ function saveStatus(){
     offline:['Нет подключения','Последние ответы ещё не сохранены. Пока не закрывай вкладку.'],
     locked:['Открыть мои данные','Введи личный пароль и продолжи с прежнего места.'],
     error:['Не удалось сохранить','Открой сведения о сохранении, чтобы проверить причину.'],
-    unavailable:['Облако недоступно','Облачное сохранение пока недоступно этому аккаунту.'],
+    unavailable:['Только в этой вкладке','Личный пароль включает автоматическое сохранение на этом устройстве.'],
     session:['Только в этой вкладке','Включи защищённое хранение, чтобы продолжить после закрытия.']
   };
   const key=locked?'locked':localSaveError||(!privateStudy&&cloudSaveError)?'error':
@@ -69,24 +69,19 @@ function saveDetails(){
     }else useProfile(0,'resume');
     return;
   }
-  const time=date=>date?escape(dateTimeLabel(date)):'Пока нет';
   const cloud=state.privateStudy?'Ответы 18+ остаются на устройстве.':
     !state.allowed?'Сохранение на других устройствах пока недоступно.':
     state.current?'Последние обычные ответы сохранены.':
     !navigator.onLine?'Нет подключения.':cloudSaveError?escape(syncStatus):automaticSync?'Изменения ещё сохраняются.':'Пока выключено.';
   const retry=Boolean(profile&&(diskEnabled||automaticSync));
-  openModal('Состояние сохранения','<p>'+escape(state.description)+'</p><dl class="save-facts"><dt>На этом устройстве</dt><dd>'+
-    (state.local?'Ответы сохранены':diskEnabled?'Последняя запись ещё не подтверждена':'Ответы остаются во вкладке')+
-    '</dd><dt>Последняя запись на устройстве</dt><dd>'+time(localSavedAt)+
-    '</dd><dt>На других устройствах</dt><dd>'+cloud+'</dd><dt>Последнее сохранение в аккаунте</dt><dd>'+
-    time(savedCloudAt)+'</dd><dt>Есть изменения для отправки</dt><dd>'+((state.queued||automaticSync&&!state.current)&&!state.privateStudy?'Да':'Нет')+
-    '</dd></dl>'+(!diskEnabled&&profile?btn('Настроить сохранение','save-setup','primary'):'')+
+  openModal('Сохранение','<p>'+escape(state.description)+'</p><p>'+cloud+'</p>'+
+    (!diskEnabled&&profile?btn('Защитить ответы','save-setup','primary'):'')+
     (!profile&&!accountIdentity()?btn('Открыть личный профиль','save-open','bare'):'')+
     (profile&&diskEnabled&&state.allowed&&!state.privateStudy&&!automaticSync&&!safetyBlock&&!cloudSaveError?
       btn(accountCopy?'Открыть мои данные':'Включить облачное сохранение','save-connect','bare'):'')+
     (retry?btn('Повторить сохранение','save-retry','bare'):'')+
     (cloudSaveError&&!automaticSync&&state.allowed&&state.queued?btn('Посмотреть изменения','save-conflict','bare'):'')+
-    modalActions('Закрыть'),async()=>dialog.close());
+    '<div class="actions"><button type="submit" class="btn">Закрыть</button></div>',async()=>dialog.close());
 }
 function resumeSavedStudy(fallback='home'){
   const progress=profile?.catalog?.progress??{};
