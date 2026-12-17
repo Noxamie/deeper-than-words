@@ -218,11 +218,12 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <link rel="stylesheet" href="./assets/atlas.css">
 <link rel="stylesheet" href="./assets/library.css">
 <link rel="stylesheet" href="./assets/motion.css">
-<link rel="stylesheet" href="./assets/immersive.css">
+<link rel="stylesheet" href="./assets/immersive.css?v=saving">
 <script src="./assets/motion.js?v=immersive"></script>
 <script src="./assets/oauth.js?v=immersive"></script>
 <script src="./assets/library-topics.js"></script>
-<script src="./assets/library.js?v=immersive"></script>
+<script src="./assets/library.js?v=saving"></script>
+<script src="./assets/save-status.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">К содержанию</a>
@@ -879,11 +880,20 @@ function currentRows(id) {
     ]);
   return researchSections(id).flatMap(section=>section.rows);
 }
+function trimRunHistory(runs){
+  const kept={ordinary:0,private:0};
+  for(let index=0;index<runs.length;){
+    const type=isIntimateResearch(runs[index].research)?'private':'ordinary';
+    if(++kept[type]>6)runs.splice(index,1);
+    else index++;
+  }
+}
 function runHistoryView() {
   const runs=collectionFor(savedRuns,[]);
   if(!runs.length) return '';
   return '<section class="panel"><h2>История прохождений</h2><p>Здесь только исследования, которые ты сам(а) сохранил(а) перед новым прохождением.</p>'+
     runs.map((run,i)=>{
+      if(isIntimateResearch(run.research)&&!adultUnlocked())return '';
       const current=new Map(currentRows(run.research));
       const common=run.rows.filter(([prompt])=>current.has(prompt));
       const same=common.filter(([prompt,answer])=>current.get(prompt)===answer).length;
@@ -895,7 +905,10 @@ function runHistoryView() {
           .map(([prompt,answer])=>[prompt,'Раньше: '+answer+' / Сейчас: '+current.get(prompt)])) :
         '<p>Пока нет вопросов с содержательными ответами в обоих прохождениях.</p>';
       return '<details><summary>'+escape(researchTitles[run.research])+' · '+escape(new Date(run.date).toLocaleString('ru-RU'))+'</summary>'+
-        comparison+btn('Убрать из истории','world-remove-run:'+i,'bare')+'</details>';
+        comparison+(run.sections?.length?'<details><summary>Отчёт прошлого прохождения</summary>'+
+          run.sections.map(section=>'<section><h3>'+escape(section.title)+'</h3>'+scoreSectionView(section)+
+            (section.note?'<p>'+escape(section.note)+'</p>':'')+'</section>').join('')+'</details>':'')+
+        '<details><summary>Ответы прошлого прохождения</summary>'+jealousyRenderRows(run.rows)+'</details>'+btn('Убрать из истории','world-remove-run:'+i,'bare')+'</details>';
     }).join('')+'</section>';
 }
 function repeatResearch(id) {
@@ -907,7 +920,7 @@ function repeatResearch(id) {
     if(fields.has('archive')) {
       const runs=collectionFor(savedRuns,[]);
       runs.unshift({research:id,date:new Date().toISOString(),rows:currentRows(id).slice(0,200)});
-      runs.splice(6);
+      trimRunHistory(runs);
     }
     if(id==='interview'&&profile) {
       Object.assign(profile,{answers:{},cursor:null,section:null,done:false,selection:[]});
@@ -1683,15 +1696,18 @@ function scrubPrivateSnapshot(snapshot) {
   const clean=structuredClone(snapshot);
   const studyIds=catalogStudies.filter(study=>study.private).map(study=>study.id);
   if(clean.profile?.catalog){
+    if(studyIds.includes(clean.profile.resumeStudy))clean.profile.resumeStudy=null;
     const state=clean.profile.catalog;
     for(const id of Object.keys(state.answers)) if(studyIds.some(study=>id.startsWith(study+'-'))) delete state.answers[id];
     for(const id of studyIds){delete state.progress[id];if(state.drafts)delete state.drafts[id];}
   }
   clean.favorites=clean.favorites.filter(id=>!privateObservationIds.has(id));
+  if(Array.isArray(clean.runs))clean.runs=clean.runs.filter(run=>!isIntimateResearch(run.research));
   return clean;
 }
 function hasPrivateLocalData() {
-  return Boolean(profile?.catalog&&catalogStudies.some(study=>study.private&&Object.keys(profile.catalog.answers).some(id=>id.startsWith(study.id+'-'))));
+  return Boolean(profile?.catalog&&(catalogStudies.some(study=>study.private&&Object.keys(profile.catalog.answers).some(id=>id.startsWith(study.id+'-')))||
+    collectionFor(savedRuns,[]).some(run=>isIntimateResearch(run.research))));
 }
 function privateLocalState() {
   if(!profile?.catalog) return null;
@@ -1964,14 +1980,17 @@ function repeatCatalogStudy(study) {
   const entry=catalogEntry(study), mode=entry.mode;
   const research='study-'+study.id;
   const rows=researchSections(research).flatMap(section=>section.rows);
+  if(study.private&&rows.length&&!diskEnabled){say('Включи защищённое хранение, чтобы сохранить прежнее прохождение 18+.');return;}
   openModal('Пройти исследование заново?', '<p>Ответы этого направления будут заменяться по мере нового прохождения. Можно сохранить отдельную версию для сравнения.</p>'+
-    (!study.private&&rows.length?'<label class="option"><input type="checkbox" name="archive" checked> Сохранить ответы в локальной истории прохождений</label>':'')+
+    (rows.length?'<label class="option"><input type="checkbox" name="archive"'+(study.private?' required':' checked')+'> Сохранить предыдущие ответы в истории'+(study.private?' только на этом устройстве':'')+'</label>':'')+
     modalActions('Начать заново'),async fields=>{
-    stopAutomaticSync();
-    if(!study.private&&fields.has('archive')&&rows.length){
+    if(fields.has('archive')&&rows.length){
       const runs=collectionFor(savedRuns,[]);
-      runs.unshift({research,date:new Date().toISOString(),rows:rows.slice(0,200),context:study.id==='jealousy'?jealousyFlow.context:null});
-      runs.splice(6);
+      const result=personalScoring(study);
+      const parts=study.private?new Set(scoreExportParts(result).map(([key])=>key)):null;
+      runs.unshift({research,date:entry.date??new Date().toISOString(),rows:rows.slice(0,200),
+        sections:scoreSections(result,parts),context:study.id==='jealousy'?jealousyFlow.context:null});
+      trimRunHistory(runs);
     }
     resetStudyAnswers(study);
     dialog.close();catalogBegin(mode);
@@ -3736,7 +3755,8 @@ function atlasArt(study,className=''){
 function catalogTile(study) {
   const status=catalogStatus(study);
   const mode=profile?.catalog?.progress?.[study.id]?.mode;
-  const progress=status?.answerCount?status.state+' · '+status.answerCount+' из '+status.total:'';
+  const progress=status?.completed?'Посмотреть результат'+(status.date?' · '+dateTimeLabel(status.date):''):
+    status?.answerCount?status.state+' · '+status.answerCount+' из '+status.total:'';
   const color=['#a88254','#6f9691','#769dbb','#b1775d','#967a51','#969f6b'][catalogStudies.indexOf(study)%6];
   return '<button class="card module atlas-tile" data-action="catalog-open:'+study.id+'" style="--tile-color:'+color+
     '" data-adult="'+Boolean(study.private)+'" data-started="'+Boolean(status?.answerCount&&!status.completed)+'"'+
@@ -3836,7 +3856,13 @@ function captureCatalogDraft(form) {
   const state=catalogState();
   (state.drafts??={})[catalogFocus]=draft;
   entry.modified=new Date().toISOString();
-  persist();
+  clearTimeout(draftTimer);
+  if(form.elements.text||form.elements.custom){
+    draftTimer=setTimeout(()=>{draftTimer=null;persist();},220);
+    const draftStatus=document.querySelector('#draft-status');
+    if(draftStatus&&diskEnabled)draftStatus.textContent='Сохраняется на устройстве…';
+    refreshSaveBadge();
+  }else persist();
 }
 function catalogOptions(q) {
   const saved=catalogState().drafts?.[catalogFocus];
@@ -4019,7 +4045,8 @@ function catalogView() {
     const plan=catalogPlan(study,entry.mode), q=plan.find(item=>item.id===entry.cursor);
     if(q) return intro+'<section class="panel narrow atlas-question"><p class="atlas-kicker">'+(plan.indexOf(q)+1)+' / '+plan.length+'</p><p>'+plan.filter(catalogAnswered).length+' из '+plan.length+' отмечено в '+(entry.mode==='short'?'коротком':'углублённом')+' режиме</p>'+
       progressBar(plan.filter(catalogAnswered).length,plan.length)+
-      '<p class="muted small" id="draft-status" role="status">'+(diskEnabled?'Зашифрованное сохранение в браузере включено.':'Ответы записываются во вкладке. Для продолжения после закрытия включи зашифрованное сохранение в настройках.')+'</p>'+
+      '<p class="muted small" id="draft-status" role="status">'+(diskEnabled?'Защищённое автосохранение включено.':'Ответы пока в этой вкладке.')+'</p>'+
+      (!diskEnabled?btn('Настроить сохранение','save-setup','bare'):'')+
       (catalogAnswered(q)?'<p class="muted">Сохранённый ответ. Можно оставить его или обновить.</p>':'')+
       '<form id="catalog-question"><fieldset><legend>'+escape(q.prompt)+'</legend>'+
       (q.subject?'<p class="muted small">'+escape(q.subject)+'</p>':'')+
@@ -4450,19 +4477,22 @@ function queueCloudSave(){
   const sync=automaticSync;
   syncTimer=setTimeout(()=>automaticSyncTick(sync),450);
 }
-window.addEventListener('online',queueCloudSave);
+window.addEventListener('online',()=>{refreshSaveBadge();queueCloudSave();});
+window.addEventListener('offline',refreshSaveBadge);
 document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&draftTimer)persist();
   if(document.hidden&&automaticSync)automaticSyncTick(automaticSync);
   else queueCloudSave();
 });
 function setSyncStatus(text) {
   syncStatus=text;
+  refreshSaveBadge();
   document.querySelectorAll('#sync-status,#home-sync-status').forEach(status=>{status.textContent=text;});
 }
 function stopAutomaticSync(text='Автосохранение выключено.') {
   clearTimeout(syncTimer);
   if(automaticSync) clearInterval(automaticSync.timer);
-  automaticSync=null;
+  automaticSync=null;cloudWritePending=false;
   setSyncStatus(text);
 }
 function syncScope() {return profile?.id??null;}
@@ -4476,8 +4506,6 @@ function canonicalSnapshot(snapshot) {
 }
 function serializedSnapshot() {
   const snapshot=onlineSnapshot();
-  if(automaticSync?.privateArchive?.owner===snapshot.profile?.id&&snapshot.profile)
-    snapshot.privateArchive=automaticSync.privateArchive;
   return canonicalSnapshot(snapshot);
 }
 async function automaticSyncTick(sync) {
@@ -4492,11 +4520,12 @@ async function automaticSyncTick(sync) {
       putDisk('deeper-pending-'+sync.actor,backup);
       sync.recovered=local;
     }
-    if(!navigator.onLine){setSyncStatus('Нет сети. Изменения зашифрованы на этом устройстве.');return;}
+    if(!navigator.onLine){cloudSaveError=false;setSyncStatus('Нет сети. Изменения зашифрованы на этом устройстве.');return;}
     const remote=(await cloudRequest('/rest/v1/research_snapshots?select=version,saved_at,data'))[0];
     if(sync!==automaticSync) return;
     if((remote?.version??null)!==online.version) {
       if(local!==sync.saved||!remote) {
+        cloudSaveError=true;
         stopAutomaticSync('На другом устройстве есть новая версия. Твой черновик сохранён на этом устройстве. Открой копию, чтобы выбрать версию.');
         return;
       }
@@ -4506,7 +4535,7 @@ async function automaticSyncTick(sync) {
       }
       const restored=await unseal(JSON.stringify(remote.data),sync.password,'sync');
       if(sync!==automaticSync||route!=='account'||serializedSnapshot()!==local||dialog.open) return;
-      sync.privateArchive=restored.privateArchive??null;
+      if(hasLegacyCloudArchive(restored)){cloudSaveError=true;stopAutomaticSync(legacyCloudArchiveMessage);return;}
       onlineRestore(restored);
       online.version=remote.version;
       savedCloudAt=remote.saved_at??null;
@@ -4516,31 +4545,46 @@ async function automaticSyncTick(sync) {
       return;
     }
     if(local===sync.saved) return;
+    if(sync.saved===null&&remote){
+      const opened=await unseal(JSON.stringify(remote.data),sync.password,'sync');
+      if(hasLegacyCloudArchive(opened)){cloudSaveError=true;stopAutomaticSync(legacyCloudArchiveMessage);return;}
+      if(canonicalSnapshot(opened)===local){
+        if(sync!==automaticSync)return;
+        sync.saved=local;savedCloudAt=remote.saved_at;cloudSaveError=false;
+        putDisk('deeper-pending-'+sync.actor,null);
+        setSyncStatus('Сохранено в облаке · '+dateTimeLabel(savedCloudAt));
+        return;
+      }
+    }
+    cloudWritePending=true;cloudSaveError=false;
     setSyncStatus('Шифруем и сохраняем обновления…');
     const encrypted=JSON.parse(await seal(JSON.parse(local),sync.password,'sync',sync.key));
     if(sync!==automaticSync||sync.owner!==syncScope()||dialog.open) return;
     const version=await cloudRpc('save_snapshot',{p_version:online.version??0,p_data:encrypted});
     if(sync!==automaticSync) return;
+    if(!Number.isInteger(version)||version<1)throw new Error('Сервер не подтвердил версию.');
     online.version=version;
-    sync.saved=local;
+    sync.saved=local;cloudWritePending=false;cloudSaveError=false;
     savedCloudAt=new Date().toISOString();
     accountCopy={version,saved_at:savedCloudAt};
     putDisk('deeper-pending-'+sync.actor,null);
     setSyncStatus('Сохранено в облаке · '+dateTimeLabel(savedCloudAt));
+    if(deviceCloudEnabled&&diskEnabled)persist();
     if(serializedSnapshot()!==local)queueCloudSave();
   } catch(error) {
     if(sync!==automaticSync) return;
+    cloudSaveError=true;cloudWritePending=false;
     if(error.message.includes('На другом устройстве')) {
       stopAutomaticSync('Есть конфликт версий. Локальные ответы сохранены во вкладке. Проверь обе версии перед заменой.');
     } else {
-      setSyncStatus('Синхронизация пока недоступна. Локальный черновик подготовлен, повторим при подключении.');
+      setSyncStatus('Облако не подтвердило запись. Проверь локальное сохранение или повтори попытку.');
     }
-  } finally {sync.busy=false;}
+  } finally {sync.busy=false;if(sync===automaticSync){cloudWritePending=false;refreshSaveBadge();}}
 }
-function enableCloudAutosave(password,saved,privateArchive=null,cleanRestore=false){
+function enableCloudAutosave(password,saved,cleanRestore=false){
   stopAutomaticSync();
   const salt=crypto.getRandomValues(new Uint8Array(16));
-  const sync={password,owner:syncScope(),actor:online.member.user_id,saved,privateArchive,busy:false,timer:null,key:{salt,key:keyFor(password,salt)}};
+  const sync={password,owner:syncScope(),actor:online.member.user_id,saved,busy:false,timer:null,key:{salt,key:keyFor(password,salt)}};
   sync.timer=setInterval(()=>automaticSyncTick(sync),10000);
   automaticSync=sync;
   if(cleanRestore)sync.saved=serializedSnapshot();
@@ -4558,7 +4602,8 @@ function startAutomaticSync() {
     const remote=(await cloudRequest('/rest/v1/research_snapshots?select=version,data'))[0];
     if(remote&&online.version!==remote.version) throw new Error('Сначала открой текущую облачную копию.');
     const opened=remote?await unseal(JSON.stringify(remote.data),password,'sync'):null;
-    enableCloudAutosave(password,opened?canonicalSnapshot(opened):null,opened?.privateArchive);
+    if(hasLegacyCloudArchive(opened))throw new Error(legacyCloudArchiveMessage);
+    enableCloudAutosave(password,opened?canonicalSnapshot(opened):null);
     dialog.close();
     go('account');
   });
@@ -5479,8 +5524,17 @@ function onlineSnapshot(local=false) {
   const snapshot={resumeStudy:currentStudy??null,profile,echo,favorites:[...activeFavorites()],runs:collectionFor(savedRuns,[]),bookmarks:collectionFor(questionBookmarks,[]),jealousy:jealousyFlow.mode==='solo'?{context:jealousyFlow.context,answers:jealousyFlow.answers,index:jealousyFlow.index}:null};
   return local?snapshot:scrubPrivateSnapshot(snapshot);
 }
+function validatedSavedRuns(runs,allowPrivate=false){
+  return Array.isArray(runs)?runs.slice(0,allowPrivate?12:6).filter(run=>run&&(['interview','echo','jealousy'].includes(run.research)||typeof run.research==='string'&&run.research.startsWith('study-')&&Object.hasOwn(researchTitles,run.research)&&(allowPrivate||!isIntimateResearch(run.research)))&&
+    typeof run.date==='string'&&Number.isFinite(Date.parse(run.date))&&Array.isArray(run.rows)&&run.rows.length<=200&&
+    run.rows.every(row=>Array.isArray(row)&&row.length===2&&row.every(value=>typeof value==='string'&&value.length<=5000))).map(run=>({
+      research:run.research,date:run.date,rows:run.rows,context:run.context??null,
+      sections:onlineSections(run.sections).slice(0,50).filter(section=>section.title.length<=180&&section.note.length<=6000)
+    })):[];
+}
 function onlineRestore(data,local=false) {
   const intimate=local?null:privateLocalState();
+  const localRuns=local?[]:collectionFor(savedRuns,[]).filter(run=>isIntimateResearch(run.research));
   const nextProfile=data.profile?validateProfile(data.profile):null;
   const account=accountIdentity();
   if(nextProfile?.accountOwner&&nextProfile.accountOwner!==account)
@@ -5504,8 +5558,9 @@ function onlineRestore(data,local=false) {
   if(nextJealousy!==null&&(!plain(nextJealousy)||!['romantic','close',null].includes(nextJealousy.context)||!plain(nextJealousy.answers))) throw new Error('Формат ответов не поддерживается.');
   const oldSlot=active;
   const localPassword=account&&diskEnabled?storagePassword:'';
+  const localOptions={enabled:deviceCloudEnabled,savedAt:localSavedAt};
   leaveProfile();
-  if(localPassword){diskEnabled=true;storagePassword=localPassword;}
+  if(localPassword){diskEnabled=true;storagePassword=localPassword;deviceCloudEnabled=localOptions.enabled;localSavedAt=localOptions.savedAt;}
   resumeCloudStudy=restoredStudy;
   if(oldSlot!==null) localWithdraw(oldSlot);
   if(nextProfile) {
@@ -5515,10 +5570,8 @@ function onlineRestore(data,local=false) {
   }
   selectModuleOwner('echo');selectModuleOwner('jealousy');
   const owner=profile?.id??null;
-  const runs=Array.isArray(data.runs)?data.runs.slice(0,6).filter(run=>run&&(['interview','echo','jealousy'].includes(run.research)||typeof run.research==='string'&&run.research.startsWith('study-')&&Object.hasOwn(researchTitles,run.research)&&!isIntimateResearch(run.research))&&
-    typeof run.date==='string'&&Number.isFinite(Date.parse(run.date))&&Array.isArray(run.rows)&&run.rows.length<=200&&
-    run.rows.every(row=>Array.isArray(row)&&row.length===2&&row.every(value=>typeof value==='string'&&value.length<=5000))):[];
-  savedRuns.set(owner,runs);
+  const runs=validatedSavedRuns(data.runs,local);
+  savedRuns.set(owner,intimate?.owner===owner?[...localRuns,...runs]:runs);
   questionBookmarks.set(owner,Array.isArray(data.bookmarks)?data.bookmarks.slice(0,40).filter(mark=>mark&&
     ['interview','echo','jealousy'].includes(mark.module)&&typeof mark.id==='string'&&/^[a-z0-9:-]{1,80}$/.test(mark.id)):[]);
   reportFavorites.set(owner,new Set(Array.isArray(data.favorites)?data.favorites.filter(id=>(analysisRules.some(rule=>rule.id===id)||catalogBridgeRules.some(rule=>rule[0]===id))):[]));
@@ -5545,9 +5598,9 @@ function onlineRestore(data,local=false) {
     jealousyFlow.index=Number.isInteger(nextJealousy.index)?Math.max(0,Math.min(nextJealousy.index,jealousyPlan().length-1)):0;
   }
 }
-function onlineSync(action) {
+function onlineSync(action,resume=false) {
   if(!online.config?.researchEnabled) return;
-  const title={load:'Открыть облачную копию',save:'Отправить облачную копию',delete:'Удалить облачную копию'}[action];
+  const title={load:resume?'Разблокировать хранилище':'Открыть облачную копию',save:'Отправить облачную копию',delete:'Удалить облачную копию'}[action];
   if(!title) return;
   const description={
     load:'Можно открыть облачную копию или зашифрованный черновик этого браузера. После открытия автосохранение включится, если версии совпадают.',
@@ -5556,8 +5609,9 @@ function onlineSync(action) {
   }[action];
   const fields=action==='delete'?'':passwordField('Отдельный пароль копии',action==='save'?12:1,action==='save'?'new-password':'off');
   const localChoice=action==='load'&&getDisk('deeper-pending-'+online.member.user_id)?
-    '<label class="option"><input type="checkbox" name="local-draft" checked> Продолжить с черновика этого браузера</label>':'';
-  openModal(title,'<p>'+description+'</p>'+fields+localChoice+'<label class="option"><input type="checkbox" required> Подтверждаю действие</label>'+modalActions('Подтвердить'),async form=>{
+    '<label class="option"><input type="checkbox" name="local-draft" checked> Продолжить с черновика этого браузера</label>'+
+      '<label class="option"><input type="checkbox" name="discard-draft"> Если выбираю облачную версию, разрешаю удалить черновик этого браузера</label>':'';
+  openModal(title,'<p>'+description+'</p>'+fields+localChoice+(resume&&action==='load'?'<label class="option"><input type="checkbox" name="protect-device"> Сохранять ответы зашифрованными в этом браузере</label>':'<label class="option"><input type="checkbox" required> Подтверждаю действие</label>')+modalActions(resume?'Разблокировать':'Подтвердить'),async form=>{
     if(action==='delete') {
       await cloudRequest('/rest/v1/research_snapshots?owner_id=eq.'+encodeURIComponent(online.member.user_id),{method:'DELETE'});
       online.version=null;
@@ -5578,6 +5632,7 @@ function onlineSync(action) {
         const password=form.get('password');
         const actor=online.member.user_id;
         const draft=form.has('local-draft')?await unseal(getDisk('deeper-pending-'+actor),password,'pending-sync'):null;
+        if(!draft&&pendingAccountDraft()&&!form.has('discard-draft'))throw new Error('Чтобы заменить локальный черновик, подтверди его удаление.');
         let remote=null;
         if(current&&(!draft||draft.version===current.version))remote=await unseal(JSON.stringify(current.data),password,'sync');
         if(!remote&&!draft)throw new Error('Копия пока недоступна. Проверь подключение или выбери черновик.');
@@ -5588,27 +5643,32 @@ function onlineSync(action) {
         if(!draft)putDisk('deeper-pending-'+actor,null);
         accountCopy=current??null;
         savedCloudAt=current?.saved_at??null;
-        if(!reachable||!draft||draft.version===(current?.version??null)){
-          enableCloudAutosave(password,remote?canonicalSnapshot(remote):null,restored.privateArchive,!draft);
-        }else setSyncStatus('Открыт локальный черновик. Есть другая облачная версия. Скачай нужные ответы перед заменой.');
+        if(hasLegacyCloudArchive(remote)){
+          cloudSaveError=true;setSyncStatus(legacyCloudArchiveMessage);
+        }else if(!reachable||!draft||draft.version===(current?.version??null)){
+          enableCloudAutosave(password,remote?canonicalSnapshot(remote):null,!draft);
+        }else {cloudSaveError=true;setSyncStatus('Открыт локальный черновик. Есть другая облачная версия. Скачай нужные ответы перед заменой.');}
+        if(form.has('protect-device')&&!encryptedAccountLocal()){
+          storagePassword=password;diskEnabled=true;deviceCloudEnabled=Boolean(automaticSync);
+          await persist();
+        }
       } else {
         if(current&&online.version!==current.version) throw new Error('Сначала открой текущую облачную копию. Это защищает данные на другом устройстве от перезаписи.');
         const password=form.get('password');
         const snapshot=onlineSnapshot();
-        const previous=current?await unseal(JSON.stringify(current.data),password,'sync'):null;
-        const archive=previous?.privateArchive;
-        if(archive&&archive.owner===snapshot.profile?.id)snapshot.privateArchive=archive;
+        if(current&&hasLegacyCloudArchive(await unseal(JSON.stringify(current.data),password,'sync')))throw new Error(legacyCloudArchiveMessage);
+
         if(!snapshot.profile)throw new Error('Сначала разблокируй личный профиль.');
         const encrypted=JSON.parse(await seal(snapshot,password,'sync'));
         online.version=await cloudRpc('save_snapshot',{p_version:online.version??0,p_data:encrypted});
         savedCloudAt=new Date().toISOString();
         accountCopy={version:online.version,saved_at:savedCloudAt};
-        enableCloudAutosave(password,canonicalSnapshot(snapshot),snapshot.privateArchive);
+        enableCloudAutosave(password,canonicalSnapshot(snapshot));
       }
     }
     dialog.close();
     say('Готово.');
-    go('account');
+    if(resume&&action==='load')resumeSavedStudy();else go('account');
   });
 }
 function onlineAction(action,value) {
@@ -5627,7 +5687,7 @@ function onlineAction(action,value) {
   }
   if(automaticSync?.busy&&['cloud-sync','cloud-history','cloud-logout'].includes(action)){say('Дождись завершения текущего сохранения.');return;}
   if(action==='cloud-auto'){startAutomaticSync();return;}
-  if(action==='cloud-auto-stop'){stopAutomaticSync();go('account');return;}
+  if(action==='cloud-auto-stop'){deviceCloudEnabled=false;stopAutomaticSync();persist();go('account');return;}
   if(action==='cloud-history'){showSnapshotHistory().catch(error=>say(error.message));return;}
   if(['cloud-round-accept','cloud-round-close'].includes(action)) {
     const accept=action==='cloud-round-accept';
@@ -5660,6 +5720,7 @@ function onlineAction(action,value) {
     if(action==='cloud-accept'||action==='cloud-remove') await cloudRpc('manage_friend',{p_friend:value,p_accept:action==='cloud-accept'});
     if(action==='cloud-revoke') await cloudRequest('/rest/v1/research_shares?id=eq.'+encodeURIComponent(value),{method:'DELETE'});
     if(action==='cloud-logout') {
+      if(draftTimer)await persist();
       await saveQueue;
       if(automaticSync&&profile){
         const local=serializedSnapshot();
@@ -5850,6 +5911,7 @@ const profileKey = slot => 'deeper-words-v1-' + slot;
 let accountCopy=null;
 let guestInMemory=null;
 let localSavedAt=null;
+let deviceCloudEnabled=false;
 function accountIdentity(){
   const owner=online.session?.user?.id;
   return owner&&online.member?.user_id===owner?owner:null;
@@ -5888,8 +5950,10 @@ function accountUnlock(destination='home'){
     if(accountIdentity()!==owner||data.profile?.accountOwner!==owner)throw new Error('Копия принадлежит другому аккаунту.');
     stopAutomaticSync();
     onlineRestore(data,true);
-    storagePassword=password;diskEnabled=true;localSavedAt=data.localSavedAt??null;
-    dialog.close();go(destination);
+    storagePassword=password;diskEnabled=true;localSavedAt=data.localSavedAt??null;localSaveVerified=true;
+    deviceCloudEnabled=data.autoCloud===true;
+    dialog.close();resumeDeviceCloud(data,password);
+    if(destination==='resume')resumeSavedStudy();else go(destination);
   });
 }
 function legacyTransfer(){
@@ -5937,15 +6001,15 @@ function accountRestorePanel(){
   const locked=!diskEnabled&&encryptedAccountLocal();
   return '<section class="panel"><div class="profile"><div class="avatar" aria-hidden="true">'+
     escape(online.member.display_name.slice(0,1).toLocaleUpperCase('ru'))+'</div><div><h2>'+escape(online.member.display_name)+'</h2>'+
-    '<p class="muted small" data-local-save-status>'+(locked?'Локальная копия защищена паролем.':diskEnabled?
+    '<p class="muted small" data-local-save-status>'+(locked?'Прогресс защищён паролем.':diskEnabled?
       (localSavedAt?'Сохранено на устройстве · '+escape(dateTimeLabel(localSavedAt)):'Локальная копия открыта.'):
       'Зашифрованное сохранение на устройстве выключено.')+'</p></div></div>'+
     (online.config.researchEnabled?'<p class="muted small" id="home-sync-status">'+
-      escape(!profile&&pendingAccountDraft()?'Есть зашифрованный черновик этого браузера. Выбери восстановление из облака и открой локальный черновик.':
-        !profile&&accountCopy?'Есть облачная копия. Разблокируй её отдельным паролем.':
+      escape(!profile&&pendingAccountDraft()?'Найдены ожидающие отправки изменения. Разблокируй хранилище, чтобы продолжить.':
+        !profile&&accountCopy?'Разблокируй хранилище, чтобы продолжить.':
         accountCopy===undefined&&!profile?'Облачный статус не удалось проверить. Открой настройки аккаунта.':syncStatus)+'</p>':'')+
-    '<div class="actions">'+(locked?btn('Разблокировать копию на устройстве','account-unlock','primary'):'')+
-    (online.config.researchEnabled&&(!profile||accountCopy)?btn('Восстановить из облака','account-cloud-restore',locked?'':'primary'):'')+
+    '<div class="actions">'+(locked?btn('Разблокировать и продолжить','save-resume','primary'):!diskEnabled&&profile?btn('Настроить сохранение','save-setup','primary'):'')+
+    (online.config.researchEnabled&&(!profile||accountCopy)?btn(locked?'Открыть версию из облака':'Разблокировать хранилище','account-cloud-restore',locked?'':'primary'):'')+
     btn('Аккаунт и код дружбы','go:account','bare')+legacyButton()+'</div></section>';
 }
 const getDisk = key => { try {return localStorage.getItem(key);} catch {return null;} };
@@ -6067,21 +6131,28 @@ function diskKey(password) {
   return profileDiskKey;
 }
 function persist() {
+  clearTimeout(draftTimer);draftTimer=null;
   catalogCapture();
+  if(profile&&route==='catalog'&&catalogById[catalogFocus]){
+    profile.resumeStudy=catalogFocus;
+    if(!catalogById[catalogFocus].private)resumeCloudStudy=catalogFocus;
+  }
   queueCloudSave();
-  if (!profile || !diskEnabled) return Promise.resolve(true);
+  if (!profile || !diskEnabled){refreshSaveBadge();return Promise.resolve(true);}
   const account=accountIdentity(), password=storagePassword, destination=profileStorageKey(active);
   const localAt=new Date().toISOString();
-  const snapshot=structuredClone(account?{...onlineSnapshot(true),localSavedAt:localAt}:profile);
+  const snapshot=structuredClone(account?{...onlineSnapshot(true),localSavedAt:localAt,autoCloud:deviceCloudEnabled,cloudVersion:online.version}:
+    {...profile,localSavedAt:localAt,localRuns:collectionFor(savedRuns,[])});
   const owner=profile.id;
   const key=diskKey(password);
   const status=document.querySelector('#draft-status');
   if(status)status.textContent='Сохраняется на устройстве…';
-  pendingSaves++;
+  pendingSaves++;refreshSaveBadge();
   saveQueue = saveQueue.then(async ()=>{
     try {
       putDisk(destination,await seal(snapshot,password,account?'account-local':'private',key));
-      if(account&&accountIdentity()===account){
+      if(profile?.id===owner){
+        localSaveError=false;
         localSavedAt=localAt;
         document.querySelectorAll('[data-local-save-status]').forEach(label=>{label.textContent='Сохранено на устройстве · '+dateTimeLabel(localAt);});
       }
@@ -6089,8 +6160,8 @@ function persist() {
       if(status&&pendingSaves===1&&profile?.id===owner)status.textContent='Зашифровано и сохранено на устройстве.';
       return true;
     }
-    catch {say('Сохранить зашифрованный профиль не удалось. Ответы пока доступны в этой вкладке.'); return false;}
-    finally {pendingSaves--;}
+    catch {localSaveError=true;say('Сохранить зашифрованный профиль не удалось. Ответы пока доступны в этой вкладке.'); return false;}
+    finally {pendingSaves--;refreshSaveBadge();}
   });
   return saveQueue;
 }
@@ -6106,8 +6177,8 @@ function updateProfile() {
   return persist();
 }
 function leaveProfile() {
-  resumeCloudStudy=null;
-  active=null;profile=null;profileDiskKey=null;storagePassword='';diskEnabled=false;questionId='';questionSection=null;
+  resumeCloudStudy=null;clearTimeout(draftTimer);draftTimer=null;
+  active=null;profile=null;profileDiskKey=null;storagePassword='';diskEnabled=false;deviceCloudEnabled=false;localSavedAt=null;localSaveVerified=false;localSaveError=false;cloudSaveError=false;cloudWritePending=false;questionId='';questionSection=null;
 }
 async function lockWith(password, action) {
   working = true;
@@ -6142,7 +6213,7 @@ function useProfile(slot, destination='interview') {
   if(working || dialog.open) return;
   if(accountIdentity()){
     if(profile)go(destination);
-    else if(encryptedAccountLocal())accountUnlock(destination);
+    else if(encryptedAccountLocal())accountUnlock(destination==='interview'?'resume':destination);
     else go('account');
     return;
   }
@@ -6163,7 +6234,7 @@ function useProfile(slot, destination='interview') {
     }
     if(destination==='interview'&&requestedSection!==null){
       const section=requestedSection;requestedSection=null;startSection(section);
-    }else go(destination);
+    }else if(destination==='resume')resumeSavedStudy();else go(destination);
   };
   if(!stored){
     openModal('Создать личный профиль','<label class="field">Как к тебе обращаться?<input name="name" required maxlength="60" autocomplete="given-name"></label>'+modalActions('Создать'),async data=>{
@@ -6175,10 +6246,13 @@ function useProfile(slot, destination='interview') {
   }
   openModal('Открыть профиль','<p>'+names[slot]+'</p>'+passwordField()+modalActions('Открыть'),async data=>{
     const password=data.get('password');
-    const record = validateProfile(await unseal(stored,password,'private'));
+    const opened=await unseal(stored,password,'private');
+    const record = validateProfile(opened);
+    savedRuns.set(record.id,validatedSavedRuns(opened.localRuns,true));
     if(record.accountOwner)throw new Error('Эта копия связана с аккаунтом. Войди в него и выбери перенос данных.');
     diskEnabled = !sessionVault[slot] && Boolean(getDisk(profileKey(slot)));
     storagePassword = diskEnabled ? password : '';
+    localSavedAt=diskEnabled?opened.localSavedAt??null:null;localSaveVerified=diskEnabled;
     dialog.close();start(record);
   });
 }
@@ -6186,6 +6260,7 @@ function navEntry(key) {
   return '<button type="button" data-action="go:'+key+'"'+(route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+routes[key][0]+'</span></button>';
 }
 function go(next, keepFocus=false) {
+  if(draftTimer)persist();
   if(next!=='library'&&route==='library'&&location.protocol!=='file:'){
     const url=new URL(location.href);url.searchParams.delete('library');history.pushState(null,'',url);
   }
@@ -6205,7 +6280,7 @@ function go(next, keepFocus=false) {
 }
 function render() {
   const views = {library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
-  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','library','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+(profile?btn('Заблокировать данные','lock','bare close-profile','lock'):'')+btn('Сделать паузу','safety','bare')+themeOptions()+'</div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
+  app.innerHTML = '<div class="layout"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait','close-people','my-data','library','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+(profile?btn('Заблокировать данные','lock','bare close-profile','lock'):'')+btn('Сделать паузу','safety','bare')+themeOptions()+'</div></header><main id="main" class="main" tabindex="-1"><div class="view">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
   const entry=route==='catalog'?profile?.catalog?.progress?.[catalogFocus]:null;
   motionAfterRender([route,route==='catalog'?catalogFocus:null,entry?.view,entry?.cursor,
     route==='library'?libraryPage:null,route==='close-people'?closeNetwork.study:null,route==='close-people'?closeNetwork.tab:null].join('|'));
@@ -6228,8 +6303,10 @@ function unfinishedCatalog(){
     if(!entry||!['questions','context'].includes(entry.view)||!canDisplayStudy(study))return [];
     const plan=catalogPlan(study,entry.mode);
     const answered=plan.filter(catalogAnswered).length;
-    return ['<article class="card"><h3>'+escape(study.title)+'</h3><p>'+answered+' из '+plan.length+' вопросов</p>'+
-      progressBar(answered,plan.length||1)+(entry.modified?'<p class="muted small">Изменено '+escape(dateTimeLabel(entry.modified))+'</p>':'')+
+    const index=plan.findIndex(question=>question.id===entry.cursor);
+    return ['<article class="card atlas-resume"><h3>'+escape(study.title)+'</h3><p>'+
+      (index>=0?'Вопрос '+(index+1)+' из '+plan.length+' · '+Math.round(100*answered/plan.length)+'%':'Выбор контекста')+'</p>'+
+      progressBar(answered,plan.length||1)+(localSavedAt&&!pendingSaves&&!draftTimer&&!localSaveError?'<p class="muted small">Сохранено на устройстве · '+escape(dateTimeLabel(localSavedAt))+'</p>':'')+
       btn('Продолжить','catalog-open:'+study.id,'primary')+'</article>'];
   });
   return cards.length?titled('Продолжить исследования')+'<div class="grid">'+cards.join('')+'</div>':'';
@@ -6248,7 +6325,8 @@ function homeView() {
     (profile?'Завершено исследований':'Исследований о себе и отношениях')+'</span></div><div><strong>'+(profile?'Портрет':'Личное')+
     '</strong>'+btn(profile?'Открыть портрет':'Начать в гостевом режиме',profile?'go:portrait':'profile:0:catalog','bare')+'</div>'+
     '<div><span>'+ (current?'Последний результат':'Сохраняй прогресс на своём устройстве')+'</span><div>'+recent+'</div></div></section>'+
-    unfinishedCatalog()+(profile?'<div class="actions">'+btn('Близкие люди и их обновления','go:close-people','bare')+btn('Состояние сохранения','go:my-data','bare')+'</div>':'')+
+    (!profile&&getDisk(profileKey(0))&&!accountIdentity()?btn('Разблокировать и продолжить','save-resume','primary'):'' )+
+    unfinishedCatalog()+(profile?'<div class="actions">'+btn('Близкие люди и их обновления','go:close-people','bare')+btn('Состояние сохранения','save-details','bare')+'</div>':'')+
     '<header class="atlas-section"><div><p class="atlas-kicker">Каталог</p><h2>Исследования</h2></div>'+btn('Весь каталог','go:catalog','bare')+'</header>'+
     '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+
     motionCatalogFilters()+catalogGrid()+catalogControls()+profilesView('catalog');
@@ -6537,6 +6615,7 @@ function validateProfile(input){
   const guide=validateGuide(input.guide);
   const section=Number.isInteger(input.section)&&chapters[input.section]?input.section:null;
   return {version:1,id:input.id,name:input.name,accountOwner:typeof input.accountOwner==='string'&&profileUuid.test(input.accountOwner)?input.accountOwner:null,answers,guide,section,catalog:catalogValidate(input.catalog),
+    resumeStudy:Object.hasOwn(catalogById,input.resumeStudy)?input.resumeStudy:null,
     cursor:itinerary(answers,section).includes(input.cursor)?input.cursor:null, done:input.done===true, unsafe:input.unsafe===true,
     selection:Array.isArray(input.selection)?[...new Set(input.selection.filter(id=>typeof id==='string'&&Object.hasOwn(answers,id)&&substantive(answers[id])))]:[],
     guideSelection:Array.isArray(input.guideSelection)?[...new Set(input.guideSelection.filter(i=>Number.isInteger(i)&&Object.hasOwn(guide,i)&&guide[i]))]:[]};
@@ -6591,17 +6670,29 @@ function settingsView() {
     '<section class="panel"><h2>Как хранятся данные</h2><p>Зашифрованные копии используют AES-GCM и пароль с PBKDF2. В совместном режиме выбранные записи хранятся в памяти открытой страницы. Скачанные файлы остаются у получательниц. Тема оформления сохраняется отдельно.</p><p class="muted">При включении синхронизации отправляется зашифрованная копия. Публикации для близких настраиваются отдельно. Очистка данных браузера или выход из приватного режима могут удалить локальную копию. Сохрани зашифрованный файл, если нужен резерв.</p>'+
     (safetyBlock?btn('Разрешить совместные режимы','restore-shared','bare'):'')+'</section>';
 }
-function enableDisk(){
-  if(!diskEnabled&&encryptedAccountLocal()){accountUnlock('settings');return;}
-  openModal('Включить зашифрованное сохранение','<p>После подтверждения новые ответы будут сохраняться в этом браузере. При следующем открытии понадобится пароль.</p>'+passwordField('Пароль для профиля',12,'new-password')+
-    '<label class="option"><input type="checkbox" required> Разрешаю локальное сохранение зашифрованной копии</label>'+modalActions('Включить сохранение'),async data=>{
+function enableDisk(destination='settings'){
+  if(!profile)return;
+  if(!diskEnabled&&encryptedAccountLocal()){accountUnlock(destination);return;}
+  if(diskEnabled)return;
+  const cloud=Boolean(accountIdentity()&&online.config?.researchEnabled&&accountCopy===null&&!safetyBlock);
+  openModal('Включить зашифрованное сохранение','<p>Придумай пароль хранилища. Ответы будут автоматически шифроваться на этом устройстве. Пароль понадобится, чтобы открыть их после перезапуска.</p>'+passwordField('Пароль для профиля',12,'new-password')+
+    '<label class="option"><input type="checkbox" required> Разрешаю локальное сохранение зашифрованной копии</label>'+
+    (cloud?'<label class="option"><input type="checkbox" name="cloud"> Синхронизировать обычные исследования с этим аккаунтом</label>':'')+
+    modalActions('Включить сохранение'),async data=>{
     const password=data.get('password');
-    catalogCapture();
     const account=accountIdentity();
     const localAt=new Date().toISOString();
-    const box=await seal(account?{...onlineSnapshot(true),localSavedAt:localAt}:profile,password,account?'account-local':'private');
+    if(route==='catalog'&&catalogById[catalogFocus])profile.resumeStudy=catalogFocus;
+    catalogCapture();
+    const sync=cloud&&data.has('cloud');
+    const box=await seal(account?{...onlineSnapshot(true),localSavedAt:localAt,autoCloud:sync,cloudVersion:null}:{...profile,localSavedAt:localAt,localRuns:collectionFor(savedRuns,[])},
+      password,account?'account-local':'private');
     try{putDisk(profileStorageKey(active),box);}catch{throw new Error('Браузер заблокировал сохранение. Можно скачать зашифрованный файл.');}
-    storagePassword=password;diskEnabled=true;localSavedAt=localAt;if(!account)sessionVault[active]=null;dialog.close();say('Зашифрованное сохранение включено.');go('settings');
+    storagePassword=password;diskEnabled=true;localSavedAt=localAt;localSaveError=false;deviceCloudEnabled=sync;
+    if(!account)sessionVault[active]=null;
+    dialog.close();
+    if(sync){online.version=null;enableCloudAutosave(password,null);}
+    say('Зашифрованное сохранение включено.');go(destination);
   });
 }
 function disableDisk(){
@@ -6761,6 +6852,18 @@ document.addEventListener('click',event=>{
   if(route==='agreements'&&action==='agreement-refresh'){openAgreements(agreementFriend).catch(error=>say(error.message));return;}
   if(route==='agreements'&&['agreement-accept','agreement-withdraw'].includes(action)){decideAgreement(action,value);return;}
   if(action==='go'&&value==='catalog'){catalogFocus=null;catalogReview=false;go('catalog');return;}
+  if(action==='save-details'){saveDetails();return;}
+  if(action==='save-resume'){
+    if(accountIdentity()){
+      if(encryptedAccountLocal())accountUnlock('resume');else onlineSync('load',true);
+    }else useProfile(0,'resume');
+    return;
+  }
+  if(action==='save-setup'){if(dialog.open)dialog.close();enableDisk(route);return;}
+  if(action==='save-connect'){connectProtectedCloud();return;}
+  if(action==='save-retry'){dialog.close();persist();if(automaticSync)queueCloudSave();return;}
+  if(action==='save-open'){dialog.close();useProfile(0,'home');return;}
+  if(action==='save-conflict'){dialog.close();onlineSync('load',true);return;}
   if(action==='google-sign-in'){startGoogleAuth(button);return;}
   if(action==='atlas-jump'){
     const chapter=document.getElementById('atlas-'+value);
@@ -6791,7 +6894,7 @@ document.addEventListener('click',event=>{
   if(route==='world'&&action==='world-remove-bookmark'){collectionFor(questionBookmarks,[]).splice(Number(value),1);go('world');return;}
   if(route==='world'&&action==='world-remove-run'){
     openModal('Убрать сохранённое прохождение?', '<p>Из истории будет удалена только выбранная запись.</p>'+modalActions('Убрать'), async()=>{
-      collectionFor(savedRuns,[]).splice(Number(value),1);dialog.close();go('world');
+      collectionFor(savedRuns,[]).splice(Number(value),1);dialog.close();persist();go('world');
     });
     return;
   }
@@ -6845,7 +6948,7 @@ document.addEventListener('click',event=>{
     case 'profile': useProfile(Number(value),destination);break;
     case 'legacy-transfer': legacyTransfer();break;
     case 'account-unlock': accountUnlock(route);break;
-    case 'account-cloud-restore': onlineAction('cloud-sync','load');break;
+    case 'account-cloud-restore': onlineSync('load',true);break;
     case 'section': startSection(value==='all'?null:Number(value));break;
     case 'chapters': questionId='';cursor();go('interview');break;
     case 'pause': go('home');say('Можно вернуться к интервью из своего профиля.');break;
@@ -6913,7 +7016,11 @@ document.addEventListener('click',event=>{
 window.addEventListener('beforeunload',event=>{
   const cloudPending=automaticSync&&automaticSync.owner===syncScope()&&
     ![automaticSync.saved,automaticSync.recovered].includes(serializedSnapshot());
-  if(cloudPending||pendingSaves||(profile&&!diskEnabled&&!automaticSync&&Object.keys(profile.answers).length)){
+  const unsavedLocal=profile&&!diskEnabled&&(hasPrivateLocalData()||
+    catalogStudies.some(study=>study.private&&profile.catalog?.drafts?.[study.id])||
+    !automaticSync&&(Object.keys(profile.answers).length||Object.keys(profile.catalog?.answers??{}).length||
+      Object.keys(profile.catalog?.drafts??{}).length));
+  if(cloudPending&&!saveStatus().local||draftTimer||pendingSaves||unsavedLocal){
     event.preventDefault();event.returnValue='';
   }
 });
