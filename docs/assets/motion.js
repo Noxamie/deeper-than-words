@@ -115,7 +115,7 @@ document.addEventListener('change',event=>{
 });
 function motionCatalogFilters(){
   return '<div class="motion-filters" aria-label="Фильтры каталога">'+
-    [['all','Все'],['done','Завершённые'],['started','В процессе'],['adult','18+']].map(([value,label])=>
+    [['all','Все'],['favorite','Избранные'],['done','Завершённые'],['started','В процессе'],['adult','18+']].map(([value,label])=>
       '<button class="btn bare" type="button" data-filter="'+value+'" aria-pressed="'+(value==='all')+'">'+label+'</button>').join('')+'</div>';
 }
 function motionFilterCatalog(){
@@ -123,7 +123,7 @@ function motionFilterCatalog(){
   const query=document.querySelector('#search-catalog')?.value.trim().toLocaleLowerCase('ru')??'';
   const cards=[...document.querySelectorAll('#research-catalog .module')];
   for(const card of cards){
-    const match=filter==='all'||filter==='done'&&card.hasAttribute('data-completed')||
+    const match=filter==='all'||filter==='favorite'&&card.dataset.favorite==='true'||filter==='done'&&card.hasAttribute('data-completed')||
       filter==='started'&&card.dataset.started==='true'||filter==='adult'&&card.dataset.adult==='true';
     card.hidden=!match||!card.textContent.toLocaleLowerCase('ru').includes(query);
   }

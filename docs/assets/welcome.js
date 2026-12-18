@@ -16,7 +16,7 @@ function finishWelcome(destination){
 function showWelcome(step){
   const [title,copy,image]=welcomeSteps[step];
   openModal(title,'<div class="welcome-step"><p class="atlas-kicker">Шаг '+(step+1)+' из 4</p><p>'+copy+
-    '</p><img src="./qa/worlds/'+image+'" alt="" width="420" height="210"><div class="actions">'+
+    '</p><img src="./assets/guide/'+image+'" alt="" width="420" height="210" loading="lazy" decoding="async"><div class="actions">'+
     (step?btn('Назад','welcome:'+(step-1),'bare'):'')+
     (step<3?btn('Дальше','welcome:'+(step+1),'primary'):btn('Начать исследование','welcome-finish:catalog','primary')+
       btn('Войти через Google','welcome-finish:account','bare')+btn('Попробовать без аккаунта','welcome-guest','bare'))+

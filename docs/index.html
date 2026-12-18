@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
+<meta name="description" content="INNER ATLAS — личный атлас с двадцатью исследованиями о себе и отношениях, персональными отчётами и психологическим портретом.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://lh3.googleusercontent.com; font-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
 <title>глубже, чем слова</title><link rel="icon" href="./assets/atlas-mark.svg">
 <style>:root{--hero:url(./assets/atlas-orbit.svg)}
@@ -215,6 +216,7 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 .intimate-bars i+i{background:#f18ebe}
 @media print{.intimate-comparison li{break-inside:avoid}.intimate-comparison{break-inside:auto!important}.intimate-bars,.intimate-legend{print-color-adjust:exact}}
 </style>
+<link rel="preload" href="./assets/fonts/AtlasSerif.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="./assets/atlas.css">
 <link rel="stylesheet" href="./assets/library.css">
 <link rel="stylesheet" href="./assets/motion.css">
@@ -230,7 +232,10 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <script src="./assets/welcome.js"></script>
 <script src="./assets/signature.js"></script>
 <script src="./assets/signature-studies.js"></script>
+<script src="./assets/prestige-report.js"></script>
+<script src="./assets/prestige-ui.js"></script>
 <link rel="stylesheet" href="./assets/signature.css">
+<link rel="stylesheet" href="./assets/prestige.css">
 <script src="./assets/structured-questions.js"></script>
 <script src="./assets/context-studies.js"></script>
 <script src="./assets/group-comparison.js"></script>
@@ -2920,7 +2925,7 @@ function scoringScreen(result,interactive=true) {
   const lead=insight.scored[0];
   const sections=[
     ['metrics','Показатели и диаграммы',scoreCards(result,insight)+scoreGraphs(result,insight)+atlasIpipReport(study)+scoreCoverage(result)+scoreHistory(result)],
-    ['interpretation','Интерпретация',scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+contextStudyReport(study)+signatureEpisodeReport(study,catalogState().answers)+intimateMain(result)],
+    ['interpretation','Интерпретация',prestigeConclusion(result,entry,interactive)+scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+contextStudyReport(study)+signatureEpisodeReport(study,catalogState().answers)+intimateMain(result)],
     ['sources','Научные источники','<div class="score-sources">'+scoringSources(study)+
       '<p>Авторские показатели описывают ответы в конкретных ситуациях. Сравнение с населением и клиническая оценка требуют отдельных методик.</p></div>']
   ];
@@ -3224,7 +3229,7 @@ function pairScoreView(rows,mine,theirs) {
       '<ul class="score-columns" style="--columns:'+items.length+'">'+items.map(axis=>'<li><span class="score-column score-paired">'+
         [axis.a,axis.b].map(value=>'<i style="height:'+((value-axis.min)/(axis.max-axis.min)*100)+'%"></i>').join('')+'</span><strong>'+
         escape(scoreValue(axis.first)+' / '+scoreValue(axis.second))+'</strong><span>'+escape(axis.label)+'</span></li>').join('')+
-      '</ul></figure>'+scoreRadar(items,true)+'</section>').join('')+
+      '</ul></figure>'+scoreRadar(items,true)+prestigePairChart(items)+'</section>').join('')+
     pairFindings(rows,axes).map(([title,items])=>'<section class="panel"><h3>'+escape(title)+'</h3>'+jealousyRenderRows(items)+'</section>').join('');
 }
 function criticismAcrossTime(finished) {
@@ -3262,7 +3267,7 @@ function scorePortrait(finished,print=false) {
       '<p>'+escape(item.observation+' '+item.step)+'</p>').join(''):'')+'<div class="score-grid">'+
     ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+
       escape(insight.main)+'</strong></p><p>'+escape(insight.summary)+'</p></section>').join('')+'</div></section>'+
-    portraitStudyMap(all,print)+interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel" id="atlas-portrait-'+result.study.id+'" tabindex="-1"'+(print||i===0?' open':'')+'><summary><strong>'+
+    portraitStudyMap(all,print)+(print?"":prestigePortraitTimeline(finished))+interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel" id="atlas-portrait-'+result.study.id+'" tabindex="-1"'+(print||i===0?' open':'')+'><summary><strong>'+
       escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+contextStudyReport(result.study)+(print?interpretationDepth(result,insight):'')+
       (print?'':'<details><summary>Частные наблюдения</summary>'+portraitHighlights(result.study)+'</details>'+
       btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare'))+'</details>').join('')+'</div>';
@@ -3889,7 +3894,7 @@ function catalogTile(study) {
     status?.answerCount?status.state+' · '+status.answerCount+' из '+status.total:'';
   const color=['#a88254','#6f9691','#769dbb','#b1775d','#967a51','#969f6b'][catalogStudies.indexOf(study)%6];
   return '<button class="card module atlas-tile" data-action="catalog-open:'+study.id+'" style="--tile-color:'+color+
-    '" data-adult="'+Boolean(study.private)+'" data-started="'+Boolean(status?.answerCount&&!status.completed)+'"'+
+    '" data-favorite="'+(!study.private&&prestigeFavoriteSet().has(study.id))+'" data-adult="'+Boolean(study.private)+'" data-started="'+Boolean(status?.answerCount&&!status.completed)+'"'+
     (status?.completed?' data-completed':'')+'>'+atlasArt(study,'atlas-cover')+
     '<span class="atlas-tile-in"><span class="atlas-meta">'+catalogTime(study)+(study.private?' · 18+':'')+'</span>'+
     '<strong>'+escape(study.title)+'</strong><span class="desc">'+escape(study.focus)+'</span>'+
@@ -4191,8 +4196,8 @@ function catalogNext(study) {
 function catalogView() {
   const study=catalogById[catalogFocus];
   if(!study) return heading('Каталог исследований','Выбери самостоятельное исследование или пройди общий маршрут.')+
-    '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+motionCatalogFilters()+catalogControls()+catalogGrid();
-  const intro=heading(study.title,study.focus)+btn('К каталогу','catalog-list','bare');
+    '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+prestigeTools()+motionCatalogFilters()+catalogControls()+catalogGrid();
+  const intro=heading(study.title,study.focus)+btn('К каталогу','catalog-list','bare')+prestigeFavoriteButton(study);
   const full=(study.id==='jealousy'||study.id==='echo')?btn(study.id==='echo'?'Открыть дневник и исходный маршрут':'Открыть исходный маршрут и парный обзор','go:'+study.id,'bare'):'';
   const pairs=study.id==='jealousy'&&(!jealousyFlow.mode||jealousyFlow.mode==='solo')?
     btn('Совместно: романтические отношения','catalog-paired:romantic','bare')+
@@ -4221,7 +4226,8 @@ function catalogView() {
       if(!q)return intro+catalogReport(study);
       entry.cursor=q.id;
     }
-    if(q) return '<div class="catalog-question-heading">'+intro+'</div><section class="panel narrow atlas-question">'+
+    if(q) return '<div class="catalog-question-heading">'+intro+'</div><section class="panel narrow atlas-question"'+(prestigeFocus?' data-prestige-focus':'')+'>'+
+      btn(prestigeFocus?'Выйти из фокус-режима':'Фокус-режим','prestige-focus','bare')+
       '<div class="question-meta"><p class="atlas-kicker" aria-label="Вопрос '+(plan.indexOf(q)+1)+' из '+plan.length+'">'+
       (plan.indexOf(q)+1)+' / '+plan.length+'</p>'+progressBar(plan.filter(catalogAnswered).length,plan.length)+'</div>'+
       '<span id="draft-status" aria-hidden="true"></span>'+
@@ -4290,7 +4296,7 @@ function catalogAction(action,value) {
   if(action==='catalog-result-pdf'||action==='catalog-result-card'){
     const run=()=>{
       const result=personalScoring(study);
-      if(action==='catalog-result-pdf')researchPrint(study.title,[],scoringScreen(result,false),true);
+      if(action==='catalog-result-pdf')researchPrint(study.title,[],scoringScreen(result,false),true,{date:entry.date,version:entry.methodVersion});
       else downloadScoreImage(study.title,scoreSections(result,new Set(['headline'])),'card','square');
     };
     if(study.private)explicitIntimateTransfer(run,'Сохранение интимного результата');else run();
@@ -4489,14 +4495,15 @@ function insightsView() {
     '<button name="format" value="card" class="btn">Карточка PNG</button><button name="format" value="txt" class="btn">Текст</button></div>'+
     onlineShareFields()+'</form>';
 }
-function researchPrint(title,sections,visuals='',compact=false) {
+function researchPrint(title,sections,visuals='',compact=false,method=null) {
   document.getElementById('print-report')?.remove();
   const report=document.createElement('article');
   report.id='print-report';
-  const date=new Intl.DateTimeFormat('ru-RU').format(new Date());
+  const date=method?.date?dateTimeLabel(method.date):new Intl.DateTimeFormat('ru-RU').format(new Date());
+  const version=method?' · Методика '+(method.version==='signature-1'?'Signature':'предыдущей версии'):'';
   const sectionList=sections.length?sections.map(section=>section.title):['Личный результат','Показатели и диаграммы','Интерпретация','Научная основа'];
   report.innerHTML=('<header class="report-cover"><p class="atlas-kicker">INNER ATLAS · глубже, чем слова</p><h1>'+escape(title)+'</h1><p>'+
-      escape(profile?.name??'Личный отчёт')+' · '+date+'</p><img src="./assets/refined-print.svg" alt=""></header>')+
+      escape(profile?.name??'Личный отчёт')+' · '+escape(date+version)+'</p><img src="./assets/refined-print.svg" alt=""></header>')+
     '<section><h2>Содержание</h2><ol>'+sectionList.map(title=>'<li>'+escape(title)+'</li>').join('')+'</ol></section>'+
     (visuals||(!sections.some(section=>section.score||section.chart)&&sections.length?researchChart(sections):''))+sections.map(section=>'<section><h2>'+escape(section.title)+'</h2>'+scoreSectionView(section)+
       (section.kind==='score-bibliography'?'<ul>'+section.rows.map(([label,doi])=>
@@ -7150,6 +7157,24 @@ document.addEventListener('click',event=>{
       figure.querySelectorAll('.chart-zoom').forEach(item=>item.remove());
       openModal('Диаграмма',figure.outerHTML+'<div class="actions">'+btn('Закрыть','close','bare')+'</div>',async()=>{});
     }
+    return;
+  }
+  if(action==='prestige-sample'){prestigeSample();return;}
+  if(action==='prestige-focus'){
+    prestigeFocus=!prestigeFocus;
+    const question=button.closest('.atlas-question');
+    question?.toggleAttribute('data-prestige-focus',prestigeFocus);
+    button.textContent=prestigeFocus?'Выйти из фокус-режима':'Фокус-режим';
+    return;
+  }
+  if(action==='prestige-favorite'){
+    if(!Object.hasOwn(catalogById,value)||catalogById[value].private)return;
+    const favorites=prestigeFavoriteSet();
+    const selected=!favorites.has(value);
+    if(selected)favorites.add(value);else favorites.delete(value);
+    try{localStorage.setItem(prestigeFavoriteKey(),JSON.stringify([...favorites]));}catch{}
+    button.setAttribute('aria-pressed',String(selected));
+    button.textContent=selected?'В избранном':'В избранное';
     return;
   }
   if(action==='signature-tour'){signatureTour();return;}
