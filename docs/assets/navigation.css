@@ -19,3 +19,20 @@
 }
 .score-timeline{display:block;width:100%;max-height:230px}
 @media print{.chart-zoom{display:none!important}}
+.group-results{display:grid;min-width:0;gap:12px}
+.group-results :is([data-group-row],[data-group-figure])[hidden]{display:none}
+.group-results dl,.group-results ul{overflow-wrap:anywhere}
+.group-results .btn[aria-pressed=false],.chart-control .btn[aria-pressed=false]{opacity:.65}
+@media print{.chart-control{display:none!important}}
+.group-table{overflow:auto;max-width:100%;margin-block:12px}
+.group-table table{border-collapse:collapse;min-width:100%}
+.group-table :is(th,td){padding:8px;min-width:5.25rem;border:1px solid var(--stroke);text-align:left;overflow-wrap:anywhere}
+.group-table td{background:color-mix(in srgb,var(--accent) var(--heat-strength),var(--card));color:var(--ink)}
+.group-table caption{text-align:left;color:var(--muted);padding-block:6px}
+@media print{.group-heatmap{display:none!important}}
+@media print{
+  .group-results .group-heatmap{display:block!important}
+  .group-table{overflow:visible}
+  .group-table table{table-layout:fixed;width:100%;font-size:8pt}
+  .group-table :is(th,td){min-width:0;padding:4px;overflow-wrap:anywhere;print-color-adjust:exact}
+}

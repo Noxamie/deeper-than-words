@@ -229,6 +229,8 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <script src="./assets/account-session.js"></script>
 <script src="./assets/welcome.js"></script>
 <script src="./assets/structured-questions.js"></script>
+<script src="./assets/context-studies.js"></script>
+<script src="./assets/group-comparison.js"></script>
 <link rel="stylesheet" href="./assets/navigation.css">
 <script src="./assets/library-topics.js"></script>
 <script src="./assets/library.js?v=welcome"></script>
@@ -2873,12 +2875,34 @@ function scoreCoverage(result){
     result.metrics.map(metric=>'<li>'+escape(metric.label)+': '+metric.entries.length+' из '+metric.total+
       (metric.stats?'':' · данных пока недостаточно')+'</li>').join('')+'</ul></section>';
 }
+function contextStudyReport(study){
+  const results=atlasContextResults(study,catalogState().answers);
+  if(!results.length)return '';
+  return '<section class="panel"><h3>Как ответы меняются в разных условиях</h3>'+
+    '<p>Здесь сравниваются твои собственные оценки двух ситуаций. Совпадение или различие описывает ответы; причины требуют отдельного уточнения.</p>'+
+    results.map(result=>'<section><h4>'+escape(result.label)+'</h4><dl><dt>'+escape(result.first)+
+      '</dt><dd>'+escape(atlasContextOptions[result.values[0]])+'</dd><dt>'+escape(result.second)+
+      '</dt><dd>'+escape(atlasContextOptions[result.values[1]])+'</dd></dl><p>'+
+      (result.values[0]===result.values[1]?'Оценка совпала в этих двух условиях.':'Оценки различались. Проверь, какие условия помогли или затруднили действие.')+
+      ' '+escape(result.suggestion)+'</p></section>').join('')+'</section>';
+}
+const relatedStudySuggestions={
+  childhood:'resources',self:'stress',attachment:'boundaries',stress:'resources',care:'boundaries',
+  conflict:'stress',love:'attachment',boundaries:'conflict',resources:'stress',jealousy:'attachment',
+  echo:'stress',unique:'love',intimacy:'boundaries','intimate-history':'echo',personality:'self',thinking:'self'
+};
+function relatedStudySuggestion(result){
+  const next=catalogById[relatedStudySuggestions[result.study.id]];
+  if(!next||profile.catalog?.progress?.[next.id]?.completed)return '';
+  return '<section class="panel"><h3>Если захочешь уточнить наблюдения</h3><p>В исследовании «'+escape(next.title)+
+    '» можно посмотреть на смежную тему. Этот шаг необязателен.</p>'+btn(next.title,'catalog-open:'+next.id,'bare')+'</section>';
+}
 function scoringScreen(result,interactive=true) {
   const insight=scoreInsight(result), study=result.study, entry=catalogEntry(study);
   const lead=insight.scored[0];
   const sections=[
-    ['metrics','Показатели и диаграммы',scoreCards(result,insight)+scoreGraphs(result,insight)+atlasIpipReport(study)+scoreCoverage(result)],
-    ['interpretation','Интерпретация',scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+intimateMain(result)],
+    ['metrics','Показатели и диаграммы',scoreCards(result,insight)+scoreGraphs(result,insight)+atlasIpipReport(study)+scoreCoverage(result)+scoreHistory(result)],
+    ['interpretation','Интерпретация',scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+contextStudyReport(study)+intimateMain(result)],
     ['sources','Научные источники','<div class="score-sources">'+scoringSources(study)+
       '<p>Авторские показатели описывают ответы в конкретных ситуациях. Сравнение с населением и клиническая оценка требуют отдельных методик.</p></div>']
   ];
@@ -2891,7 +2915,7 @@ function scoringScreen(result,interactive=true) {
     (interactive?'<nav class="atlas-toc" aria-label="Содержание">'+sections.map(([key,title])=>btn(title,'atlas-jump:'+key,'bare')).join('')+'</nav>':'')+
     sections.map(([key,title,body])=>'<section class="atlas-report-section" id="atlas-'+key+'" tabindex="-1"><h3>'+title+'</h3>'+
       (body||'<p class="muted">Для этого раздела пока недостаточно ответов.</p>')+'</section>').join('')+
-    (interactive?'<details class="panel score-evidence"><summary>Почему получился такой вывод</summary>'+scoreEvidence(result)+scoreHistory(result)+'</details>':'')+'</article>';
+    (interactive?relatedStudySuggestion(result)+'<details class="panel score-evidence"><summary>Почему получился такой вывод</summary>'+scoreEvidence(result)+'</details>':'')+'</article>';
 }
 
 function scoreWireMetric(result,metric) {
@@ -3088,7 +3112,9 @@ function scoreRadar(axes,second=false,caption=null) {
     axes.map((_,i)=>{
       const [x,y]=point(i,115);
       return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="middle" fill="currentColor">'+(i+1)+'</text>';
-    }).join('')+'</svg><ol>'+axes.map(axis=>'<li>'+escape(axis.label)+' · '+scoreNumber(axis.a)+(second?' / '+scoreNumber(axis.b):'')+'</li>').join('')+'</ol>'+btn('Увеличить диаграмму','chart-zoom','bare chart-zoom')+'</figure>';
+    }).join('')+'</svg><ol>'+axes.map(axis=>'<li>'+escape(axis.label)+' · '+scoreNumber(axis.a)+(second?' / '+scoreNumber(axis.b):'')+'</li>').join('')+ '</ol>'+
+    (second?'<div class="actions chart-control"><button type="button" class="btn bare" data-radar-series="mine" aria-pressed="true">Мои показатели</button>'+
+      '<button type="button" class="btn bare" data-radar-series="friend" aria-pressed="true">Показатели друга</button></div>':'')+btn('Увеличить диаграмму','chart-zoom','bare chart-zoom')+'</figure>';
 }
 function collectPairScores(mine,theirs) {
   const clean=sections=>sections.flatMap(section=>{
@@ -3178,7 +3204,7 @@ function pairScoreView(rows,mine,theirs) {
       [['both','Оба'],['first','Мои показатели'],['second','Показатели друга']].map(([mode,label])=>
         '<button type="button" class="btn bare" data-pair-emphasis="'+mode+'" aria-pressed="'+(mode==='both')+'">'+label+'</button>').join('')+'</div>'+
       '<ul class="score-columns" style="--columns:'+items.length+'">'+items.map(axis=>'<li><span class="score-column score-paired">'+
-        [axis.a,axis.b].map(value=>'<i style="height:'+(value/axis.max*100)+'%"></i>').join('')+'</span><strong>'+
+        [axis.a,axis.b].map(value=>'<i style="height:'+((value-axis.min)/(axis.max-axis.min)*100)+'%"></i>').join('')+'</span><strong>'+
         escape(scoreValue(axis.first)+' / '+scoreValue(axis.second))+'</strong><span>'+escape(axis.label)+'</span></li>').join('')+
       '</ul></figure>'+scoreRadar(items,true)+'</section>').join('')+
     pairFindings(rows,axes).map(([title,items])=>'<section class="panel"><h3>'+escape(title)+'</h3>'+jealousyRenderRows(items)+'</section>').join('');
@@ -3213,7 +3239,7 @@ function scorePortrait(finished,print=false) {
     ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+
       escape(insight.main)+'</strong></p><p>'+escape(insight.summary)+'</p></section>').join('')+'</div></section>'+
     interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel" id="atlas-portrait-'+result.study.id+'" tabindex="-1"'+(print||i===0?' open':'')+'><summary><strong>'+
-      escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+(print?interpretationDepth(result,insight):'')+
+      escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+contextStudyReport(result.study)+(print?interpretationDepth(result,insight):'')+
       (print?'':'<details><summary>Частные наблюдения</summary>'+portraitHighlights(result.study)+'</details>'+
       btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare'))+'</details>').join('')+'</div>';
 }
@@ -3682,7 +3708,7 @@ function catalogPlan(study,mode,historical=false) {
     if(!historical||typeof catalogState().answers[main.id+'-follow']!=='string')return [main];
     return [main,{id:main.id+'-follow',kind:'open',store:'catalog',prompt:main.follow}];
   });
-  return noPast&&!historical?extra:[...existing,...extra,...scenarios,...scoringQuestions(study),...catalogReflectionsFor(study),...atlasIpipQuestions(study,mode)];
+  return noPast&&!historical?extra:[...existing,...extra,...scenarios,...scoringQuestions(study),...catalogReflectionsFor(study),...atlasIpipQuestions(study,mode),...atlasContextQuestions(study,mode,historical?null:catalogState().answers)];
 }
 
 function catalogSet(q,value) {
@@ -3763,7 +3789,7 @@ function catalogValidate(input) {
       publicationDate:typeof entry.publicationDate==='string'&&Number.isFinite(Date.parse(entry.publicationDate))?entry.publicationDate:null,
       publicationPending:entry.publicationPending===true
     };
-    for(const question of [...scoringQuestions(study),...intimateQuestions(study,false),...catalogReflectionsFor(study),...atlasIpipQuestions(study,'deep')]) {
+    for(const question of [...scoringQuestions(study),...intimateQuestions(study,false),...catalogReflectionsFor(study),...atlasIpipQuestions(study,'deep'),...atlasContextQuestions(study,'deep')]) {
       const value=input.answers?.[question.id];
       if(Number.isInteger(value)&&value>=-1&&value<question.options.length&&(value===-1||question.kind!=='multi'))state.answers[question.id]=value;
       else if(question.kind==='multi'&&Array.isArray(value)&&value.length>0&&value.length<=question.options.length&&
@@ -4086,6 +4112,8 @@ function catalogSections(study) {
   if(reflection.length)result.push({title:'Дополнительный вопрос для размышления',rows:reflection});
   const extraRatings=rows(atlasIpipQuestions(study,'deep'));
   if(extraRatings.length)result.push({title:'Дополнительные вопросы IPIP',rows:extraRatings});
+  const contextual=rows(atlasContextQuestions(study,'deep'));
+  if(contextual.length)result.push({title:'Контекстные вопросы',rows:contextual});
   const ratings=rows(scoringQuestions(study));
   if(ratings.length)result.push({title:'Ответы на вопросы показателей',rows:ratings});
   return [...catalogNarrative(study),...result];
@@ -5306,7 +5334,7 @@ function closeNetworkView() {
   if(closeNetwork.error)return intro+notice('<p>'+escape(closeNetwork.error)+'</p>')+btn('Повторить','close-refresh');
   const person=closePerson(closeNetwork.friend);
   if(!person)return intro+'<div class="actions">'+btn('Добавить близкого по коду','go:account','primary')+
-    btn('Обновить','close-refresh','bare')+'</div>'+closeCards()+closeFeed();
+    btn('Обновить','close-refresh','bare')+btn('Сравнить результаты','close-group','bare')+'</div>'+closeCards()+closeFeed();
   if(closeNetwork.study)return closeStudyView(person);
   const entries=closeIncoming(person.friend_id);
   return btn('Все близкие люди','close-list','bare')+heading(escape(person.display_name),'Внутренний мир')+
@@ -5566,6 +5594,7 @@ async function closePublishManual(friendId) {
 }
 function closeNetworkAction(action,value) {
   const handle=fn=>fn.catch(error=>say(error.status===409?'Разрешения изменились. Открой настройки ещё раз.':error.message));
+  if(action==='close-group'){openGroupComparison();return;}
   if(action==='close-share-all'){handle(closeAccess(value,false,true));return;}
   if(action==='close-access'||action==='close-access-page'){handle(closeAccess(value,action==='close-access-page'));return;}
   if(action==='close-publish'){handle(closePublishManual(value));return;}
@@ -6244,7 +6273,7 @@ function openModal(title, content, formHandler) {
     const submitter = event.submitter;
     if (submitter) submitter.disabled = true;
     try {
-      await formHandler(new FormData(form));
+      await formHandler(new FormData(form),event.submitter);
     } catch (error) {
       const field = form.querySelector('[role=alert]');
       if (field) field.textContent = error.message || 'Действие недоступно.';
@@ -7061,6 +7090,19 @@ document.addEventListener('change',event=>{
   }
 });
 document.addEventListener('click',event=>{
+  const item=event.target.closest('[data-group-axis],[data-group-person],[data-radar-series]');
+  if(item){
+    const show=item.getAttribute('aria-pressed')!=='true';
+    item.setAttribute('aria-pressed',String(show));
+    if(item.dataset.radarSeries)item.closest('figure').querySelector('[data-score-series="'+item.dataset.radarSeries+'"]').style.display=show?'':'none';
+    else {
+      const axes=item.hasAttribute('data-group-axis');
+      const attribute=axes?'data-group-figure':'data-group-row';
+      const index=axes?item.dataset.groupAxis:item.dataset.groupPerson;
+      item.closest('.group-results').querySelectorAll('['+attribute+'="'+index+'"]').forEach(node=>{node.hidden=!show;});
+    }
+    return;
+  }
   const emphasis=event.target.closest('[data-pair-emphasis]');
   if(emphasis){
     const figure=emphasis.closest('.pair-columns');
