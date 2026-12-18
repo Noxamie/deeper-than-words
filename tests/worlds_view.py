@@ -3,7 +3,7 @@ import os
 from playwright.sync_api import expect, sync_playwright
 
 BASE = os.environ.get('DEEPER_TEST_URL', 'http://127.0.0.1:3095/')
-THEMES = ['amber', 'editorial', 'obsidian', 'pearl', 'emerald', 'aurora', 'linen', 'cobalt', 'celestial', 'ink', 'dreamscape', 'film']
+THEMES = ['amber', 'editorial', 'obsidian', 'pearl', 'emerald', 'aurora', 'linen', 'cobalt', 'celestial', 'ink', 'dreamscape', 'film', 'malachite', 'ivory', 'glass', 'velvet', 'depths', 'frost', 'botanical', 'liquid']
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     opener.click()
     picker.locator('button[value="pearl"]').click()
     page.keyboard.press('Escape')
-    expect(html).to_have_attribute('data-skin', 'film')
+    expect(html).to_have_attribute('data-skin', 'liquid')
     opener.click()
     picker.locator('button[value="system"]').click()
     picker.get_by_role('button', name='Применить').click()
@@ -89,4 +89,4 @@ with sync_playwright() as pw:
     page.evaluate("()=>{const study=catalogById.stress;catalogOpen(study.id);catalogComplete(study,catalogEntry(study))}")
     expect(cat).to_have_count(0)
     assert not errors, errors
-    print('12 themes, 7 widths, WCAG contrast pairs, system mode, preview, completion and reduced motion passed')
+    print('20 themes, 7 widths, WCAG contrast pairs, system mode, preview, completion and reduced motion passed')

@@ -228,6 +228,9 @@ h1,h2,h3{font:400 29px/1.12 var(--display);margin:0 0 10px;letter-spacing:-.36px
 <script src="./assets/supabase-auth.min.js" defer></script>
 <script src="./assets/account-session.js"></script>
 <script src="./assets/welcome.js"></script>
+<script src="./assets/signature.js"></script>
+<script src="./assets/signature-studies.js"></script>
+<link rel="stylesheet" href="./assets/signature.css">
 <script src="./assets/structured-questions.js"></script>
 <script src="./assets/context-studies.js"></script>
 <script src="./assets/group-comparison.js"></script>
@@ -1479,7 +1482,20 @@ const addedStudies = [
    newScenario('Данные о двух вариантах пока неполные, а решение можно немного отложить. Что проверишь сначала?','Цена ошибки',
     ['Какой недостающий факт мог бы изменить выбор','Какой вариант быстрее назвать окружающим','Какой вариант популярнее сейчас'],'Что можно выбрать временно, оставляя право изменить решение?')]}
 ];
-catalogStudies.push(...addedStudies);
+catalogStudies.push(...addedStudies,...signatureStudies.map(study=>({
+  ...study,source:study.id,shortLimit:2,axis:study.title,
+  resource:'Опорой может стать конкретный пример, в котором уже удалось поступить так, как хотелось.',
+  practice:'Сравни два конкретных эпизода и выбери одно небольшое действие.',
+  alternative:'Ответ может зависеть от обстановки, роли собеседника и доступного времени.',
+  discuss:'Что помогает тебе поступить в соответствии со своим решением?',
+  scenarios:study.situations
+})));
+for(const study of signatureStudies)catalogSources[study.id]=study.reference;
+for(const [id,pair] of Object.entries(signatureContext)){
+  const list=atlasContextStudies[id]??=[];
+  if(list.length)list.push(pair);
+  else atlasContextStudies[id]=[pair];
+}
 const deepening = {
  childhood:[
    newScenario('Когда взрослый при тебе сердился из-за ошибки, чего тебе обычно не хватало?','Критика и поддержка',['Мне хотелось услышать, что можно исправить','Мне хотелось, чтобы разговор отложили','Я помню разные реакции или не помню такой ситуации'],'Какое отличие от прошлых замечаний важно тебе сейчас?'),
@@ -2293,6 +2309,8 @@ const scoringSpecs={
  ]
 };
 
+for(const study of signatureStudies)scoringSpecs[study.id]=signatureMetricSpecs(study);
+
 // Question lists here create distributions over responses or over chosen options. They are never summed with a score.
 const scoringDistributions={
  childhood:[['Отклик взрослых на ошибки',['0-2'],'mentions']],
@@ -2603,8 +2621,8 @@ function scoreInsight(result) {
 }
 function scoreLife(result,insight) {
   const {study}=result;
-  const strength=insight.details.find(m=>m.stats.level==='high'&&['support','opening','recognize','request','voice','repair','ask','refuse','hear','balance','orient','talk','consider','organize','tasks','revise','kind','promise'].includes(m.id));
-  const challenge=insight.details.find(m=>m.stats.mixed||m.stats.level==='high'&&['critique','feedback','uncertainty','control','loss','negative'].includes(m.id));
+  const strength=insight.details.find(m=>m.stats.level==='high'&&['support','opening','recognize','request','voice','repair','ask','refuse','hear','balance','orient','talk','consider','organize','tasks','revise','kind','promise','finish','notice','clarity','track','clarify','tradeoff','action','own','appraise-feedback'].includes(m.id));
+  const challenge=insight.details.find(m=>m.stats.mixed||m.stats.level==='high'&&['critique','feedback','uncertainty','control','loss','negative','failure','approval'].includes(m.id));
   return [
     ['На что можно опереться',strength?scoreSentence(scoreReading(strength)):study.resource],
     ['Что может задевать или создавать трудности',challenge?scoreSentence(scoreReading(challenge))+' '+study.alternative:study.alternative],
@@ -2664,7 +2682,7 @@ function interpretPairs(results) {
 }
 function interpretationDepth(result,insight) {
   if(!catalogEntry(result.study).completed||!insight.scored.length)return '';
-  const [title]=interpretationContexts[result.study.id];
+  const [title]=interpretationContexts[result.study.id]??[result.study.focus];
   const metrics=result.metrics.map(metric=>{
     const level=meaningfulLevel(metric);
     const explanation=metric.stats?scoreSentence(scoreReading(metric)):'По этой шкале пока недостаточно данных. Пропущенные ответы сохраняют возможность вернуться к теме.';
@@ -2801,7 +2819,7 @@ function scoreGraphs(result,insight) {
     '<ul class="score-bars score-axis-bars">'+scales.map(scale=>{
       const size=(scale.stats.average-scale.min)/(scale.max-scale.min)*100;
       return '<li><span>'+escape(scale.label)+'</span><strong>'+escape(scoreValue(scale))+'</strong>'+
-        '<span class="research-track" aria-hidden="true"><i style="width:'+size+'%;background:var(--sapphire)"></i></span></li>';
+        '<span class="research-track" aria-hidden="true"><i class="signature-lollipop" style="width:'+size+'%;background:var(--sapphire)"></i></span></li>';
     }).join('')+'</ul></figure>':'';
   return (groups.length?'<div class="score-grid">'+groups.map(group=>scoreDonut(group)).join('')+'</div>':'')+radar+domains;
 }
@@ -2825,9 +2843,9 @@ const reflectionPrompts={
 };
 function reportConversation(result,insight){
   if(!insight.scored.length&&!result.distributions.length)return '';
-  const [reflection,discussion]=reflectionPrompts[result.study.id];
+  const [reflection,discussion]=reflectionPrompts[result.study.id]??['Когда твоё поведение отличается от сегодняшних ответов?',result.study.discuss];
   const lead=insight.details[0];
-  const [,context,support]=interpretationContexts[result.study.id];
+  const [,context,support]=interpretationContexts[result.study.id]??['',result.study.alternative,result.study.practice];
   const next=lead?insight.next:result.study.practice;
   const evidence=lead?scoreLabel(lead)+' · '+lead.stats.count+' из '+lead.stats.total+' ответов по шкале. '+(
     lead.stats.mixed?'Ответы расходятся, поэтому обстоятельства важнее одного среднего значения.':
@@ -2902,7 +2920,7 @@ function scoringScreen(result,interactive=true) {
   const lead=insight.scored[0];
   const sections=[
     ['metrics','Показатели и диаграммы',scoreCards(result,insight)+scoreGraphs(result,insight)+atlasIpipReport(study)+scoreCoverage(result)+scoreHistory(result)],
-    ['interpretation','Интерпретация',scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+contextStudyReport(study)+intimateMain(result)],
+    ['interpretation','Интерпретация',scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+contextStudyReport(study)+signatureEpisodeReport(study,catalogState().answers)+intimateMain(result)],
     ['sources','Научные источники','<div class="score-sources">'+scoringSources(study)+
       '<p>Авторские показатели описывают ответы в конкретных ситуациях. Сравнение с населением и клиническая оценка требуют отдельных методик.</p></div>']
   ];
@@ -3217,6 +3235,12 @@ function criticismAcrossTime(finished) {
     '<section class="panel"><h3>Критика в прошлом и замечания сегодня</h3><p>В ответах о детстве ты отмечаешь критику за ошибки. В ответах о нынешних ситуациях также заметно напряжение при замечаниях близких. Эти переживания могут быть связаны. Опрос не устанавливает причину. Сегодня на реакцию могут влиять тон, содержание замечания и степень доверия.</p><details><summary>Какие ответы учтены</summary>'+
       jealousyRenderRows([...past.entries,...current.entries].map(item=>[item.prompt,item.answer]))+'</details></section>':'';
 }
+function portraitStudyMap(studies,print){
+  if(print||!studies.length)return '';
+  return '<section class="panel signature-map"><h3>Карта пройденных исследований</h3><div class="signature-map-grid">'+studies.map(({result,insight})=>
+    btn(result.study.title,'atlas-jump:portrait-'+result.study.id,insight.scored.length?'secondary':'bare')).join('')+
+    '</div></section>';
+}
 function scorePortrait(finished,print=false) {
   if(!finished.length)return '';
   const all=finished.map(study=>{
@@ -3238,7 +3262,7 @@ function scorePortrait(finished,print=false) {
       '<p>'+escape(item.observation+' '+item.step)+'</p>').join(''):'')+'<div class="score-grid">'+
     ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+
       escape(insight.main)+'</strong></p><p>'+escape(insight.summary)+'</p></section>').join('')+'</div></section>'+
-    interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel" id="atlas-portrait-'+result.study.id+'" tabindex="-1"'+(print||i===0?' open':'')+'><summary><strong>'+
+    portraitStudyMap(all,print)+interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel" id="atlas-portrait-'+result.study.id+'" tabindex="-1"'+(print||i===0?' open':'')+'><summary><strong>'+
       escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+contextStudyReport(result.study)+(print?interpretationDepth(result,insight):'')+
       (print?'':'<details><summary>Частные наблюдения</summary>'+portraitHighlights(result.study)+'</details>'+
       btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare'))+'</details>').join('')+'</div>';
@@ -3708,7 +3732,7 @@ function catalogPlan(study,mode,historical=false) {
     if(!historical||typeof catalogState().answers[main.id+'-follow']!=='string')return [main];
     return [main,{id:main.id+'-follow',kind:'open',store:'catalog',prompt:main.follow}];
   });
-  return noPast&&!historical?extra:[...existing,...extra,...scenarios,...scoringQuestions(study),...catalogReflectionsFor(study),...atlasIpipQuestions(study,mode),...atlasContextQuestions(study,mode,historical?null:catalogState().answers)];
+  return noPast&&!historical?extra:[...existing,...extra,...scenarios,...scoringQuestions(study).filter(q=>!short||!signatureStudyIds.has(study.id)||Number(q.id.split('-').at(-1))<5),...catalogReflectionsFor(study),...atlasIpipQuestions(study,mode),...atlasContextQuestions(study,mode,historical?null:catalogState().answers),...signatureEpisodeQuestions(study,mode,historical?null:catalogState().answers)];
 }
 
 function catalogSet(q,value) {
@@ -3785,11 +3809,12 @@ function catalogValidate(input) {
       completed:['short','deep'].includes(entry.completed)?entry.completed:null,
       date:typeof entry.date==='string'&&Number.isFinite(Date.parse(entry.date))?entry.date:null,updated:entry.updated===true,
       modified:typeof entry.modified==='string'&&Number.isFinite(Date.parse(entry.modified))?entry.modified:null,
+      methodVersion:entry.methodVersion==='signature-1'?'signature-1':'legacy-1',
       publicationVersion:typeof entry.publicationVersion==='string'&&profileUuid.test(entry.publicationVersion)?entry.publicationVersion:null,
       publicationDate:typeof entry.publicationDate==='string'&&Number.isFinite(Date.parse(entry.publicationDate))?entry.publicationDate:null,
       publicationPending:entry.publicationPending===true
     };
-    for(const question of [...scoringQuestions(study),...intimateQuestions(study,false),...catalogReflectionsFor(study),...atlasIpipQuestions(study,'deep'),...atlasContextQuestions(study,'deep')]) {
+    for(const question of [...scoringQuestions(study),...intimateQuestions(study,false),...catalogReflectionsFor(study),...atlasIpipQuestions(study,'deep'),...atlasContextQuestions(study,'deep'),...signatureEpisodeQuestions(study,'deep')]) {
       const value=input.answers?.[question.id];
       if(Number.isInteger(value)&&value>=-1&&value<question.options.length&&(value===-1||question.kind!=='multi'))state.answers[question.id]=value;
       else if(question.kind==='multi'&&Array.isArray(value)&&value.length>0&&value.length<=question.options.length&&
@@ -3849,11 +3874,9 @@ function catalogReady(study) {
   return true;
 }
 function catalogTime(study) {
-  if(study.id==='jealousy') return '8–14 мин · до 35 мин';
-  if(study.id==='personality') return '7–12 мин · до 24 мин';
-  if(study.id==='echo') return '5–10 мин · до 35 мин';
-  if(study.id==='unique') return '4–8 мин · до 18 мин';
-  return '4–8 мин · до 20 мин';
+  if(study.private)return '8–16 мин · до 45 мин';
+  if(['jealousy','echo','personality'].includes(study.id))return '10–18 мин · до 45 мин';
+  return '8–16 мин · до 30 мин';
 }
 function atlasArt(study,className=''){
   return '<img class="'+className+'" src="./assets/atlas-'+escape(study?.id??'orbit')+'.svg?v=immersive" alt="" decoding="async"'+
@@ -3933,8 +3956,9 @@ function catalogComplete(study,entry) {
   entry.updated=false;
   entry.date=new Date().toISOString();
   entry.publicationVersion=crypto.randomUUID?.()??null;
+  entry.methodVersion='signature-1';
   entry.publicationDate=entry.date;
-  entry.publicationPending=!study.private;
+  entry.publicationPending=!study.private&&!signatureStudyIds.has(study.id);
   closePublicationStatus=null;
   catalogCelebration={study:study.id,owner:profile.id};
   persist();
@@ -4114,6 +4138,9 @@ function catalogSections(study) {
   if(extraRatings.length)result.push({title:'Дополнительные вопросы IPIP',rows:extraRatings});
   const contextual=rows(atlasContextQuestions(study,'deep'));
   if(contextual.length)result.push({title:'Контекстные вопросы',rows:contextual});
+  const episodic=signatureEpisodeQuestions(study,'deep');
+  const episodeAnswers=episodic.filter(q=>catalogLabel(q)).map(q=>[q.prompt,catalogLabel(q)]);
+  if(episodeAnswers.length)result.push({title:'Повседневные эпизоды',rows:episodeAnswers});
   const ratings=rows(scoringQuestions(study));
   if(ratings.length)result.push({title:'Ответы на вопросы показателей',rows:ratings});
   return [...catalogNarrative(study),...result];
@@ -4205,7 +4232,7 @@ function catalogView() {
       '<button class="btn primary">Дальше</button>'+btn('Пропустить','catalog-skip','bare')+
       (catalogAnswered(q)?btn('Оставить сохранённый ответ','catalog-reuse','bare'):'')+
       (plan[0].id!==q.id?btn('Предыдущий вопрос','catalog-back','bare'):'')+btn('Посмотреть отчёт','catalog-report','bare')+
-      '</div></form><div class="actions">'+btn('Продолжить позже','catalog-pause','bare')+'</div>'+(closeAvailable()&&!study.private&&online.friends.some(friend=>friend.accepted)?
+      '</div></form><div class="actions">'+btn('Продолжить позже','catalog-pause','bare')+'</div>'+(closeAvailable()&&!study.private&&!signatureStudyIds.has(study.id)&&online.friends.some(friend=>friend.accepted)?
         '<p class="muted small">После завершения действуют твои настройки публикации.</p>'+btn('Изменить доступ до завершения','close-before','bare'):'')+'</section>';
   }
   return intro+'<section class="panel"><h2>Что можно узнать</h2><p>'+escape(study.learn)+'</p><p>'+catalogTime(study)+'</p>'+
@@ -5393,7 +5420,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 function closeSnapshot(study,entry) {
-  if(!profileUuid.test(profile.id)||!entry.completed||entry.updated||!catalogReady(study))return null;
+  if(signatureStudyIds.has(study.id)||!profileUuid.test(profile.id)||!entry.completed||entry.updated||!catalogReady(study))return null;
   const plan=catalogPlan(study,entry.completed,true).filter(catalogAnswered);
   if(!plan.length)return null;
   const result=personalScoring(study,entry.completed);
@@ -5502,7 +5529,7 @@ async function closeAccess(friendId,inline=false,shareAll=false) {
   const levels=projection?['summary','charts','detail','results','answers']:['results','answers'];
   const labels={summary:'Только общий вывод',charts:'Вывод и диаграммы',detail:'Вывод и подробный разбор',
     results:'Полный результат без моих ответов',answers:'Полный результат и мои ответы'};
-  const fields=catalogStudies.map(study=>{
+  const fields=catalogStudies.filter(study=>!signatureStudyIds.has(study.id)).map(study=>{
     const mode=same?existing[study.id]??'':'';
     const blocked=study.private;
     return '<label class="field">'+escape(study.title)+(study.private?' · вручную, с отдельным согласием':'')+
@@ -5516,8 +5543,9 @@ async function closeAccess(friendId,inline=false,shareAll=false) {
     '<li>'+escape(catalogById[item.study].title)+' · '+escape(labels[existing[item.study]]??'')+
       (projection?btn('Посмотреть опубликованный результат','close-preview:'+friendId+'|'+item.study,'bare'):'')+'</li>').join('');
   const title='Что '+person.display_name+' может видеть обо мне';
-  const allOrdinary=same&&catalogStudies.filter(study=>!study.private).every(study=>existing[study.id]);
-  const markup='<p>Интимные результаты скрыты по умолчанию. Открытие всех обычных исследований не включает ответы, будущие публикации или материалы 18+ автоматически. Скачанные копии остаются у получателя.</p>'+
+  const allOrdinary=same&&catalogStudies.filter(study=>!study.private&&!signatureStudyIds.has(study.id)).every(study=>existing[study.id]);
+  const markup='<p>Результаты четырёх исследований Signature пока доступны в личном профиле и в файлах. '+
+    'Интимные результаты скрыты по умолчанию. Открытие всех обычных исследований не включает ответы, будущие публикации или материалы 18+ автоматически. Скачанные копии остаются у получателя.</p>'+
     (!same&&grant.profile_key?'<p><strong>Выбран другой личный профиль. Сохранение заменит доступ и снимет его с прежних публикаций.</strong></p>':'')+
     (shareAll?'<label class="option"><input type="checkbox" role="switch" name="share-all"'+(allOrdinary?' checked':'')+
       '> Поделиться всеми обычными результатами</label><p class="muted small">Этот переключатель меняет выбранный режим. Нажми «Сохранить доступ», чтобы применить его.</p>':'')+
@@ -5538,6 +5566,7 @@ async function closeAccess(friendId,inline=false,shareAll=false) {
       const p_materials={};
       for(const study of catalogStudies){
         if(preset==='closed')break;
+        if(signatureStudyIds.has(study.id))continue;
         const mode=study.private||preset==='selected'?form.get('permission-'+study.id):preset;
         if(levels.includes(mode))p_materials[study.id]=mode;
       }
@@ -6540,7 +6569,7 @@ function homeView() {
     'Исследуй свои реакции и потребности. Находи слова для того, что важно тебе и близким.</p>'+
     '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+(!accountIdentity()?btn('Личный аккаунт','go:account','bare'):!profile?btn('Открыть мои данные','save-resume','bare'):'')+'</div></div>'+
     '<div class="atlas-art" aria-hidden="true"><div class="immersive-field"></div><div class="worlds-ray"></div><div class="immersive-veil"></div></div></section>'+
-    welcomeCard()+'<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:'16')+'</strong><span>'+
+    welcomeCard()+'<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:catalogStudies.length)+'</strong><span>'+
     (profile?'Завершено исследований':'Исследований о себе и отношениях')+'</span></div><div><strong>'+(profile?'Портрет':'Личное')+
     '</strong>'+btn(profile?'Открыть портрет':'Начать в гостевом режиме',profile?'go:portrait':'profile:0:catalog','bare')+'</div>'+
     '<div><span>'+ (current?'Последний результат':'Сохраняй прогресс на своём устройстве')+'</span><div>'+recent+'</div></div></section>'+
@@ -7121,6 +7150,16 @@ document.addEventListener('click',event=>{
       figure.querySelectorAll('.chart-zoom').forEach(item=>item.remove());
       openModal('Диаграмма',figure.outerHTML+'<div class="actions">'+btn('Закрыть','close','bare')+'</div>',async()=>{});
     }
+    return;
+  }
+  if(action==='signature-tour'){signatureTour();return;}
+  if(action==='signature-contact'){signatureContact();return;}
+  if(action==='signature-copy'){
+    if(!navigator.clipboard?.writeText){say('Адрес можно выделить и скопировать вручную.');return;}
+    navigator.clipboard.writeText('insensatee@mail.ru').then(()=>{
+      const feedback=dialog.querySelector('[data-contact-feedback]');
+      if(feedback)feedback.textContent='Адрес скопирован.';
+    }).catch(()=>say('Адрес можно выделить и скопировать вручную.'));
     return;
   }
   if(action==='sidebar-cycle'){cycleSidebar(button);return;}

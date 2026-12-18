@@ -1,0 +1,27 @@
+@media screen{
+  .main .intro{padding-block:clamp(20px,4vw,48px);border-bottom:1px solid var(--stroke);margin-bottom:24px}
+  .top{background:var(--side)}
+  .panel,.card{border-radius:8px;box-shadow:none}
+  .atlas-tile{border-radius:8px;text-align:left}
+  .atlas-tile:nth-child(3n+1){border-top-color:var(--accent)}
+  .side .nav button[aria-current=page]{border-radius:6px;box-shadow:inset 3px 0 var(--accent)}
+  .btn:active:not(:disabled){transform:translateY(1px)}
+  .btn[aria-pressed=true],.close-tabs .primary{border-color:var(--accent)}
+  :is(input,textarea,select)[aria-invalid=true]{border-color:#ce735f;outline-color:#ce735f}
+  form[data-busy] button[type=submit]{cursor:progress;opacity:.65}
+  .atlas-question label.option:has(:checked){background:var(--card2)}
+  .score-report h3{margin-top:1.55em}
+  .welcome-step img{border-radius:6px}
+  .signature-tour{position:fixed;inset:0;z-index:2000;isolation:isolate}
+  .signature-tour::before{content:"";position:absolute;inset:0;background:#080b105e;z-index:-2}
+  .signature-spot{position:fixed;box-shadow:0 0 0 200vmax #05080cb0;outline:2px solid var(--accent);border-radius:8px;z-index:-1}
+  .signature-tour-card{position:absolute;right:clamp(12px,4vw,56px);bottom:clamp(12px,8vh,64px);width:min(28rem,calc(100% - 24px));max-height:70vh;overflow:auto;background:var(--card)}
+  .signature-tour-card button{min-height:44px}
+}
+:root[data-motion=off] .btn:active{transform:none}
+@media(prefers-reduced-motion:reduce){.btn:active{transform:none}}
+.signature-lollipop{position:relative;min-width:2px}
+.signature-lollipop::after{position:absolute;content:"";right:0;top:50%;transform:translate(50%,-50%);width:10px;height:10px;border:2px solid var(--card);border-radius:50%;background:var(--accent)}
+.score-axis-bars .research-track{overflow:visible}
+.signature-map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:8px}
+.signature-map-grid .btn{width:100%;justify-content:flex-start;border-radius:6px;border-inline-start:3px solid var(--accent)}

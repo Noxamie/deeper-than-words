@@ -68,7 +68,7 @@ const atlasContextStudies={
 };
 const atlasContextOptions=['Совсем не похоже','Скорее не похоже','По-разному','Скорее похоже','Очень похоже','Не применимо','Не хочу отвечать'];
 function atlasContextQuestions(study,mode,answers=null){
-  return atlasContextStudies[study.id].flatMap(([label,first,second],index)=>{
+  return (atlasContextStudies[study.id]??[]).flatMap(([label,first,second],index)=>{
     if(mode==='short'&&index>0)return [];
     return [first,second].flatMap((prompt,side)=>{
       const prefix=study.id+'-context-'+index+'-';
@@ -78,7 +78,7 @@ function atlasContextQuestions(study,mode,answers=null){
   });
 }
 function atlasContextResults(study,answers){
-  return atlasContextStudies[study.id].flatMap(([label,first,second,suggestion],index)=>{
+  return (atlasContextStudies[study.id]??[]).flatMap(([label,first,second,suggestion],index)=>{
     const prefix=study.id+'-context-'+index+'-';
     const values=[answers[prefix+'0'],answers[prefix+'1']];
     if(!values.every(value=>Number.isInteger(value)&&value>=0&&value<=4))return [];

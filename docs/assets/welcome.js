@@ -6,7 +6,7 @@ const welcomeSteps=[
 ];
 function welcomeCard(){
   return getDisk('atlas-welcome-seen')?'':'<section class="panel atlas-welcome"><h2>Добро пожаловать в INNER ATLAS</h2><p>Четыре коротких шага о том, как исследовать свои реакции, читать отчёты и делиться с близкими.</p><div class="actions">'+
-    btn('Знакомство с приложением','welcome:0','primary')+btn('Пропустить','welcome-skip','bare')+'</div></section>';
+    btn('Знакомство с приложением','welcome:0','primary')+btn('Экскурсия по сайту','signature-tour','bare')+btn('Пропустить','welcome-skip','bare')+'</div></section>';
 }
 function finishWelcome(destination){
   try{putDisk('atlas-welcome-seen','1');}catch{}

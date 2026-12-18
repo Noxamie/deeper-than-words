@@ -36,7 +36,7 @@ const catalogContexts={
   thinking:['Если новые сведения противоречат первой версии, что ты скорее проверишь?', ['Надёжность источника','Объясняет ли другая версия больше наблюдений','Можно ли повторить проверку независимо']]
 };
 function catalogReflectionsFor(study){
-  return [catalogReflections[study.id],catalogContexts[study.id]].map(([prompt,options],index)=>({
+  return [catalogReflections[study.id],catalogContexts[study.id]].filter(Boolean).map(([prompt,options],index)=>({
     id:study.id+(index?'-reflection-context':'-reflection'),store:'catalog',kind:'choice',prompt,
     options:[...options,'Не знаю','Не применимо','Не хочу отвечать']
   }));

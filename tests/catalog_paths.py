@@ -2,7 +2,7 @@ import os
 import random
 from playwright.sync_api import sync_playwright, expect
 BASE=os.environ.get('DEEPER_TEST_URL','http://127.0.0.1:3003/')
-ids=['childhood','self','attachment','stress','care','conflict','love','boundaries','resources','jealousy','echo','unique','intimacy','intimate-history','personality','thinking']
+ids=['childhood','self','attachment','stress','care','conflict','love','boundaries','resources','jealousy','echo','unique','intimacy','intimate-history','personality','thinking','perfectionism','emotion-awareness','values','approval']
 private={'intimacy','intimate-history'}
 base_ids=[study for study in ids if study not in private]
 rng=random.Random(812704)
@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     errors=[]
     page.on('pageerror', lambda e:errors.append(str(e)))
     page.goto(BASE)
-    expect(page.locator('#research-catalog > button')).to_have_count(16)
+    expect(page.locator('#research-catalog > button')).to_have_count(20)
     page.locator('#research-catalog [data-action="catalog-open:childhood"]').click()
     page.locator('[data-action="profile:0:catalog"]').click()
     page.get_by_label('Как к тебе обращаться?').fill('Синтетический профиль')
@@ -79,7 +79,7 @@ with sync_playwright() as pw:
     page.locator('#navigation [data-action="go:my-research"]').click()
     page.locator('#main [data-action="go:world"]').click()
     completed=page.get_by_role('heading',name='Завершённые исследования').locator('..')
-    expect(completed.locator('li')).to_have_count(14)
+    expect(completed.locator('li')).to_have_count(18)
     action('catalog-combined').click()
     reused=page.evaluate("profile.answers['0-0']")
     assert reused=={'type':'s','value':1},reused
@@ -91,7 +91,7 @@ with sync_playwright() as pw:
         while page.locator('#catalog-question').count():
             answer()
             total+=1
-            assert total<300
+            assert total<120*len(base_ids)
         expect(page.get_by_role('heading',name='Личный отчёт')).to_be_visible()
         traversed.append(page.evaluate('catalogFocus'))
         next_button=page.locator('#main [data-action^="catalog-next:"]')
@@ -108,4 +108,4 @@ with sync_playwright() as pw:
         while page.locator('#catalog-question').count(): answer()
         expect(page.get_by_role('heading',name='Личный отчёт')).to_be_visible()
     assert not errors,errors
-    print(f'16 independent short routes ({sum(short_counts)} answers), 14 combined deep reports ({total} additional answers), reused earlier answers and export passed.')
+    print(f'20 independent short routes ({sum(short_counts)} answers), 18 combined deep reports ({total} additional answers), reused earlier answers and export passed.')

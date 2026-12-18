@@ -126,3 +126,27 @@
   [data-skin=film] .side{background:linear-gradient(180deg,var(--side) 60%,#292d22)}
   .theme-sample[data-palette]{background:var(--world-illustration,none) right center/auto 120% no-repeat,var(--bg)}
 }
+:is([data-skin=malachite],[data-palette=malachite]){--bg:#0e1714;--card:#182722;--card2:#283d34;--ink:#f3eee1;--accent:#ded299;--muted:#c0cec0;--rule:#78938a;--ambient:#347457;--art-secondary:#9ecba9}
+:is([data-skin=ivory],[data-palette=ivory]){--bg:#f4efe6;--card:#fffaf0;--card2:#e8dfd3;--ink:#342b25;--accent:#77513d;--muted:#62564d;--rule:#8c796a;--ambient:#e3c9b9;--art-secondary:#a77766}
+:is([data-skin=glass],[data-palette=glass]){--bg:#0e1014;--card:#1b1f26;--card2:#303742;--ink:#edf2f6;--accent:#c0d0e1;--muted:#b3bed1;--rule:#8594a8;--ambient:#3a4659;--art-secondary:#91a9c5}
+:is([data-skin=velvet],[data-palette=velvet]){--bg:#1b1018;--card:#321e2d;--card2:#472d41;--ink:#f9e9ee;--accent:#f2b8c5;--muted:#dec4d1;--rule:#a17892;--ambient:#7d3b59;--art-secondary:#bc7e78}
+:is([data-skin=depths],[data-palette=depths]){--bg:#081721;--card:#112c3b;--card2:#1d4050;--ink:#e7f7f6;--accent:#9de8d7;--muted:#b3d2db;--rule:#6a9da7;--ambient:#246d83;--art-secondary:#8cc9ef}
+:is([data-skin=frost],[data-palette=frost]){--bg:#f0f7fa;--card:#fbfdff;--card2:#dcebf0;--ink:#1d3540;--accent:#2f5b73;--muted:#48606c;--rule:#688692;--ambient:#bcdbe6;--art-secondary:#6ba3bc}
+:is([data-skin=botanical],[data-palette=botanical]){--bg:#f1eee0;--card:#fcf9eb;--card2:#e5e3d1;--ink:#292f23;--accent:#435737;--muted:#535a45;--rule:#78816c;--ambient:#c8ccaa;--art-secondary:#87986a}
+:is([data-skin=liquid],[data-palette=liquid]){--bg:#121327;--card:#252744;--card2:#353958;--ink:#f4f3fc;--accent:#d5c6fd;--muted:#cdcce6;--rule:#9394b7;--ambient:#5564a3;--art-secondary:#80d2c1}
+.theme-card[hidden]{display:none}
+@media screen{
+  [data-skin=malachite] .immersive-field{mask-image:url(world-ink.svg);background:repeating-linear-gradient(22deg,#c8dcca 0 7px,#447963 10px 24px)}
+  [data-skin=ivory] .immersive-field{mask-image:url(world-dreamscape.svg);background:linear-gradient(135deg,#d9af96,#faf4e5,#b58f86)}
+  [data-skin=glass] .immersive-field{background:linear-gradient(145deg,#8594a8,#edf2f6 53%,#233241)}
+  [data-skin=velvet] .immersive-field{mask-image:url(world-ink.svg);background:linear-gradient(50deg,#a24b71,#f0b5b7,#673c6b)}
+  [data-skin=depths] .immersive-field{mask-image:url(world-celestial.svg);background:radial-gradient(ellipse,#ecffea,#7ce8c8,#306087)}
+  [data-skin=frost] .immersive-field{background:linear-gradient(30deg,#749bb4,#dbefff 44%,#2d6c90)}
+  [data-skin=botanical] .immersive-field{mask-image:url(world-botanical.svg);background:linear-gradient(45deg,#4c684c,#89944c,#916442)}
+  [data-skin=liquid] .immersive-field{mask-image:url(world-dreamscape.svg);background:conic-gradient(from 25deg,#87dbbc,#a0a9ef,#d6a5ea,#87dbbc)}
+  :is([data-skin=ivory],[data-skin=frost],[data-skin=botanical]) .theme-card{border-radius:8px}
+  :is([data-skin=glass],[data-skin=depths]) .score-figure{border-top:2px solid var(--control-border)}
+  :is([data-skin=velvet],[data-skin=liquid]) .side{background:linear-gradient(170deg,var(--card),var(--bg))}
+  [data-skin=botanical] .intro h1{font-style:italic}
+  [data-skin=glass] .intro h1{letter-spacing:-.04em}
+}
