@@ -43,7 +43,7 @@ dialog{background:var(--card);color:var(--ink);border-color:var(--stroke);border
  @page{size:A4;margin:16mm 16mm 18mm;@bottom-center{content:counter(page);font:9pt 'Atlas Sans';color:#665747}}
  #print-report{--ink:#272723;--muted:#534e45;--card:#fffaf0;--card2:#ede4d4;--stroke:#c8b99e;--accent:#705026;color:#272723;font:10.5pt/1.5 var(--sans)}
  #print-report .report-cover{min-height:235mm;padding:27mm 12mm 0;border:0;border-top:3px solid #816037;break-after:page;background:#f8f0e4;color:#262827;print-color-adjust:exact}
- #print-report .report-cover h1{font:650 43pt/.97 var(--display);max-width:11ch;margin:18mm 0 9mm}
+ #print-report .report-cover h1{font:650 43pt/1.04 var(--display);max-width:100%;margin:18mm 0 9mm;text-wrap:balance}
  #print-report .report-cover img{width:100%;height:78mm;object-fit:cover;margin-top:9mm}
  #print-report .atlas-toc,#print-report .atlas-report-art{display:none}
  #print-report .score-hero.atlas-report{display:block;border:0}
