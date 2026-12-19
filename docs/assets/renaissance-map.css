@@ -1,0 +1,97 @@
+@media screen {
+  .atlas-territories-layout {
+    display:grid;
+    grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);
+    gap:clamp(16px,3vw,40px);
+    align-items:start;
+  }
+  .atlas-territories-field {
+    display:grid;
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    grid-template-areas:
+      "personality personality emotions emotions relationships relationships"
+      "experience experience values values self self"
+      "stress stress thinking thinking self self"
+      ". needs needs needs needs .";
+    gap:clamp(4px,.75vw,10px);
+    padding:clamp(5px,1vw,12px);
+    position:relative;
+    isolation:isolate;
+    background:
+      repeating-radial-gradient(ellipse at 42% 42%,transparent 0 24px,color-mix(in srgb,var(--accent) 15%,transparent) 25px 26px,transparent 27px 42px),
+      radial-gradient(ellipse at 42% 42%,color-mix(in srgb,var(--accent) 10%,var(--card)),var(--bg) 72%);
+    border-block:1px solid var(--stroke);
+  }
+  .atlas-territory {
+    position:relative;
+    isolation:isolate;
+    border:0;
+    background:transparent;
+    color:var(--ink);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    min-width:0;
+    padding:.75rem .45rem;
+    min-height:82px;
+    transition:transform 150ms ease;
+    font-weight:650;
+    line-height:1.2;
+    word-break:normal;
+    overflow-wrap:anywhere;
+  }
+  .atlas-territory::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    background:var(--card2);
+    clip-path:polygon(5% 9%,88% 0,100% 20%,97% 86%,80% 100%,4% 91%,0 66%);
+    transition:background-color 170ms ease;
+  }
+  .atlas-territory:nth-child(3n+2)::before {clip-path:polygon(0 11%,78% 0,98% 17%,100% 67%,86% 96%,13% 100%,3% 82%);}
+  .atlas-territory:nth-child(3n)::before {clip-path:polygon(10% 1%,95% 11%,100% 46%,95% 87%,14% 100%,0 82%,3% 26%);}
+  .atlas-territory small{display:block;color:var(--muted);font-weight:500;font-size:.72rem;margin-top:.38rem;}
+  .atlas-territory:disabled{color:var(--muted);cursor:default;opacity:1;}
+  .atlas-territory:disabled::before{background:color-mix(in srgb,var(--card2) 53%,transparent);}
+  .atlas-territory:not(:disabled):hover{transform:translateY(-2px);}
+  .atlas-territory[aria-pressed=true]::before {background:color-mix(in srgb,var(--card2) 75%,var(--accent));}
+  .atlas-territory[aria-pressed=true] span{text-decoration:underline;text-underline-offset:.2em;}
+  .atlas-territory:focus-visible {outline:2px solid var(--accent);outline-offset:0;border-radius:4px;}
+  .atlas-territory[data-atlas-territory=personality]{grid-area:personality;}
+  .atlas-territory[data-atlas-territory=emotions]{grid-area:emotions;}
+  .atlas-territory[data-atlas-territory=relationships]{grid-area:relationships;}
+  .atlas-territory[data-atlas-territory=experience]{grid-area:experience;}
+  .atlas-territory[data-atlas-territory=values]{grid-area:values;}
+  .atlas-territory[data-atlas-territory=self]{grid-area:self;}
+  .atlas-territory[data-atlas-territory=stress]{grid-area:stress;}
+  .atlas-territory[data-atlas-territory=thinking]{grid-area:thinking;}
+  .atlas-territory[data-atlas-territory=needs]{grid-area:needs;}
+  .atlas-territory-panel[hidden]{display:none;}
+  .atlas-territory-panel > h4 {font-family:var(--display);font-size:clamp(1.35rem,2.4vw,2rem);margin-block:0 .8rem;}
+  .atlas-territory-study{border-top:1px solid var(--stroke);padding:.9rem 0;overflow-wrap:anywhere;}
+  .atlas-territory-study h5{font-size:1rem;margin:0;}
+  .atlas-territory-study dl{margin:.65rem 0;}
+  .atlas-territory-study dl div{display:grid;grid-template-columns:1fr minmax(0,.8fr);gap:.5rem;padding:.45rem 0;border-bottom:1px solid var(--stroke);}
+  .atlas-territory-study dd{margin:0;}
+  .atlas-territory-study dd span{display:block;color:var(--muted);font-size:.77rem;}
+  @media(max-width:1050px){
+    .atlas-territories-layout{grid-template-columns:1fr;}
+  }
+  @media(max-width:540px){
+    .atlas-territories-field{
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      grid-template-areas:"personality emotions relationships" "experience values self" "stress thinking needs";
+    }
+    .atlas-territory{min-height:77px;font-size:.82rem;}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .atlas-territory,.atlas-territory::before{transition:none;}
+    .atlas-territory:not(:disabled):hover{transform:none;}
+  }
+  :root[data-motion=off] .atlas-territory,
+  :root[data-motion=off] .atlas-territory::before{transition:none;}
+  :root[data-motion=off] .atlas-territory:hover{transform:none;}
+}

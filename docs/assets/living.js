@@ -8,28 +8,58 @@ function livingHelp(){
     ].map(([title,copy,action])=>'<section><h2>'+title+'</h2><p>'+copy+'</p>'+btn('Открыть '+title.toLocaleLowerCase('ru'),action,'bare','arrow')+'</section>').join('')+'</div>';
 }
 const livingRegions=[
-  ['Внутренние опоры',['childhood','self','resources','perfectionism','personality']],
-  ['Эмоции и опыт',['stress','emotion-awareness','echo','jealousy']],
-  ['Связь с другими',['attachment','care','conflict','love','unique','intimacy','intimate-history']],
-  ['Выбор и самостоятельность',['boundaries','thinking','values','approval']]
+  {id:'personality',title:'Личность',studies:['personality','resources']},
+  {id:'emotions',title:'Эмоции',studies:['emotion-awareness','jealousy']},
+  {id:'relationships',title:'Отношения',studies:['attachment','conflict','unique','intimacy']},
+  {id:'experience',title:'Детство и опыт',studies:['childhood','echo','intimate-history']},
+  {id:'values',title:'Ценности',studies:['values','approval']},
+  {id:'self',title:'Самооценка',studies:['self','perfectionism']},
+  {id:'stress',title:'Стресс',studies:['stress']},
+  {id:'thinking',title:'Мышление',studies:['thinking']},
+  {id:'needs',title:'Потребности',studies:['love','care','boundaries']}
 ];
+
+function livingMapEntry({result,insight}){
+  const study=result.study;
+  const metrics=insight.scored.filter(metric=>metric.stats&&metric.entries.length);
+  const assessment=metrics.length?'<dl>'+metrics.map(metric=>
+    '<div><dt>'+escape(scoreLabel(metric))+'</dt><dd><strong>'+escape(scoreValue(metric))+'</strong><span>'+
+    escape(scoreLevel(metric))+' · '+metric.entries.length+' из '+metric.total+' ответов</span></dd></div>').join('')+'</dl>':
+    (result.distributions.length?'<p>Есть ответы о предпочтениях. Открой разбор, чтобы посмотреть отдельные варианты.</p>':
+    '<p>Исследование завершено. Для вывода по шкалам пока мало ответов.</p>');
+  return '<section class="atlas-territory-study"><h5>'+escape(study.title)+'</h5>'+assessment+
+    btn('Разбор исследования','atlas-jump:portrait-'+study.id,'bare','arrow')+'</section>';
+}
+
 function livingPortrait(studies){
   const indexed=new Map(studies.map(item=>[item.result.study.id,item]));
   const available=new Set(studies.map(item=>'study-'+item.result.study.id));
   const links=allResearchObservations(studies.some(item=>item.result.study.private)).filter(item=>
     item.researches.length>1&&item.researches.every(id=>available.has(id)));
-  return '<section class="living-map"><header><h3>Карта внутреннего мира</h3><p>Открой область, чтобы увидеть показатели и перейти к исследованию.</p></header>'+
-    livingRegions.map(([title,ids])=>{
-      const entries=ids.map(id=>indexed.get(id)).filter(Boolean);
-      return entries.length?'<details><summary>'+title+' <span>'+entries.length+'</span></summary><div>'+entries.map(({result,insight})=>
-        '<section><h4>'+escape(result.study.title)+'</h4>'+
-        (insight.scored.length?'<ul>'+insight.scored.map(metric=>'<li>'+escape(scoreLabel(metric))+' <strong>'+escape(scoreValue(metric))+'</strong> <small>'+escape(scoreLevel(metric))+'</small></li>').join('')+'</ul>':'<p>Пока мало ответов для шкал.</p>')+
-        btn('Разбор исследования','atlas-jump:portrait-'+result.study.id,'bare','arrow')+'</section>').join('')+'</div></details>':'';
-    }).join('')+
+  const regions=livingRegions.map(region=>({...region,entries:region.studies.map(id=>indexed.get(id)).filter(Boolean)}));
+  const selected=regions.find(region=>region.entries.length)?.id;
+  return '<section class="living-map atlas-territories" aria-labelledby="atlas-territories-title">'+
+    '<header><h3 id="atlas-territories-title">Карта внутреннего мира</h3><p>Выбери область. Рядом откроются показатели и их источники.</p></header>'+
+    '<div class="atlas-territories-layout"><div class="atlas-territories-field" role="group" aria-label="Области карты">'+
+    regions.map(({id,title,entries})=>'<button type="button" class="atlas-territory" data-atlas-territory="'+id+
+      '" aria-pressed="'+(id===selected)+'"'+(entries.length?' aria-controls="atlas-territory-'+id+'"':' disabled')+
+      '><span>'+title+'</span><small>'+ (entries.length?'Исследований: '+entries.length:'Нет результата')+'</small></button>').join('')+
+    '</div><div class="atlas-territories-inspector">'+regions.filter(region=>region.entries.length).map(({id,title,entries})=>
+      '<section class="atlas-territory-panel" id="atlas-territory-'+id+'" aria-labelledby="atlas-territory-title-'+id+'"'+(id===selected?'':' hidden')+
+      '><h4 id="atlas-territory-title-'+id+'">'+title+'</h4>'+entries.map(livingMapEntry).join('')+'</section>').join('')+
+    '</div></div>'+
     (links.length?'<h4>Связи между исследованиями</h4>'+links.map(item=>'<details><summary>'+
       escape(item.researches.map(id=>indexed.get(id.slice(6)).result.study.title).join(' · '))+'</summary><p>'+escape(item.observation)+'</p><p>'+escape(item.step)+'</p></details>').join(''):'')+
     '</section>';
 }
+document.addEventListener('click', event=>{
+  const button=event.target.closest('button[data-atlas-territory]');
+  if(!button||button.disabled)return;
+  const map=button.closest('.atlas-territories');
+  const panelId=button.getAttribute('aria-controls');
+  map.querySelectorAll('button[data-atlas-territory]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  map.querySelectorAll('.atlas-territory-panel').forEach(panel=>{panel.hidden=panel.id!==panelId;});
+});
 async function livingFullscreen(){
   try{
     if(document.fullscreenElement){await document.exitFullscreen();return;}
