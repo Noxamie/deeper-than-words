@@ -6309,44 +6309,44 @@ function profilesView(destination='interview') {
 function moduleView(chapter,index){
   return '<button class="card module" data-action="section:'+index+'"><span class="module-icon">'+icon(sectionIcons[index])+'</span><strong>'+escape(chapter.title)+'</strong><span class="fig-arrow">'+icon('arrow')+'</span><span class="desc">'+escape(chapter.description)+'</span></button>';
 }
-function unfinishedCatalog(){
-  if(!profile)return '';
-  const cards=catalogStudies.flatMap(study=>{
-    const entry=profile.catalog?.progress[study.id];
-    if(!entry||!['questions','context'].includes(entry.view)||!canDisplayStudy(study))return [];
-    const plan=catalogPlan(study,entry.mode);
-    const answered=plan.filter(catalogAnswered).length;
-    const index=plan.findIndex(question=>question.id===entry.cursor);
-    return ['<article class="card atlas-resume"><h3>'+escape(study.title)+'</h3><p>'+
-      (index>=0?'Вопрос '+(index+1)+' из '+plan.length+' · '+Math.round(100*answered/plan.length)+'%':'Выбор контекста')+'</p>'+
-      progressBar(answered,plan.length||1)+(localSavedAt&&!pendingSaves&&!draftTimer&&!localSaveError?'<p class="muted small">Сохранено на устройстве · '+escape(dateTimeLabel(localSavedAt))+'</p>':'')+
-      btn('Продолжить','catalog-open:'+study.id,'primary')+'</article>'];
-  });
-  return cards.length?titled('Продолжить исследования')+'<div class="grid">'+cards.join('')+'</div>':'';
-}
 function homeView() {
-  const entries=catalogStudies.filter(study=>canDisplayStudy(study)&&profile?.catalog?.progress?.[study.id]?.completed)
-    .sort((a,b)=>(profile.catalog.progress[b.id].date??'').localeCompare(profile.catalog.progress[a.id].date??''));
-  const current=entries[0];
-  const recent=current?btn(current.title,'catalog-open:'+current.id,'bare'):btn('Выбрать исследование','go:catalog','bare');
-  const opening=profile?
-    '<section class="renaissance-desk"><div><h1>Твой атлас</h1><p>'+escape(profile.name)+'</p></div><div class="actions">'+
-      btn('Психологический портрет','go:portrait','primary','arrow')+btn('Мои результаты','go:my-research','bare')+'</div></section>':
-    '<section class="renaissance-hero"><div class="renaissance-copy"><p class="atlas-kicker">Атлас внутреннего мира</p>'+
-      '<h1>глубже,<br><em>чем слова</em></h1><p>Исследуй свои реакции и потребности. Находи слова для того, что важно тебе и близким.</p>'+
-      '<div class="actions">'+btn('К исследованиям','go:catalog','primary','arrow')+
-      (!accountIdentity()?btn('Личный аккаунт','go:account','bare'):btn('Открыть мои данные','save-resume','bare'))+
-      '</div></div>'+renaissanceObject()+'</section>';
-  return opening+
-    (profile?'':welcomeCard())+'<section class="atlas-strip" aria-label="Личное пространство"><div><strong>'+(profile?entries.length:catalogStudies.length)+'</strong><span>'+
-    (profile?'Завершено исследований':'Исследований о себе и отношениях')+'</span></div><div><strong>'+(profile?'Портрет':'Личное')+
-    '</strong>'+btn(profile?'Открыть портрет':'Начать в гостевом режиме',profile?'go:portrait':'profile:0:catalog','bare')+'</div>'+
-    '<div><span>'+ (current?'Последний результат':'Сохраняй прогресс на своём устройстве')+'</span><div>'+recent+'</div></div></section>'+
-    (!profile&&getDisk(profileKey(0))&&!accountIdentity()?btn('Открыть мои данные','save-resume','primary'):'' )+
-    unfinishedCatalog()+(profile?'<div class="actions">'+btn('Близкие люди и их обновления','go:close-people','bare')+'</div>':'')+
-    '<header class="atlas-section"><div><p class="atlas-kicker">Каталог</p><h2>Исследования</h2></div>'+btn('Весь каталог','go:catalog','bare')+'</header>'+
-    '<label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label><p class="muted small" id="catalog-count" role="status"></p>'+
-    motionCatalogFilters()+catalogGrid()+catalogControls()+profilesView('catalog');
+  const studies=catalogStudies.filter(study=>!study.private);
+  const progress=profile?.catalog?.progress??{};
+  const completed=studies.filter(study=>progress[study.id]?.completed);
+  const drafts=studies.filter(study=>['questions','context'].includes(progress[study.id]?.view));
+  drafts.sort((a,b)=>(progress[b.id].modified??'').localeCompare(progress[a.id].modified??''));
+  const current=drafts[0];
+  const order=['emotion-awareness','attachment','echo','values','resources'];
+  const candidates=[...new Set([...order.map(id=>catalogById[id]),...studies])]
+    .filter(study=>!progress[study.id]?.completed&&!drafts.includes(study));
+  const suggested=candidates.filter(study=>current||study!==candidates[0]).slice(0,3);
+  const name=profile?.name?.trim();
+  const heading=name?'Здравствуй, <em>'+escape(name)+'</em>':'глубже,<br><em>чем слова</em>';
+  const locked=!profile&&(accountIdentity()||getDisk(profileKey(0))||sessionVault[0]||guestInMemory);
+  const primary=locked?btn('Открыть мои данные','save-resume','primary','arrow'):
+    current?btn('Продолжить исследование','catalog-open:'+current.id,'primary','arrow'):
+    candidates.length?btn('Начать исследование','catalog-open:'+candidates[0].id,'primary','arrow'):
+    btn('Мои результаты','go:my-research','primary','arrow');
+  const chapter=current?escape(current.title):completed.length?
+    'Твои наблюдения уже складываются в личный атлас.':
+    'Выбери тему, которую хочется понять сегодня.';
+  const picks=(suggested.length?suggested:drafts.slice(1,4)).map(study=>
+    '<button type="button" class="journal-pick" data-action="catalog-open:'+study.id+'">'+
+      atlasArt(study,'atlas-cover')+'<span><strong>'+escape(study.title)+'</strong><small>'+
+      escape(catalogTime(study))+'</small></span>'+icon('arrow')+'</button>').join('');
+  const meter=completed.length?
+    '<p>'+completed.length+' из '+studies.length+' обычных исследований завершено</p>'+
+    '<meter min="0" max="'+studies.length+'" value="'+completed.length+'" aria-label="Завершённые исследования"></meter>':
+    '<p>Первые результаты появятся здесь после исследования.</p>';
+  return '<section class="journal-home"><div class="journal-scene">'+journalArtwork()+
+    '<div class="journal-intro"><h1>'+heading+'</h1><p>'+chapter+'</p>'+
+    '<div class="actions">'+primary+'</div></div></div>'+
+    '<div class="journal-spread"><section class="journal-topics"><div class="journal-section-head"><h2>'+
+    (suggested.length?'Что исследовать':'Исследования')+'</h2>'+btn('Весь каталог','go:catalog','bare','arrow')+'</div>'+
+    (picks?'<div class="journal-picks">'+picks+'</div>':'<p>Все темы доступны в каталоге.</p>')+
+    '</section><section class="journal-atlas"><h2>Личный атлас</h2>'+meter+
+    btn('Психологический портрет','go:portrait','bare','arrow')+'</section></div>'+
+    (!profile?welcomeCard():'')+'</section>';
 }
 function matches(rule,answer) {
   if(!answer) return false;
