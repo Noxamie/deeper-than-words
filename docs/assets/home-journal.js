@@ -44,3 +44,39 @@ document.addEventListener('pointerout',event=>{
   scene.style.removeProperty('--journal-x');
   scene.style.removeProperty('--journal-y');
 });
+
+const journalBlocks={
+  recommendations:'Рекомендации',
+  activity:'Последние исследования',
+  favorites:'Избранное'
+};
+function journalBlockVisible(block){
+  return getDisk('atlas-home-'+block)!=='off';
+}
+function journalHomeSettings(){
+  return '<section class="panel"><h2>Главная страница</h2><p>Настройки действуют в этом браузере.</p>'+
+    Object.entries(journalBlocks).map(([id,label])=>
+      '<label class="option"><input type="checkbox" data-journal-block="'+id+'"'+
+      (journalBlockVisible(id)?' checked':'')+'> '+label+'</label>').join('')+'</section>';
+}
+function journalActivity(drafts,completed,progress){
+  if(!journalBlockVisible('activity'))return '';
+  const latest=completed[0];
+  const recent=[
+    ...completed.filter(study=>study!==latest).map(study=>({study,date:progress[study.id].date,done:true})),
+    ...drafts.slice(1).filter(study=>!progress[study.id].completed).map(study=>({study,date:progress[study.id].modified,done:false}))
+  ].sort((a,b)=>(b.date??'').localeCompare(a.date??''));
+  const items=latest?[{study:latest,date:progress[latest.id].date,done:true},...recent]:recent;
+  if(!items.length)return '';
+  return '<section class="journal-notes"><h2>Последние исследования</h2><ul>'+items.slice(0,3).map(({study,date,done})=>'<li>'+
+    btn(study.title,done&&progress[study.id].view!=='report'?'go:my-research':'catalog-open:'+study.id,'bare','arrow')+
+    '<span>'+escape((study===latest?'Последнее завершённое':'')+
+      (date?(study===latest?' · ':'')+dateTimeLabel(date):study===latest?'':done?'Завершено':'Черновик'))+
+    '</span></li>').join('')+'</ul></section>';
+}
+document.addEventListener('change',event=>{
+  const id=event.target.dataset.journalBlock;
+  if(!Object.hasOwn(journalBlocks,id))return;
+  try{putDisk('atlas-home-'+id,event.target.checked?'on':'off');}
+  catch{event.target.checked=journalBlockVisible(id);say('Браузер заблокировал сохранение настройки.');}
+});

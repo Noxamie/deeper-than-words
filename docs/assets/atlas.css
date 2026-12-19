@@ -1,5 +1,5 @@
-@font-face{font-family:Atlas Serif;src:url(fonts/AtlasSerif.woff) format("woff");font-weight:300 700;font-display:swap}
-@font-face{font-family:Atlas Sans;src:url(fonts/AtlasSans.woff) format("woff");font-weight:200 800;font-display:swap}
+@font-face{font-family:Atlas Serif;src:url(fonts/AtlasSerif.woff2) format("woff2"),url(fonts/AtlasSerif.woff) format("woff");font-weight:300 700;font-display:swap}
+@font-face{font-family:Atlas Sans;src:url(fonts/AtlasSans.woff2) format("woff2"),url(fonts/AtlasSans.woff) format("woff");font-weight:200 800;font-display:swap}
 :root{--bg:#101216;--card:#181e25;--card2:#202630;--ink:#f5f1e8;--muted:#aeb9c4;--accent:#d2b582;--gold:#c7aa79;--soft:#c7aa79;--stroke:#343f49;--control-border:#778491;--side:#13181e;--accentInk:#191915;--sapphire:#88b9ce;--copper:#d99b7c;--jade:#8fb29d;--display:'Atlas Serif',Georgia,serif;--sans:'Atlas Sans',system-ui,sans-serif}
 [data-theme=light]{--bg:#f3eee4;--card:#fbf8f0;--card2:#e8dfd0;--ink:#232832;--muted:#515d64;--accent:#705026;--gold:#816037;--soft:#705026;--stroke:#d6cab7;--control-border:#8b7967;--side:#ebe4d7;--accentInk:#fff8ec;--sapphire:#385e83;--copper:#8b4e39;--jade:#426a56}
 body{font:500 15px/1.65 var(--sans)}

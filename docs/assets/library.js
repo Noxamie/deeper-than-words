@@ -8,7 +8,9 @@ const librarySections = [
   ['friends','Близкие люди','Коды дружбы и права доступа для каждого человека.'],
   ['privacy','Конфиденциальность','Что хранится, кто видит данные и что удаляется.'],
   ['help','Справочный центр','Что произойдёт при нажатии и как вернуться к своим данным.'],
-  ['faq','Частые вопросы','Короткие ответы на вопросы об аккаунте, копиях и отчётах.']
+  ['faq','Частые вопросы','Короткие ответы на вопросы об аккаунте, копиях и отчётах.'],
+  ['updates','Что нового','Последние изменения в приложении.'],
+  ['terms','Условия использования','Назначение исследований и правила обмена результатами.']
 ];
 
 const actionHelp = {
@@ -73,8 +75,9 @@ const prestigeGuide=[
  ['Как связаться с разработчиком','В разделе обратной связи выбери тему письма или скопируй адрес.']
 ];
 function prestigeGuideView(){
-  return '<div class="prestige-guide">'+prestigeGuide.map(([title,copy],index)=>
-    '<details'+(index===0?' open':'')+'><summary>'+escape(title)+'</summary><p>'+escape(copy)+'</p></details>').join('')+'</div>';
+  return '<label class="field">Поиск по руководству<input id="atlas-guide-search" type="search"></label>'+
+    '<p data-guide-count role="status"></p><div class="prestige-guide">'+prestigeGuide.map(([title,copy],index)=>
+    '<details data-guide-item'+(index===0?' open':'')+'><summary>'+escape(title)+'</summary><p>'+escape(copy)+'</p></details>').join('')+'</div>';
 }
 function prestigeFaqView(){
   const extra=[
@@ -89,11 +92,15 @@ function prestigeFaqView(){
     btn('Обратная связь и сотрудничество','signature-contact','bare')+'</section>';
 }
 document.addEventListener('input',event=>{
-  if(event.target.id!=='prestige-faq-search')return;
+  const search={
+    'prestige-faq-search':['[data-faq-item]','[data-faq-count]'],
+    'atlas-guide-search':['[data-guide-item]','[data-guide-count]']
+  }[event.target.id];
+  if(!search)return;
   const query=event.target.value.trim().toLocaleLowerCase('ru').replaceAll('ё','е');
-  const items=[...document.querySelectorAll('[data-faq-item]')];
+  const items=[...document.querySelectorAll(search[0])];
   for(const item of items)item.hidden=!item.textContent.toLocaleLowerCase('ru').replaceAll('ё','е').includes(query);
-  document.querySelector('[data-faq-count]').textContent=items.some(item=>!item.hidden)?'':'По этому запросу ничего не найдено.';
+  document.querySelector(search[1]).textContent=items.some(item=>!item.hidden)?'':'По этому запросу ничего не найдено.';
 });
 
 function libraryLink(id,label) {
@@ -147,6 +154,8 @@ function libraryBody(id) {
   if(id==='help')return '<div class="library-paper"><p>Наведи курсор или выдели кнопку клавишей Tab. На телефоне удерживай кнопку, чтобы прочитать пояснение.</p>'+btn('Как пользоваться сайтом','signature-tour','primary')+btn('Обратная связь и сотрудничество','signature-contact','bare')+Object.entries(actionHelp).map(([key,[label,summary,body]])=>
     '<details id="help-'+escape(key)+'"><summary>'+escape(label)+'</summary><p>'+escape(summary)+'</p><p>'+escape(body)+'</p></details>').join('')+'</div>';
   if(id==='faq')return prestigeFaqView();
+  if(id==='updates')return libraryPanel('Final Polish','<ul><li>На главной появились избранные исследования, недавняя активность и рекомендации по уже пройденным темам.</li><li>В настройках можно выбрать, какие блоки показывать на главной.</li><li>Каталог фильтруется по теме и статусу, а по руководству можно искать отдельно.</li></ul>');
+  if(id==='terms')return libraryPanel('Как пользоваться приложением','<p>INNER ATLAS предназначен для добровольного самоанализа. Отчёты описывают ответы в предложенных ситуациях. За медицинской оценкой и поддержкой можно обратиться к специалисту.</p><p>Пользуйся собственным аккаунтом. Делись только теми материалами, которые готов(а) открыть близкому. Для сохранения или дальнейшей передачи чужого отчёта попроси согласие его автора. Исследования с отметкой 18+ доступны только совершеннолетним.</p><p>Храни пароль зашифрованной копии и резервный файл отдельно. Подробности об обработке данных доступны в <a href="./privacy.html">политике конфиденциальности</a>.</p>');
   if(id==='start')return libraryPanel('Знакомство с INNER ATLAS','<p>Посмотри, как выбрать исследование, читать отчёты и делиться с близкими.</p>'+btn('Открыть знакомство','welcome:0','primary')+btn('Как пользоваться сайтом','signature-tour','bare')+btn('Обратная связь и сотрудничество','signature-contact','bare')+prestigeGuideView());
   if(id==='features')return libraryPanel('Исследования, портрет и отчёты','<p>В каталоге 20 исследований, короткие и углублённые маршруты. Завершённые работы можно открыть отдельно или посмотреть в психологическом портрете. Диаграммы, PDF и выбранные материалы можно скачать.</p><p>В настройках есть защищённое сохранение на устройстве и выбор темы. Если для аккаунта доступно облако, туда можно сохранить зашифрованную копию обычного прогресса.</p>');
   if(id==='friends')return libraryPanel('Ты выбираешь, кто что увидит','<p>Добавь человека по коду дружбы. После подтверждения каждый самостоятельно настраивает, что доступно другому. Можно поделиться только выводом, открыть диаграммы или показать ответы.</p><p>«Поделиться всем» открывает настройки для выбранного друга. В них можно открыть обычные результаты, отдельно разрешить ответы и настроить автоматическую публикацию. Чтобы ограничить друга, открой его карточку и нажми «Настроить доступ». Совместный отчёт зависит от разрешений обеих сторон.</p>'+libraryFigure('permissions.webp','Вымышленный пример выбора доступа для одного человека'));

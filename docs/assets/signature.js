@@ -67,7 +67,7 @@ function signatureTour(){
 }
 function signatureContact(){
   const address='insensatee@mail.ru';
-  const topics=['Предложения по улучшению','Сообщения об ошибках','Сотрудничество','Партнёрство','Научные предложения','Другие вопросы'];
+  const topics=['Предложения по улучшению','Предложить исследование','Сообщения об ошибках','Сотрудничество','Партнёрство','Научные предложения','Другие вопросы'];
   openModal('Обратная связь и сотрудничество','<p><a href="mailto:'+address+'">'+address+'</a></p><ul>'+
     topics.map(topic=>'<li><a href="mailto:'+address+'?subject='+encodeURIComponent('INNER ATLAS · '+topic)+'">'+topic+'</a></li>').join('')+
     '</ul><p role="status" data-contact-feedback></p><div class="actions">'+btn('Скопировать адрес','signature-copy','primary')+

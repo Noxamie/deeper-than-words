@@ -1,6 +1,7 @@
 /* The bundled client is @supabase/auth-js 2.120.1. See supabase-auth.LICENSE.txt. */
 const accountSessionPrefix='atlas-supabase-session:';
 let accountAuthClient=null;
+let accountSdkLoading=null;
 let accountSessionKey=null;
 let accountSessionChecking=false;
 let accountSessionUnavailable=false;
@@ -13,7 +14,23 @@ function hasStoredAccountSession(){
   try{return Object.keys(localStorage).some(key=>key.startsWith(accountSessionPrefix));}
   catch{return false;}
 }
-function accountAuth(){
+function loadAccountSdk(){
+  if(window.AtlasSupabaseAuth)return Promise.resolve();
+  accountSdkLoading??=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='./assets/supabase-auth.min.js';
+    script.onload=resolve;
+    script.onerror=()=>{
+      script.remove();
+      reject(new Error('Не удалось загрузить сохранение сеанса.'));
+    };
+    document.head.append(script);
+  }).catch(error=>{accountSdkLoading=null;throw error;});
+  return accountSdkLoading;
+}
+async function accountAuth(){
+  if(accountAuthClient||!online.config)return accountAuthClient;
+  await loadAccountSdk();
   if(accountAuthClient||!online.config||!window.AtlasSupabaseAuth)return accountAuthClient;
   accountSessionKey=accountSessionPrefix+online.config.url;
   accountAuthClient=new AtlasSupabaseAuth.GoTrueClient({
@@ -52,9 +69,9 @@ function endAccountView(){
 }
 async function rememberAccountSession(session){
   if(!session.refresh_token)return session;
-  const client=accountAuth();
-  if(!client)return session;
   try{
+    const client=await accountAuth();
+    if(!client)return session;
     const {data,error}=await client.setSession({
       access_token:session.access_token,refresh_token:session.refresh_token
     });
@@ -93,7 +110,9 @@ async function accountRequestToken(){
   const current=online.session;
   if(!current?.expires_at||current.expires_at>Date.now()/1000+30||
     !sameAccountSession(storedAccountSession(),current))return current?.access_token;
-  const {data,error}=await accountAuthClient.getSession();
+  const client=await accountAuth();
+  if(!client)throw new Error('Не удалось открыть сохранённый сеанс.');
+  const {data,error}=await client.getSession();
   if(error)throw error;
   if(!sameAccountSession(data.session,current)||!sameAccountSession(online.session,current))
     throw new Error('Сеанс больше не действует. Войди снова.');
@@ -110,7 +129,7 @@ async function recoverAccountSession(){
     if(!online.config)online.checked=false;
     await configureOnline();
     if(!online.config)throw new Error('Config unavailable');
-    const client=accountAuth();
+    const client=await accountAuth();
     if(!client)throw new Error('Client unavailable');
     const {data,error}=await client.getSession();
     if(error)throw error;

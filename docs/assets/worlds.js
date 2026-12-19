@@ -119,5 +119,14 @@
 
   system.addEventListener('change', apply);
   apply();
+  const url=new URL(location.href);
+  if(!url.searchParams.has('library')){
+    const preload=document.createElement('link');
+    preload.rel='preload';
+    preload.as='image';
+    preload.fetchPriority='high';
+    preload.href='./assets/home-gallery/'+document.documentElement.dataset.skin+'.webp';
+    document.head.append(preload);
+  }
   window.atlasWorlds = {cards, open};
 })();

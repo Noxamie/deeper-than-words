@@ -28,6 +28,16 @@ async function loadGroupComparison(studyId,ids,actor){
   });
   return {names:['Мой результат',...ids.map(id=>closePerson(id).display_name)],axes:groupAxes(pairs)};
 }
+function groupValueSummary(values){
+  if(values.length<2)return 'Покажи хотя бы двух участников для сравнения.';
+  return new Set(values).size===1?'Значения выбранных участников совпали.':'Значения выбранных участников различаются.';
+}
+function refreshGroupValueSummary(section){
+  section.querySelectorAll('figure[data-group-figure]').forEach(figure=>{
+    const values=[...figure.querySelectorAll('[data-group-value]:not([hidden])')].map(row=>row.dataset.groupValue);
+    figure.querySelector('[data-group-summary]').textContent=groupValueSummary(values);
+  });
+}
 function groupComparisonMarkup({names,axes},interactive=true){
   if(!axes.length)return '<p>Для выбранных участников пока нет общих шкал с сопоставимыми ответами и разрешениями.</p>';
   const buttons=(labels,attribute)=>labels.map((label,i)=>'<button type="button" class="btn bare" '+attribute+'="'+i+
@@ -45,12 +55,11 @@ function groupComparisonMarkup({names,axes},interactive=true){
     buttons(axes.map(axis=>axis.label),'data-group-axis')+'</div><div class="actions" aria-label="Отображаемые участники">'+
     buttons(names,'data-group-person')+'</div></details>':'')+
     axes.map((axis,k)=>'<figure class="score-figure" data-group-figure="'+k+'"><figcaption><strong>'+escape(axis.label)+'</strong><p>'+
-      (axis.metrics.every(metric=>metric.stats.average===axis.first.stats.average)?
-        'В этом наборе ответов значения совпали.':'В этом наборе ответов значения различаются.')+
+      '<span data-group-summary>'+groupValueSummary(axis.metrics.map(metric=>metric.stats.average))+'</span>'+
       ' Сопоставлены одинаковые пункты и контекст.</p></figcaption><ul class="score-bars">'+axis.metrics.map((metric,i)=>{
         const value=metric.stats.average;
         const width=((value-metric.min)/(metric.max-metric.min))*100;
-        return '<li data-group-row="'+i+'"><span>'+escape(names[i])+'</span><strong>'+escape(scoreValue(metric))+'</strong>'+
+        return '<li data-group-row="'+i+'" data-group-value="'+value+'"><span>'+escape(names[i])+'</span><strong>'+escape(scoreValue(metric))+'</strong>'+
           '<span class="research-track" aria-hidden="true"><i style="width:'+width+'%;background:'+chartTone(i)+'"></i></span></li>';
       }).join('')+'</ul>'+(interactive?btn('Увеличить диаграмму','chart-zoom','bare chart-zoom'):'')+'</figure>').join('')+heatmap+'</div>';
 }

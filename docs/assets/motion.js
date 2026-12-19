@@ -32,7 +32,7 @@ function motionAfterRender(key){
     if(progress)progress.animate([{transform:'scaleX(.82)'},{transform:'scaleX(1)'}],
       {duration:260,easing:'ease-out'});
   }
-  if(changed){
+  if(changed&&view.dataset.view!=='home'){
     const hero=view.querySelector('.atlas-hero,.atlas-report,.library-hero,.oauth-layout');
     const question=view.querySelector('#catalog-question');
     if(question){
@@ -107,6 +107,7 @@ document.addEventListener('visibilitychange',()=>{
   document.documentElement.toggleAttribute('data-tab-hidden',document.hidden);
 });
 document.addEventListener('change',event=>{
+  if(event.target.id==='catalog-region')motionFilterCatalog();
   if(event.target.id!=='atlas-motion')return;
   const value=event.target.checked?'on':'off';
   try{localStorage.setItem('atlas-motion',value);}catch{}
@@ -115,20 +116,21 @@ document.addEventListener('change',event=>{
 });
 function motionCatalogFilters(){
   return '<div class="motion-filters" aria-label="Фильтры каталога">'+
-    [['all','Все'],['favorite','Избранные'],['done','Завершённые'],['started','В процессе'],['adult','18+']].map(([value,label])=>
+    [['all','Все'],['favorite','Избранные'],['done','Завершённые'],['started','В процессе'],['unfinished','Не завершённые'],['adult','18+']].map(([value,label])=>
       '<button class="btn bare" type="button" data-filter="'+value+'" aria-pressed="'+(value==='all')+'">'+label+'</button>').join('')+'</div>';
 }
 function motionFilterCatalog(){
   const filter=document.querySelector('[data-filter][aria-pressed=true]')?.dataset.filter??'all';
   const query=document.querySelector('#search-catalog')?.value.trim().toLocaleLowerCase('ru')??'';
+  const region=document.querySelector('#catalog-region')?.value??'';
   const cards=[...document.querySelectorAll('#research-catalog .module')];
   for(const card of cards){
     const match=filter==='all'||filter==='favorite'&&card.dataset.favorite==='true'||filter==='done'&&card.hasAttribute('data-completed')||
-      filter==='started'&&card.dataset.started==='true'||filter==='adult'&&card.dataset.adult==='true';
-    card.hidden=!match||!card.textContent.toLocaleLowerCase('ru').includes(query);
+      filter==='started'&&card.dataset.started==='true'||filter==='adult'&&card.dataset.adult==='true'||filter==='unfinished'&&!card.hasAttribute('data-completed');
+    card.hidden=!match||Boolean(region&&card.dataset.region!==region)||!card.textContent.toLocaleLowerCase('ru').includes(query);
   }
   const status=document.querySelector('#catalog-count');
-  if(status)status.textContent=filter!=='all'||query?'Найдено: '+cards.filter(card=>!card.hidden).length:'';
+  if(status)status.textContent=filter!=='all'||query||region?'Найдено: '+cards.filter(card=>!card.hidden).length:'';
 }
 document.addEventListener('click',event=>{
   const filter=event.target.closest('[data-filter]');

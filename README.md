@@ -2,7 +2,7 @@
 
 Личный атлас для размышлений о себе и отношениях. В нём двадцать исследований с короткими и углублёнными маршрутами, личным отчётом и психологическим портретом по завершённым исследованиям.
 
-[Открыть INNER ATLAS](https://noxamie.github.io/deeper-than-words/) · [Центр помощи](https://noxamie.github.io/deeper-than-words/?library=start) · [Научная основа](docs/SCIENCE.md)
+[Открыть INNER ATLAS](https://noxamie.github.io/deeper-than-words/) · [Центр помощи](https://noxamie.github.io/deeper-than-words/?library=start) · [Научная основа](docs/SCIENCE.md) · [Условия использования](https://noxamie.github.io/deeper-than-words/?library=terms)
 
 - Начни в гостевом режиме, выбери исследование и при желании пропускай вопросы.
 - Открой отчёт, изучи диаграммы и сохрани нужные части в файл.
