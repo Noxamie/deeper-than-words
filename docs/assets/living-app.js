@@ -2293,7 +2293,7 @@ function scoreRange(metric){
   const value=type==='tasks'?stats.sum:stats.average;
   return {min,ceiling,fraction:Math.max(0,Math.min(1,(value-min)/(ceiling-min)))};
 }
-function scoreRing(metric,reading=scoreReading(metric)) {
+function scoreRing(metric,reading=scoreReading(metric),finding=false) {
   const {min,ceiling,fraction}=scoreRange(metric);
   const title=scoreLabel(metric)+' · '+scoreValue(metric);
   const x=(10+140*fraction).toFixed(2);
@@ -2303,7 +2303,8 @@ function scoreRing(metric,reading=scoreReading(metric)) {
     '<path d="M'+x+' 37v14" stroke="var(--chart-1,#216d9c)" stroke-width="3"/>'+
     '<text x="80" y="29" text-anchor="middle" fill="currentColor" font-size="18" font-weight="680">'+escape(scoreValue(metric))+'</text></svg>'+
     '<figcaption><strong>'+escape(scoreLabel(metric))+'</strong><span class="score-level">'+escape(scoreLevel(metric))+'</span><p>'+
-    escape(scoreSentence(reading))+'</p><small>'+escape('Диапазон от '+min+' до '+ceiling)+'</small></figcaption></figure>';
+    escape(scoreSentence(reading))+'</p><small>'+escape('Диапазон от '+min+' до '+ceiling)+'</small>'+
+    (finding?btn('Пояснение к показателю','finding-jump:'+metric.id,'bare'):'')+'</figcaption></figure>';
 }
 function scoreUsesBars(group) {
   return group.items.length>6||group.items.some(([label])=>label.length>65);
@@ -2605,26 +2606,16 @@ function scoringSources(study) {
   return catalogSourceLinks(study)+intimate+(reference?'<p>'+link('https://doi.org/'+reference[0],reference[1])+'</p><p>'+escape(reference[2])+'</p>':'')+[extra,trust].filter(Boolean).map(([title,doi,summary])=>
     '<p>'+link('https://doi.org/'+doi,title)+'</p><p>'+escape(summary)+'</p>').join('');
 }
-function scoreCards(result,insight) {
+function scoreCards(result,insight,interactive) {
   if(!result.metrics.length)return '';
   return '<section aria-label="Основные шкалы"><h3>Основные шкалы</h3><div class="score-rings">'+
-    insight.scored.map(metric=>scoreRing(metric)).join('')+
+    insight.scored.map(metric=>scoreRing(metric,scoreReading(metric),interactive)).join('')+
     result.metrics.filter(metric=>!metric.stats).map(metric=>'<div class="score-figure"><strong>'+escape(scoreLabel(metric))+
       '</strong><p class="muted">Пока мало ответов</p></div>').join('')+'</div></section>';
 }
-function scoreGraphs(result,insight) {
-  const groups=result.distributions.filter(group=>group.title!=='Выборы в жизненных ситуациях');
-  const scales=insight.scored.filter(metric=>metric.type==='scale'&&metric.stats.count>=2);
-  const radar=scoreRadar(scales.map(metric=>({label:metric.label,a:metric.stats.average,min:metric.min,max:metric.max})));
-  const domains=scales.length?'<figure class="score-figure renaissance-scales"><figcaption><strong>Положение на шкалах</strong><p>У каждой шкалы своё значение. Длина линии показывает положение внутри её диапазона.</p></figcaption>'+
-    '<dl>'+scales.map(scale=>{
-      const size=(scale.stats.average-scale.min)/(scale.max-scale.min)*100;
-      return '<div><dt>'+escape(scoreLabel(scale))+'</dt><dd><strong>'+escape(scoreValue(scale))+'</strong>'+
-        '<span class="renaissance-ruler" aria-hidden="true"><i style="--measure:'+size+'%"></i></span>'+
-        '<span class="living-scale-endpoints" aria-hidden="true"><small>'+scoreNumber(scale.min)+'</small><small>'+scoreNumber(scale.max)+'</small></span></dd></div>';
-    }).join('')+'</dl>'+btn('Увеличить диаграмму','chart-zoom','bare chart-zoom')+'</figure>':'';
-  return '<div class="renaissance-analysis">'+domains+radar+'</div>'+
-    (groups.length?'<div class="score-grid">'+groups.map(group=>scoreDonut(group)).join('')+'</div>':'');
+function scoreResponseDistribution(result){
+  return result.distributions.length?'<h3>Статистика вариантов ответа</h3><div class="score-grid">'+
+    result.distributions.map(scoreDonut).join('')+'</div>':'';
 }
 const reflectionPrompts={
  childhood:['В каких ситуациях сейчас проще просить помощи, чем раньше?','Как мне показать, что мне нужен отклик, даже если я ещё не готов(а) объяснять почему?'],
@@ -2719,7 +2710,7 @@ function scoringScreen(result,interactive=true) {
   const insight=scoreInsight(result), study=result.study, entry=catalogEntry(study);
   const lead=insight.scored[0];
   const sections=[
-    ['metrics','Показатели и диаграммы',scoreCards(result,insight)+scoreGraphs(result,insight)+atlasIpipReport(study)+scoreCoverage(result)+scoreHistory(result)],
+    ['metrics','Показатели и диаграммы',scoreCards(result,insight,interactive)+atlasIpipReport(study)+scoreCoverage(result)+scoreHistory(result)],
     ['interpretation','Интерпретация',prestigeConclusion(result,entry,interactive)+scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+contextStudyReport(study)+signatureEpisodeReport(study,catalogState().answers)+intimateMain(result)],
     ['sources','Научные источники','<div class="score-sources">'+scoringSources(study)+
       '<p>Авторские показатели описывают ответы в конкретных ситуациях. Сравнение с населением и клиническая оценка требуют отдельных методик.</p></div>']
@@ -2735,7 +2726,7 @@ function scoringScreen(result,interactive=true) {
     '<div class="renaissance-report-chapters"><div class="renaissance-report-opening"><p class="score-headline">'+escape(insight.main)+'</p><p class="score-summary">'+escape(insight.summary)+'</p></div>'+
     sections.map(([key,title,body])=>'<section class="atlas-report-section" id="atlas-'+key+'" tabindex="-1"><h3>'+title+'</h3>'+
       (body||'<p class="muted">Для этого раздела пока недостаточно ответов.</p>')+'</section>').join('')+
-    (interactive?relatedStudySuggestion(result)+'<details class="panel score-evidence"><summary>Почему получился такой вывод</summary>'+scoreEvidence(result)+'</details>':'')+'</div></div></article>';
+    (interactive?relatedStudySuggestion(result):'')+'</div></div></article>';
 }
 
 function scoreWireMetric(result,metric) {
@@ -3063,7 +3054,7 @@ function scorePortrait(finished,print=false) {
     ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+
       escape(insight.main)+'</strong></p><p>'+escape(insight.summary)+'</p></section>').join('')+'</div></section>'+
     (print?"":prestigePortraitTimeline(finished))+interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel" id="atlas-portrait-'+result.study.id+'" tabindex="-1"'+(print||i===0?' open':'')+'><summary><strong>'+
-      escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+scoreGraphs(result,insight)+scoreReportText(result,insight)+contextStudyReport(result.study)+(print?interpretationDepth(result,insight):'')+
+      escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+scoreReportText(result,insight)+contextStudyReport(result.study)+(print?interpretationDepth(result,insight):'')+
       (print?'':'<details><summary>Частные наблюдения</summary>'+portraitHighlights(result.study)+'</details>'+
       btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare'))+'</details>').join('')+'</div>';
 }
@@ -3760,7 +3751,7 @@ function catalogComplete(study,entry) {
   entry.publicationVersion=crypto.randomUUID?.()??null;
   entry.methodVersion='signature-1';
   entry.publicationDate=entry.date;
-  entry.publicationPending=!study.private&&!signatureStudyIds.has(study.id);
+  entry.publicationPending=ordinaryShareSupported(study);
   closePublicationStatus=null;
   catalogCelebration={study:study.id,owner:profile.id};
   persist();
@@ -3968,7 +3959,7 @@ function catalogReport(study) {
         btn('Добавить углублённые вопросы','catalog-mode:deep'):'')+
       (context?btn('Дальше по общему маршруту: '+context.title,'catalog-next:'+context.id,'primary'):'')+
       btn('Мой внутренний мир','go:world','bare')+'</div></section>'+
-    (sections.length?'<details class="panel score-evidence"><summary>Исходные ответы и дополнительные наблюдения</summary>'+
+    (sections.length?'<details class="panel score-evidence"><summary>Как сформирован результат</summary>'+scoreEvidence(result)+scoreResponseDistribution(result)+
       analysisPanels(results,false)+renderResearchSections(sections)+'</details>':'');
 }
 function catalogChart(study) {
@@ -4044,7 +4035,7 @@ function catalogView() {
       '<button class="btn primary">Дальше</button>'+btn('Пропустить','catalog-skip','bare')+
       (catalogAnswered(q)?btn('Оставить сохранённый ответ','catalog-reuse','bare'):'')+
       (plan[0].id!==q.id?btn('Предыдущий вопрос','catalog-back','bare'):'')+btn('Посмотреть отчёт','catalog-report','bare')+
-      '</div></form>'+(closeAvailable()&&!study.private&&!signatureStudyIds.has(study.id)&&online.friends.some(friend=>friend.accepted)?
+      '</div></form>'+(closeAvailable()&&ordinaryShareSupported(study)&&online.friends.some(friend=>friend.accepted)?
         '<p class="muted small">После завершения действуют твои настройки публикации.</p>'+btn('Изменить доступ до завершения','close-before','bare'):'')+'</section></div>';
   }
   return intro+'<section class="panel"><h2>Что можно узнать</h2><p>'+escape(study.learn)+'</p><p>'+catalogTime(study)+'</p>'+
@@ -4701,15 +4692,6 @@ async function onlineFinishLogin(session,{restoring=false,remember=true}={}) {
   clearAccountScreen();
   online.session=session;online.version=null;savedCloudAt=null;pendingMfa=null;
   try {
-    if(online.config.restrictedResearch){
-      try {online.config.researchEnabled=await cloudRpc('research_available')===true;}
-      catch(error) {
-        if(error.status===404){
-          try {online.config.researchEnabled=await cloudRpc('research_pilot_ready')===true;}
-          catch {online.config.researchEnabled=false;}
-        }else online.config.researchEnabled=false;
-      }
-    }
     await onlineRefresh();
     await discoverSessionSecurity();
     if(!online.member){
@@ -4968,8 +4950,47 @@ function clearAccountPlaintext(){
 function cloudRpc(name, body={}) {
   return cloudRequest('/rest/v1/rpc/'+name,{method:'POST',body});
 }
+const researchAccessMessages={
+  expired:'Срок допуска к облачному пилоту закончился. Локальные исследования доступны.',
+  denied:'Для этого аккаунта нет действующего облачного разрешения. Локальные исследования доступны.',
+  network:'Не удалось проверить доступ к облаку. Проверь соединение и обнови список. Локальные исследования доступны.'
+};
+async function refreshResearchAccess(){
+  const session=online.session;
+  const config=online.config;
+  if(!session||!config?.restrictedResearch)return config?.researchEnabled===true;
+  let state,extendedOrdinary=false;
+  try {
+    try{
+      const answer=await cloudRpc('research_access_status');
+      state=answer?.state;
+      extendedOrdinary=answer?.extendedOrdinary===true;
+    }
+    catch(error){
+      if(error.status!==404)throw error;
+      let allowed;
+      try{allowed=await cloudRpc('research_available');}
+      catch(legacy){if(legacy.status!==404)throw legacy;allowed=await cloudRpc('research_pilot_ready');}
+      state=allowed===true?'allowed':'denied';
+    }
+    if(!['allowed','expired','denied'].includes(state))state='network';
+  }catch(error){
+    if(!sameAccountSession(online.session,session))return false;
+    state=error.status===403?'denied':'network';
+  }
+  if(config!==online.config||!sameAccountSession(online.session,session))return false;
+  config.researchAccess=state;
+  config.extendedOrdinary=state==='allowed'&&extendedOrdinary;
+  config.researchEnabled=state==='allowed';
+  return config.researchEnabled;
+}
+function researchAccessMessage(){
+  return researchAccessMessages[online.config?.researchAccess]??'Облачное хранение исследований отключено. Аккаунт и дружба не передают ответы.';
+}
 async function onlineRefresh() {
   const session=online.session;
+  await refreshResearchAccess();
+  if(!sameAccountSession(online.session,session))return;
   const [members,friends,reports,rounds]=await Promise.all([
     cloudRequest('/rest/v1/member_profiles?select=user_id,display_name,friend_code'),
     cloudRpc('list_friends'),
@@ -5090,6 +5111,7 @@ function pairOverviews() {
 }
 const closeNetwork={friend:null,study:null,tab:'result',feed:[],packets:[],loading:false,error:'',sequence:0};
 const profileUuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const ordinaryShareSupported=study=>!study.private&&(!signatureStudyIds.has(study.id)||online.config?.extendedOrdinary===true);
 const closeAvailable=()=>Boolean(online.session&&online.member&&online.config?.researchEnabled&&!safetyBlock);
 const closePerson=id=>online.friends.find(friend=>friend.accepted&&friend.friend_id===id);
 const closeEntries=id=>closeNetwork.feed.filter(entry=>entry.friend===id);
@@ -5101,12 +5123,13 @@ function closeCards() {
   const members=online.friends.filter(friend=>friend.accepted);
   return '<div class="grid">'+members.map(friend=>{
     const incoming=closeIncoming(friend.friend_id);
+    const outgoing=closeEntries(friend.friend_id).filter(item=>item.owner===accountIdentity()).length;
     const mutual=incoming.filter(item=>closeEntries(friend.friend_id).some(other=>other.owner!==friend.friend_id&&other.study===item.study));
     return '<article class="card close-person"><div class="avatar" aria-hidden="true">'+escape(friend.display_name.slice(0,1).toLocaleUpperCase('ru'))+
-      '</div><div><h2>'+escape(friend.display_name)+'</h2><p class="muted">Доступно: '+incoming.length+' · Общих: '+mutual.length+'</p>'+
+      '</div><div><h2>'+escape(friend.display_name)+'</h2><p class="muted">Доступно: '+incoming.length+' · Общих: '+mutual.length+(closeAvailable()?' · Виден твой результат: '+outgoing:'')+'</p>'+
       (incoming.length?'<p>'+escape(catalogById[incoming[0].study].title)+' · '+escape(dateTimeLabel(incoming[0].published_at))+'</p>':'<p>Пока нет доступных исследований.</p>')+
       '<div class="actions">'+btn('Открыть профиль','close-person:'+friend.friend_id,'primary')+
-      (closeAvailable()?btn('Поделиться всем','close-share-all:'+friend.friend_id,'bare')+btn('Настроить доступ','close-access:'+friend.friend_id):'')+'</div></div></article>';
+      (closeAvailable()?btn('Доступ к моим результатам','close-access:'+friend.friend_id):'')+'</div></div></article>';
   }).join('')+'</div>';
 }
 function closeFeed() {
@@ -5169,7 +5192,7 @@ function closeNetworkView() {
   if(!online.session)return intro+btn('Войти в аккаунт','go:account','primary');
   if(!closeAvailable()){
     const person=closePerson(closeNetwork.friend);
-    const unavailable=notice('<p>Доступ к публикациям сейчас выключен.</p>');
+    const unavailable=notice('<p>'+escape(researchAccessMessage())+'</p>')+btn('Проверить доступ','close-refresh','bare');
     return person?btn('Все близкие люди','close-list','bare')+heading(escape(person.display_name),'Внутренний мир')+unavailable:
       intro+closeCards()+unavailable+btn('Добавить близкого по коду','go:account');
   }
@@ -5196,15 +5219,28 @@ function closeNetworkView() {
 }
 
 async function refreshCloseNetwork(showLoading=true) {
-  if(route!=='close-people'||!closeAvailable())return;
+  if(route!=='close-people'||!online.member||!online.session||safetyBlock)return;
   const sequence=++closeNetwork.sequence;
   const actor=online.member.user_id;
+  const previouslyAvailable=closeAvailable();
+  const previousStatus=online.config?.researchAccess;
   if(showLoading){
     Object.assign(closeNetwork,{loading:true,error:'',feed:[],packets:[]});
     render();
   }
   const same=()=>sequence===closeNetwork.sequence&&route==='close-people'&&online.member?.user_id===actor;
   try {
+    await refreshResearchAccess();
+    if(!same())return;
+    if(!closeAvailable()){
+      const friends=await cloudRpc('list_friends');
+      if(!same())return;
+      const changed=showLoading||previouslyAvailable||previousStatus!==online.config?.researchAccess||JSON.stringify(online.friends)!==JSON.stringify(friends);
+      online.friends=friends;
+      Object.assign(closeNetwork,{loading:false,error:'',feed:[],packets:[]});
+      if(changed)render();
+      return;
+    }
     const [feed,friends]=await Promise.all([cloudRpc('close_profile_feed'),cloudRpc('list_friends')]);
     if(!same())return;
     online.friends=friends;
@@ -5212,7 +5248,7 @@ async function refreshCloseNetwork(showLoading=true) {
     const {friend,study}=closeNetwork;
     const packets=friend&&study&&closePerson(friend)?await cloudRpc('read_close_study',{p_friend:friend,p_study:study}):[];
     if(!same())return;
-    const changed=showLoading||JSON.stringify(clean)!==JSON.stringify(closeNetwork.feed)||JSON.stringify(packets)!==JSON.stringify(closeNetwork.packets);
+    const changed=showLoading||!previouslyAvailable||JSON.stringify(clean)!==JSON.stringify(closeNetwork.feed)||JSON.stringify(packets)!==JSON.stringify(closeNetwork.packets);
     Object.assign(closeNetwork,{loading:false,error:'',feed:clean,packets});
     if(changed)render();
   } catch(error) {
@@ -5237,17 +5273,17 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 function closeSnapshot(study,entry) {
-  if(signatureStudyIds.has(study.id)||!profileUuid.test(profile.id)||!entry.completed||entry.updated||!catalogReady(study))return null;
+  if(!ordinaryShareSupported(study)||!profileUuid.test(profile.id)||!entry.completed||entry.updated||!catalogReady(study))return null;
   const plan=catalogPlan(study,entry.completed,true).filter(catalogAnswered);
   if(!plan.length)return null;
   const result=personalScoring(study,entry.completed);
   const interpretation=scoreInsight(result);
-  const detail=study.private?intimateDataset(study):null;
-  if(!interpretation.scored.length&&!detail&&!result.distributions.length)return null;
+  if(!interpretation.scored.length&&!result.distributions.length)return null;
+  const narrative=prestigeFindings(result,plan,catalogLabel).findings;
   const sections=[
     {title:'Главная характеристика',note:interpretation.main,kind:'profile-headline',rows:[]},
     {title:'Краткая интерпретация',note:interpretation.summary,kind:'profile-summary',rows:[]},
-    {title:'Что это может означать в жизни',note:[...scoreLife(result,interpretation),...(detail?intimateInterpretation(detail):[])].map(([label,text])=>label+' · '+text).join('\n\n'),kind:'profile-life',rows:[]},
+    {title:'Что это может означать в жизни',note:narrative.map(({heading,text})=>heading+' · '+text).join('\n\n'),kind:'profile-life',rows:[]},
     ...scoreSections(result).filter(section=>['score-metric','score-donut'].includes(section.kind)).map(section=>({...section,rows:[]}))
   ];
   const answers=plan.map(q=>[q.prompt,catalogSkipped(q)?'Пропущено':catalogLabel(q)||'Без ответа']);
@@ -5328,7 +5364,7 @@ async function closeAccessSubmit(form){
   catch(error){form.querySelector('[role=alert]').textContent=error.message;}
   finally {button.disabled=false;delete form.dataset.busy;}
 }
-async function closeAccess(friendId,inline=false,shareAll=false) {
+async function closeAccess(friendId,inline=false) {
   const person=closePerson(friendId);
   if(!person||!closeAvailable())return;
   const actor=accountIdentity();
@@ -5346,7 +5382,7 @@ async function closeAccess(friendId,inline=false,shareAll=false) {
   const levels=projection?['summary','charts','detail','results','answers']:['results','answers'];
   const labels={summary:'Только общий вывод',charts:'Вывод и диаграммы',detail:'Вывод и подробный разбор',
     results:'Полный результат без моих ответов',answers:'Полный результат и мои ответы'};
-  const fields=catalogStudies.filter(study=>!signatureStudyIds.has(study.id)).map(study=>{
+  const fields=catalogStudies.filter(ordinaryShareSupported).map(study=>{
     const mode=same?existing[study.id]??'':'';
     const blocked=study.private;
     return '<label class="field">'+escape(study.title)+(study.private?' · вручную, с отдельным согласием':'')+
@@ -5360,31 +5396,36 @@ async function closeAccess(friendId,inline=false,shareAll=false) {
     '<li>'+escape(catalogById[item.study].title)+' · '+escape(labels[existing[item.study]]??'')+
       (projection?btn('Посмотреть опубликованный результат','close-preview:'+friendId+'|'+item.study,'bare'):'')+'</li>').join('');
   const title='Что '+person.display_name+' может видеть обо мне';
-  const allOrdinary=same&&catalogStudies.filter(study=>!study.private&&!signatureStudyIds.has(study.id)).every(study=>existing[study.id]);
-  const markup='<p>Результаты четырёх исследований Signature пока доступны в личном профиле и в файлах. '+
-    'Интимные результаты скрыты по умолчанию. Открытие всех обычных исследований не включает ответы, будущие публикации или материалы 18+ автоматически. Скачанные копии остаются у получателя.</p>'+
-    (!same&&grant.profile_key?'<p><strong>Выбран другой личный профиль. Сохранение заменит доступ и снимет его с прежних публикаций.</strong></p>':'')+
-    (shareAll?'<label class="option"><input type="checkbox" role="switch" name="share-all"'+(allOrdinary?' checked':'')+
-      '> Поделиться всеми обычными результатами</label><p class="muted small">Этот переключатель меняет выбранный режим. Нажми «Сохранить доступ», чтобы применить его.</p>':'')+
-    '<label class="field">Быстро изменить доступ<select name="preset"><option value="selected">Выбрать направления ниже</option>'+
-    '<option value="results">Открыть всё обычное для этого человека</option><option value="answers">Открыть всё обычное и показать мои ответы</option>'+
-    '<option value="closed">Скрыть всё от этого человека</option></select></label>'+
+  const allOrdinary=same&&catalogStudies.filter(study=>ordinaryShareSupported(study)).every(study=>existing[study.id]);
+  const accessMode=!same||!Object.keys(existing).length?'closed':
+    allOrdinary&&Object.values(existing).every(level=>level==='results')?'results':'selected';
+  const markup='<p>Доступ действует только для этого человека. Материалы 18+ открываются отдельно. Ранее скачанные копии останутся у получателя.</p>'+
+    (!same&&grant.profile_key?'<p><strong>Сохранение заменит доступ к прежнему профилю.</strong></p>':'')+
+    '<fieldset class="access-presets"><legend>Доступ к обычным исследованиям</legend>'+
+    [['closed','Ничего'],['selected','Выборочно'],['results','Всё']].map(([value,label])=>
+      '<label class="option"><input type="radio" name="preset" value="'+value+'"'+(accessMode===value?' checked':'')+'> '+label+'</label>').join('')+
+    '</fieldset><label class="option" data-access-confirm><input type="checkbox" name="confirm-all"> Подтверждаю открытие всех доступных обычных результатов. Исходные ответы останутся закрыты.</label>'+
+    '<label class="option" data-access-confirm data-confirm-future><input type="checkbox" name="confirm-future"> Подтверждаю открытие будущих обычных результатов в режиме «Всё».</label>'+
+    '<p class="muted small">'+(online.config?.extendedOrdinary?'':'Четыре исследования Signature доступны в личном профиле и файлах до обновления сервера. ')+
+    'Будущие результаты открываются только при отдельном выборе ниже.</p>'+
     '<label class="option"><input type="checkbox" name="publish-new"'+(same&&grant.publish_new?' checked':'')+'> Автоматически делиться новыми результатами</label>'+
     (projection?'<label class="option"><input type="checkbox" name="show-joint"'+(same&&grant.show_joint?' checked':'')+'> Разрешить совместные отчёты, если друг согласен и открыты сопоставимые материалы</label>':'')+
     '<label class="option"><input type="checkbox" name="publish-updates"'+(same&&grant.publish_updates?' checked':'')+'> Автоматически заменять результат при повторном прохождении</label>'+
     (profile?'<label class="option"><input type="checkbox" name="publish-existing"> Открыть уже завершённые обычные исследования по этим разрешениям</label>':'')+
-    '<details class="panel"><summary>Разрешения по направлениям</summary>'+fields+'</details>'+
+    '<details class="panel" data-access-directions><summary>Разрешения по направлениям</summary>'+fields+'</details>'+
     '<details class="panel"><summary>Что этот человек видит сейчас</summary>'+
     (preview?'<ul>'+preview+'</ul>':'<p>Пока публикаций нет.</p>')+'</details>'+
     (inline?'<p role="alert"></p><button class="btn primary" type="submit">Сохранить доступ</button>':modalActions('Сохранить доступ'));
   const submit=async form=>{
       if(accountIdentity()!==actor)throw new Error('Войди в нужный аккаунт и снова открой разрешения.');
       const preset=form.get('preset');
+      if(preset==='results'&&!form.has('confirm-all'))throw new Error('Подтверди открытие всех обычных результатов.');
+      if(preset==='results'&&form.has('publish-new')&&!form.has('confirm-future'))throw new Error('Отдельно подтверди открытие будущих результатов.');
       const p_materials={};
       for(const study of catalogStudies){
         if(preset==='closed')break;
-        if(signatureStudyIds.has(study.id))continue;
-        const mode=study.private||preset==='selected'?form.get('permission-'+study.id):preset;
+        if(!ordinaryShareSupported(study))continue;
+        const mode=preset==='selected'?form.get('permission-'+study.id):preset;
         if(levels.includes(mode))p_materials[study.id]=mode;
       }
       await cloudRpc(projection?'set_profile_access_v2':'set_profile_access',{p_friend:friendId,p_profile:owner,p_revision:grant.revision,p_materials,
@@ -5414,7 +5455,7 @@ async function closeAccess(friendId,inline=false,shareAll=false) {
   if(inline){
     closeAccessState={title,markup,submit,actor};
     go('close-access-page');
-  }else openModal(shareAll?'Поделиться всем с '+person.display_name:title,markup,submit);
+  }else openModal(title,markup,submit);
 }
 async function closePublishManual(friendId) {
   const person=closePerson(friendId);
@@ -5424,13 +5465,12 @@ async function closePublishManual(friendId) {
   const options=catalogStudies.filter(study=>grant.materials[study.id]&&catalogEntry(study).completed&&
     canDisplayStudy(study)&&!study.private);
   openModal('Открыть сохранённое исследование',options.length?
-    '<p>Доступ получит '+escape(person.display_name)+'. Передача интимного исследования требует отдельной отметки.</p>'+
+    '<p>Обновление получит '+escape(person.display_name)+'. Действующие разрешения на разделы и ответы сохранятся.</p>'+
     '<label class="field">Исследование<select name="study">'+options.map(study=>'<option value="'+study.id+'">'+escape(study.title)+'</option>').join('')+'</select></label>'+
-    '<label class="option"><input type="checkbox" name="intimate"> Я разрешаю этому получателю увидеть выбранное интимное исследование</label>'+
     modalActions('Открыть исследование'):'<p>Нет готовых результатов, на которые у этого человека настроено разрешение.</p>'+modalActions('Закрыть'),async form=>{
       if(!options.length){dialog.close();return;}
       const study=options.find(item=>item.id===form.get('study'));
-      if(!study||study.private&&!form.has('intimate'))throw new Error('Подтверди отдельное согласие для этого исследования.');
+      if(!study||study.private)throw new Error('Выбери обычное исследование.');
       const snapshot=closeSnapshot(study,catalogEntry(study));
       if(!snapshot)throw new Error('Сначала заверши прохождение или закончи проверку обновлённых ответов.');
       const delivered=await closePublish(snapshot,friendId,grant.materials[study.id]==='answers',study.private);
@@ -5441,7 +5481,7 @@ async function closePublishManual(friendId) {
 function closeNetworkAction(action,value) {
   const handle=fn=>fn.catch(error=>say(error.status===409?'Разрешения изменились. Открой настройки ещё раз.':error.message));
   if(action==='close-group'){openGroupComparison();return;}
-  if(action==='close-share-all'){handle(closeAccess(value,false,true));return;}
+  if(action==='close-share-all'){handle(closeAccess(value));return;}
   if(action==='close-access'||action==='close-access-page'){handle(closeAccess(value,action==='close-access-page'));return;}
   if(action==='close-publish'){handle(closePublishManual(value));return;}
   if(action==='close-preview'){
@@ -5471,7 +5511,7 @@ function closeNetworkAction(action,value) {
     closeNetwork.study=['close-study','close-feed-study'].includes(action)&&Object.hasOwn(catalogById,value)?value:null;
     closeNetwork.tab='result';
   }
-  if(closeAvailable())refreshCloseNetwork();else render();
+  if(online.session&&online.member)refreshCloseNetwork();else render();
 }
 
 function avatarKey(){
@@ -5557,7 +5597,7 @@ function accountView() {
       (friend.accepted&&agreementPortalAvailable()?btn('Договорённости','cloud-agreements:'+friend.friend_id,'bare'):'')+
       btn(friend.accepted?'Удалить друга':'Удалить запрос','cloud-remove:'+friend.friend_id,'bare')+'</span></li>').join('')+'</ul>':'')+
     btn('Обновить список','cloud-refresh','bare')+'</section>';
-  if(!online.config.researchEnabled) return intro+settings+avatarControls+authControls+friends+notice('<p>Облачное хранение исследований отключено. Аккаунт и дружба не передают ответы.</p>');
+  if(!online.config.researchEnabled) return intro+settings+avatarControls+authControls+friends+notice('<p>'+escape(researchAccessMessage())+'</p>')+btn('Проверить облачный доступ','cloud-refresh','bare');
   const sync='<details class="panel"><summary>Копии и история сохранения</summary><p>На другом телефоне войди в тот же аккаунт и открой копию тем же отдельным паролем. '+
     'После открытия копии изменения обычных исследований сохраняются автоматически, пока копия открыта. На новом устройстве её нужно открыть своим паролем. Интимные исследования остаются на устройстве без отдельного согласия.</p>'+
     (resumeCloudStudy&&profile?btn('Продолжить с сохранённого вопроса','catalog-open:'+resumeCloudStudy,'primary'):'')+'<div class="actions">'+
@@ -6941,13 +6981,11 @@ app.addEventListener('submit',event=>{
 });
 document.addEventListener('change',event=>{
   if(event.target.id==='account-avatar-file')setLocalAvatar(event.target.files[0]).catch(error=>say(error.message));
-  if(event.target.name==='share-all'&&event.target.form?.elements.preset){
-    event.target.form.elements.preset.value=event.target.checked?'results':'closed';
-  }
-  if(event.target.name==='preset'&&event.target.form?.elements['share-all']){
-    const toggle=event.target.form.elements['share-all'];
-    toggle.checked=['results','answers'].includes(event.target.value);
-    toggle.indeterminate=event.target.value==='selected';
+  if(event.target.name==='preset'&&event.target.form?.elements['confirm-all']){
+    event.target.form.elements['confirm-all'].checked=false;
+    event.target.form.elements['confirm-future'].checked=false;
+    const details=event.target.form.querySelector('[data-access-directions]');
+    if(details&&event.target.value==='selected')details.open=true;
   }
   if(event.target.hasAttribute('data-history-run'))updateArchivedComparison(event.target.closest('details'));
   if(event.target.id==='atlas-completion'){
@@ -7057,6 +7095,7 @@ document.addEventListener('click',event=>{
   if(action==='save-open'){dialog.close();useProfile(0,'home');return;}
   if(action==='save-conflict'){dialog.close();onlineSync('load',true);return;}
   if(action==='google-sign-in'){startGoogleAuth(button);return;}
+  if(action==='finding-jump'){document.getElementById('finding-'+value)?.focus();return;}
   if(action==='atlas-jump'){
     const chapter=document.getElementById('atlas-'+value);
     if(chapter instanceof HTMLDetailsElement)chapter.open=true;

@@ -69,8 +69,8 @@ function saveDetails(){
     }else useProfile(0,'resume');
     return;
   }
-  const cloud=state.privateStudy?'Ответы 18+ остаются на устройстве.':
-    !state.allowed?'Сохранение на других устройствах пока недоступно.':
+  const cloud=state.privateStudy?'Ответы 18+ хранятся отдельно. Облачную копию можно создать вручную в «Моих данных», если функция доступна.':
+    !state.allowed?escape(accountIdentity()?researchAccessMessage():'Сохранение на другом устройстве доступно после входа и проверки допуска.'):
     state.current?'Последние обычные ответы сохранены.':
     !navigator.onLine?'Нет подключения.':cloudSaveError?escape(syncStatus):automaticSync?'Изменения ещё сохраняются.':'Пока выключено.';
   const retry=Boolean(profile&&(diskEnabled||automaticSync));

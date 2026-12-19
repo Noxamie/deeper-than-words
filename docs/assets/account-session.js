@@ -157,6 +157,11 @@ async function checkReturnedAccount(){
   if(accountSessionChecking)return;
   if(accountSessionUnavailable){await recoverAccountSession();return;}
   if(accountSessionRemembered&&!sameAccountSession(storedAccountSession(),online.session)){endAccountView();return;}
+  const previous=online.config?.researchAccess;
+  if(online.session&&route!=='close-people'){
+    await refreshResearchAccess();
+    if(previous!==online.config?.researchAccess&&['account','my-data'].includes(route)&&!dialog.open)render();
+  }
   if(!online.session?.refresh_token||!online.security)return;
   try {await cloudRpc('list_my_app_sessions');}
   catch { /* Offline access keeps local protections. The request handles a server revocation. */ }

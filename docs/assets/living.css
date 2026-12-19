@@ -45,3 +45,9 @@
   .living-question-tools .btn{min-height:44px}
 }
 .living-scale-endpoints{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.access-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;padding:.65rem;margin-block:1rem}
+.access-presets .option{align-items:center;margin:0;padding:.65rem;overflow-wrap:anywhere;min-height:44px}
+@media(max-width:440px){.access-presets{grid-template-columns:1fr}}
+form:not(:has([name="preset"][value="results"]:checked)) [data-access-confirm],
+form:not(:has([name="publish-new"]:checked)) [data-confirm-future]{display:none}
