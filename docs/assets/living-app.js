@@ -1628,7 +1628,10 @@ function intimateCloudPanel(){
   if(!accountIdentity()||!cfg?.researchEnabled||(!cfg?.intimateBackup&&!cfg?.intimateSharing))return '';
   return '<section class="panel"><h2>Личные данные 18+</h2><p>Для резервной копии и выбранных материалов используются отдельные пароли. Храни пароль передачи отдельно от пароля копии.</p>'+
     (cfg.intimateBackup?btn('Сохранить отдельную копию 18+','intimate-cloud-save')+btn('Версии копий 18+','intimate-cloud-history'):'')+
-    (cfg.intimateSharing?btn('Передать выбранные разделы','intimate-cloud-share')+btn('Переданные материалы 18+','intimate-cloud-messages'):'')+
+    (cfg.intimateSharing?
+      (partnerSharingAvailable()?btn('Поделиться с партнёром','partner-compose-all')+btn('Материалы у близких','go:close-people','bare'):
+        btn('Передать выбранные разделы','intimate-cloud-share'))+
+      btn(partnerSharingAvailable()?'Прежние передачи 18+':'Переданные материалы 18+','intimate-cloud-messages'):'')+
     btn('Удалить все облачные версии 18+','intimate-cloud-erase','bare')+'</section>';
 }
 async function intimateCloudAction(action,value){
@@ -3957,6 +3960,7 @@ function catalogReport(study) {
     '<section class="panel"><div class="actions">'+
       (sections.length?btn('Скачать карточку результата','catalog-result-card')+
         btn('Скачать или выбрать материалы для друга','catalog-export'):'')+
+      (study.private&&entry.completed&&!entry.updated&&partnerSharingAvailable()?btn('Поделиться с партнёром 18+','partner-compose-study:'+study.id):'')+
       (study.private&&intimateDataset(study)?btn('Личные диаграммы PNG','catalog-intimate-chart:png')+
         btn('Личные диаграммы SVG','catalog-intimate-chart:svg'):'')+
       btn('Проверить и обновить ответы','catalog-review')+(entry.completed?btn('Пройти заново','catalog-repeat','bare'):'')+
@@ -4949,6 +4953,7 @@ async function cloudRequest(path,{method='GET',body,token}={}) {
   return payload;
 }
 function accountNavigationReset(){
+  partnerClearRead();
   clearInterval(closeLoadingTimer);
   Object.assign(closeNetwork,{friend:null,study:null,tab:'result',feed:[],packets:[],loading:false,error:'',sequence:closeNetwork.sequence+1});
   catalogPendingCombined=false;catalogReview=false;
@@ -5178,7 +5183,8 @@ function closeNetworkView() {
   return btn('Все близкие люди','close-list','bare')+heading(escape(person.display_name),'Внутренний мир')+
     '<div class="actions">'+btn('Настроить мой доступ для этого человека','close-access-page:'+person.friend_id)+
     (profile?btn('Открыть ранее завершённое исследование','close-publish:'+person.friend_id,'bare'):'')+
-    (agreementPortalAvailable()?btn('Договорённости','cloud-agreements:'+person.friend_id):'')+'</div>'+
+    (agreementPortalAvailable()?btn('Договорённости','cloud-agreements:'+person.friend_id):'')+
+    (partnerSharingAvailable()?btn('Материалы 18+','partner-inbox:'+person.friend_id,'bare'):'')+'</div>'+
     '<section class="panel"><h2>Психологический портрет</h2><p>Здесь собраны опубликованные для тебя направления. Выводы и показатели доступны внутри каждого исследования.</p>'+
     (entries.length?'<div class="grid">'+entries.map(item=>{
       const mutual=closeEntries(person.friend_id).some(other=>other.owner!==person.friend_id&&other.study===item.study);
@@ -6316,6 +6322,7 @@ function navEntry(key) {
     (route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+title+'</span></button>';
 }
 function go(next, keepFocus=false) {
+  partnerClearRead();
   if(draftTimer)persist();
   if(next!=='library'&&route==='library'&&location.protocol!=='file:'){
     const url=new URL(location.href);url.searchParams.delete('library');history.pushState(null,'',url);
@@ -7055,6 +7062,7 @@ document.addEventListener('click',event=>{
     if(chapter instanceof HTMLDetailsElement)chapter.open=true;
     chapter?.focus();return;
   }
+  if(action.startsWith('partner-')){partnerAction(action,value??'').catch(error=>say(error.message));return;}
   if(action.startsWith('intimate-cloud-')){intimateCloudAction(action,value).catch(error=>say(error.message));return;}
   if(action.startsWith('close-')){closeNetworkAction(action,value);return;}
   if(action==='catalog-open'){renaissanceOpenStudy(value,button);return;}
