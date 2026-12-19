@@ -2609,7 +2609,7 @@ function scoringSources(study) {
 function scoreCards(result,insight,interactive) {
   if(!result.metrics.length)return '';
   return '<section aria-label="Основные шкалы"><h3>Основные шкалы</h3><div class="score-rings">'+
-    insight.scored.map(metric=>scoreRing(metric,scoreReading(metric),interactive)).join('')+
+    insight.scored.map(metric=>scoreRing(metric,narrativeMetricNote(result.study,metric),interactive)).join('')+
     result.metrics.filter(metric=>!metric.stats).map(metric=>'<div class="score-figure"><strong>'+escape(scoreLabel(metric))+
       '</strong><p class="muted">Пока мало ответов</p></div>').join('')+'</div></section>';
 }
@@ -2711,7 +2711,7 @@ function scoringScreen(result,interactive=true) {
   const lead=insight.scored[0];
   const sections=[
     ['metrics','Показатели и диаграммы',scoreCards(result,insight,interactive)+atlasIpipReport(study)+scoreCoverage(result)+scoreHistory(result)],
-    ['interpretation','Интерпретация',prestigeConclusion(result,entry,interactive)+scoreReportText(result,insight)+reportConversation(result,insight)+interpretationDepth(result,insight)+contextStudyReport(study)+signatureEpisodeReport(study,catalogState().answers)+intimateMain(result)],
+    ['interpretation','Интерпретация',prestigeConclusion(result)+reportConversation(result,insight)+intimateMain(result)],
     ['sources','Научные источники','<div class="score-sources">'+scoringSources(study)+
       '<p>Авторские показатели описывают ответы в конкретных ситуациях. Сравнение с населением и клиническая оценка требуют отдельных методик.</p></div>']
   ];
@@ -2777,14 +2777,15 @@ function scoreSections(result,parts) {
   add('outline',{title:'Краткое резюме',note:insight.summary});
   for(const metric of insight.scored) {
     add('metric-'+metric.id,{title:metric.label,kind:'score-metric',score:scoreWireMetric(result,metric),
-      note:scoreSentence(scoreReading(metric))});
+      note:parts?narrativeMetricNote(study,metric):scoreSentence(scoreReading(metric))});
   }
   for(const group of result.distributions) {
     if(!parts&&group.title==='Выборы в жизненных ситуациях')continue;
     add('chart-'+group.id,{title:group.title,kind:'score-donut',chart:validScoreGroup(group),
       rows:group.items.map(([label,count])=>[label,String(count)]),note:'Единица подсчёта — '+group.unit+'.'});
   }
-  add('conclusion',{title:'Подробный личный вывод',note:scoreLife(result,insight).map(([title,text])=>title+' · '+text).join('\n\n')});
+  if(!parts||parts.has('conclusion'))add('conclusion',{title:'Подробный личный вывод',note:parts?narrativeForResult(result).findings.map(({text})=>text).join('\n\n'):
+    scoreLife(result,insight).map(([title,text])=>title+' · '+text).join('\n\n')});
   add('resources',{title:'Опоры, условия и рекомендации',note:[study.resource,study.alternative,insight.next,study.discuss].join(' ')});
   add('sources',{title:'Научные источники',kind:'score-bibliography',note:'Публикации помогают понять тему. Показатели этого приложения авторские.',
     rows:[catalogSources[study.source],catalogExtraSources[study.id]].filter(Boolean).map(([title,doi])=>[title,'https://doi.org/'+doi])});
@@ -2991,7 +2992,18 @@ function pairFindings(rows,axes) {
       differences.push([axis.label,'Твой результат — '+scoreValue(axis.first)+', у друга — '+scoreValue(axis.second)+'. '+spec[5]+' '+spec[6]]);
     }
   }
-  const sections=[['Совпадающие предпочтения и потребности',similarities],['Различия и как поддержать друг друга',differences]].filter(([,items])=>items.length);
+  const contexts=new Map();
+  for(const axis of axes){
+    const sameBand=axis.first.stats.level===axis.second.stats.level;
+    const topic=narrativeProfiles[axis.study];
+    if(!topic||contexts.has(axis.study)||axis.first.id!==topic[0])continue;
+    const comparison=sameBand?
+      'В открытых результатах основная шкала попадает в одну область диапазона у обоих. Сверьте, в каких условиях каждый замечает эту сторону своего опыта.':
+      'На основной открытой шкале ваши ответы попадают в разные области диапазона. Попробуйте обсудить условия, в которых каждому доступен удобный для него способ действовать.';
+    contexts.set(axis.study,[catalogById[axis.study].title,comparison+' '+topic[4]]);
+  }
+  const sections=[['Совпадающие предпочтения и потребности',similarities],['Различия и как поддержать друг друга',differences],
+    ['Темы для разговора по открытым показателям',[...contexts.values()]]].filter(([,items])=>items.length);
   return sections.length?sections:[['Вопрос для разговора',[['Подход в разных условиях',
     'Спросите, при каких условиях каждый выбрал этот ответ и чего в такой ситуации ждёт от другого человека.']]]];
 }
@@ -3054,7 +3066,7 @@ function scorePortrait(finished,print=false) {
     ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+
       escape(insight.main)+'</strong></p><p>'+escape(insight.summary)+'</p></section>').join('')+'</div></section>'+
     (print?"":prestigePortraitTimeline(finished))+interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel" id="atlas-portrait-'+result.study.id+'" tabindex="-1"'+(print||i===0?' open':'')+'><summary><strong>'+
-      escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+scoreReportText(result,insight)+contextStudyReport(result.study)+(print?interpretationDepth(result,insight):'')+
+      escape(result.study.title)+'</strong></summary>'+scoreCards(result,insight)+prestigeConclusion(result,narrativeForResult(result),false)+
       (print?'':'<details><summary>Частные наблюдения</summary>'+portraitHighlights(result.study)+'</details>'+
       btn('Открыть подробный отчёт','catalog-open:'+result.study.id,'bare'))+'</details>').join('')+'</div>';
 }
@@ -5279,11 +5291,11 @@ function closeSnapshot(study,entry) {
   const result=personalScoring(study,entry.completed);
   const interpretation=scoreInsight(result);
   if(!interpretation.scored.length&&!result.distributions.length)return null;
-  const narrative=prestigeFindings(result,plan,catalogLabel).findings;
+  const narrative=interpretation.scored.map(metric=>scoreSentence(scoreReading(metric)));
   const sections=[
     {title:'Главная характеристика',note:interpretation.main,kind:'profile-headline',rows:[]},
     {title:'Краткая интерпретация',note:interpretation.summary,kind:'profile-summary',rows:[]},
-    {title:'Что это может означать в жизни',note:narrative.map(({heading,text})=>heading+' · '+text).join('\n\n'),kind:'profile-life',rows:[]},
+    {title:'Что это может означать в жизни',note:narrative.join('\n\n'),kind:'profile-life',rows:[]},
     ...scoreSections(result).filter(section=>['score-metric','score-donut'].includes(section.kind)).map(section=>({...section,rows:[]}))
   ];
   const answers=plan.map(q=>[q.prompt,catalogSkipped(q)?'Пропущено':catalogLabel(q)||'Без ответа']);
@@ -7095,7 +7107,7 @@ document.addEventListener('click',event=>{
   if(action==='save-open'){dialog.close();useProfile(0,'home');return;}
   if(action==='save-conflict'){dialog.close();onlineSync('load',true);return;}
   if(action==='google-sign-in'){startGoogleAuth(button);return;}
-  if(action==='finding-jump'){document.getElementById('finding-'+value)?.focus();return;}
+  if(action==='finding-jump'){(document.getElementById('finding-'+value)??document.querySelector('.prestige-finding[tabindex]'))?.focus();return;}
   if(action==='atlas-jump'){
     const chapter=document.getElementById('atlas-'+value);
     if(chapter instanceof HTMLDetailsElement)chapter.open=true;
