@@ -28,14 +28,19 @@ async function loadGroupComparison(studyId,ids,actor){
   });
   return {names:['Мой результат',...ids.map(id=>closePerson(id).display_name)],axes:groupAxes(pairs)};
 }
-function groupValueSummary(values){
+function groupValueSummary(values,study){
   if(values.length<2)return 'Покажи хотя бы двух участников для сравнения.';
-  return new Set(values).size===1?'Значения выбранных участников совпали.':'Значения выбранных участников различаются.';
+  const reading=study&&sharedInterpretation(study,values);
+  if(reading)return reading;
+  return new Set(values.map(value=>value.stats?.average??value)).size===1?'Значения выбранных участников совпали.':'Значения выбранных участников различаются.';
 }
 function refreshGroupValueSummary(section){
   section.querySelectorAll('figure[data-group-figure]').forEach(figure=>{
-    const values=[...figure.querySelectorAll('[data-group-value]:not([hidden])')].map(row=>row.dataset.groupValue);
-    figure.querySelector('[data-group-summary]').textContent=groupValueSummary(values);
+    const values=[...figure.querySelectorAll('[data-group-value]:not([hidden])')].map(row=>({
+      id:figure.dataset.metric,type:figure.dataset.type,
+      stats:{average:Number(row.dataset.groupValue),count:Number(row.dataset.count),level:row.dataset.level}
+    }));
+    figure.querySelector('[data-group-summary]').textContent=groupValueSummary(values,figure.dataset.study);
   });
 }
 function groupComparisonMarkup({names,axes},interactive=true){
@@ -54,12 +59,12 @@ function groupComparisonMarkup({names,axes},interactive=true){
     '<details><summary>Показатели и участники</summary><div class="actions" aria-label="Отображаемые показатели">'+
     buttons(axes.map(axis=>axis.label),'data-group-axis')+'</div><div class="actions" aria-label="Отображаемые участники">'+
     buttons(names,'data-group-person')+'</div></details>':'')+
-    axes.map((axis,k)=>'<figure class="score-figure" data-group-figure="'+k+'"><figcaption><strong>'+escape(axis.label)+'</strong><p>'+
-      '<span data-group-summary>'+groupValueSummary(axis.metrics.map(metric=>metric.stats.average))+'</span>'+
+    axes.map((axis,k)=>'<figure class="score-figure" data-study="'+escape(axis.first.study)+'" data-type="'+escape(axis.first.type)+'" data-metric="'+escape(axis.first.id)+'" data-group-figure="'+k+'"><figcaption><strong>'+escape(axis.label)+'</strong><p>'+
+      '<span data-group-summary>'+escape(groupValueSummary(axis.metrics,axis.first.study))+'</span>'+
       ' Сопоставлены одинаковые пункты и контекст.</p></figcaption><ul class="score-bars">'+axis.metrics.map((metric,i)=>{
         const value=metric.stats.average;
         const width=((value-metric.min)/(metric.max-metric.min))*100;
-        return '<li data-group-row="'+i+'" data-group-value="'+value+'"><span>'+escape(names[i])+'</span><strong>'+escape(scoreValue(metric))+'</strong>'+
+        return '<li data-group-row="'+i+'" data-level="'+metric.stats.level+'" data-count="'+metric.stats.count+'" data-group-value="'+value+'"><span>'+escape(names[i])+'</span><strong>'+escape(scoreValue(metric))+'</strong>'+
           '<span class="research-track" aria-hidden="true"><i style="width:'+width+'%;background:'+chartTone(i)+'"></i></span></li>';
       }).join('')+'</ul>'+(interactive?btn('Увеличить диаграмму','chart-zoom','bare chart-zoom'):'')+'</figure>').join('')+heatmap+'</div>';
 }
@@ -130,3 +135,44 @@ function openGroupComparison(){
   document.addEventListener('visibilitychange',invalidate);
   dialog.addEventListener('close',()=>{clearInterval(timer);document.removeEventListener('visibilitychange',invalidate);},{once:true});
 }
+
+// Only validated, mutually shared metrics reach this function.
+function sharedInterpretation(study,metrics){
+  if(metrics.length<2||metrics.some(m=>m.stats.count<2||m.type==='tasks'))return '';
+  const first=metrics[0];
+  const levels=new Set(metrics.map(m=>m.stats.level));
+  const spec=scoringSpecs[study]?.find(row=>row[0]===first.id);
+  if(!spec)return '';
+  const low=scoreSentence(spec[3]),high=scoreSentence(spec[4]);
+  const prompt=narrativeProfiles[study][0]===first.id?sharedPrompts[study]:'';
+  let reading='';
+  if(levels.has('high')&&levels.has('low')){
+    reading='У вас различается опыт в этой области. У одних это выглядит так — '+low+' Другая часть группы описывает свой опыт иначе. '+high;
+    if(metrics.length===2)reading='Твои ответы. '+(first.stats.level==='high'?high:low)+' Ответы близкого человека. '+(first.stats.level==='high'?low:high);
+  }else if(levels.size===1&&levels.has('high'))reading='Вас объединяет похожий опыт. '+high;
+  else if(levels.size===1&&levels.has('low'))reading='У вас есть общее наблюдение. '+low;
+  else if(levels.has('mixed'))reading='У кого-то из вас ответы сильно меняются от ситуации к ситуации. Среднее может скрывать разницу между тем, что даётся легко и что требует усилий.';
+  else if(levels.size>1)reading='У части участников нет одного преобладающего ответа. У других заметнее следующая особенность. '+(levels.has('high')?high:low);
+  else reading='Ни у кого из вас здесь не преобладает крайняя оценка. Пока трудно судить, совпадают ли ваши предпочтения в конкретной ситуации.';
+  return [reading,prompt].filter(Boolean).join(' ');
+}
+const sharedPrompts={
+ childhood:'Когда вы вспоминаете детство, одному может хотеться отклика, другому — возможности просто закончить рассказ. Как дать понять, что сейчас нужно?',
+ self:'После ошибки важна разница между оценкой поступка и отношением к человеку. Какие слова помогают вам её услышать?',
+ attachment:'Что для каждого означает обещание вернуться к разговору — достаточно намерения или нужен конкретный срок?',
+ stress:'По каким признакам вы замечаете, что другому нужна передышка, если он ещё ничего не сказал?',
+ care:'Вам может быть по-разному удобно просить и принимать помощь. В какой момент предложение воспринимается как участие, а в какой — как давление?',
+ conflict:'Один может счесть паузу уходом от темы, другой — способом сохранить разговор. Как обозначить, когда вы продолжите?',
+ love:'Какой знак внимания каждый из вас легко замечает, а какой может пропустить?',
+ boundaries:'Можно ли у вас отказаться от предложения и при этом показать, что отношения важны?',
+ resources:'Когда силы на исходе, кому помогает совместное дело, а кому нужно время в тишине?',
+ jealousy:'Одна и та же задержка ответа может иметь разный эмоциональный вес. Какая договорённость даст ясность и сохранит каждому личное пространство?',
+ echo:'Как сообщить о сильной реакции, сохранив подробности воспоминания личными?',
+ unique:'Если встречу приходится отменить, что важнее сохранить — привычный формат, время вместе или сам знак внимания?',
+ personality:'Кому легче включиться в общую беседу сразу, а кому помогает сначала поговорить с кем-то одним?',
+ thinking:'Какие новые сведения каждый из вас сочтёт достаточными, чтобы вернуться к уже принятому решению?',
+ perfectionism:'Где проходит ваша граница между полезной правкой и лишней проверкой общей работы?',
+ 'emotion-awareness':'В какой момент удобно обсудить переживание — сразу при первых признаках или чуть позже?',
+ values:'Что каждый хотел бы сохранить, если два общих плана претендуют на одно время?',
+ approval:'Как предложить совет так, чтобы у другого осталось право решить иначе?'
+};

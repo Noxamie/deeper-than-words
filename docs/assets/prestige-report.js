@@ -113,7 +113,7 @@ const narrativeFacets={
  love:['говорить о нежности','уточнять, какого внимания тебе хочется'],
  boundaries:['сказать близкому «нет»','отказать, когда это может расстроить близкого'],
  resources:['замечать собственные чувства','учитывать, сколько сил осталось'],
- jealousy:['встречи с друзьями','новое знакомство','переписка','комментарии в ленте','внимание к другим','раздельное время','задержка ответа','чувство исключённости'],
+ jealousy:['отмена встречи ради друзей','новое знакомство','переписка','общение в ленте','внимание к другим','время порознь','молчание в ответ','ощущение, что ты остаёшься в стороне'],
  echo:['замечать разницу в обстоятельствах','различать поступки людей тогда и сейчас'],
  unique:['повторять общий ритуал','чувствовать особый смысл привычки для ваших отношений'],
  intimacy:['обсуждать подходящие прикосновения','говорить об изменениях своих предпочтений'],
@@ -161,7 +161,7 @@ const narrativeCombinations={
  jealousy:['thought','Сильная эмоциональная реакция не обязательно сопровождается длительным сравнением или ожиданием замены.','Мысли о сравнении могут занимать внимание даже в тех случаях, когда эмоциональный отклик ощущается слабее.'],
  intimacy:['tender','Готовность обсуждать комфорт оставляет возможность выбрать подходящий контакт, даже если нежность сейчас не на первом плане.','Потребность в нежности может оставаться выраженной, даже когда её трудно обсудить.'],
  personality:['organize','Быстро включаться в контакт и организовывать последовательную работу могут быть разные привычки.','Предварительный план может помогать в делах, даже когда в знакомство удобнее входить постепенно.'],
- thinking:['tasks','Готовность пересмотреть мнение стоит дополнить конкретной проверкой исходного объяснения.','Прямая проверка в задаче может удаваться, даже если отказаться от первой версии остаётся трудно.'],
+ thinking:['tasks','Ты описываешь готовность изменить мнение, хотя в самих задачах часто выбираешь косвенные признаки. Признать возможность ошибки тебе может быть легче, чем найти способ её проверить.','Прямая проверка в задаче может удаваться, даже если отказаться от первой версии остаётся трудно.'],
  perfectionism:['finish','Высокая планка может мешать поставить точку, если предел работы заранее не указан.','Умение завершать работу позволяет сохранять качество даже при гибкой планке.'],
  'emotion-awareness':['clarity','Ранний сигнал может дать время на паузу, даже пока чувство трудно назвать.','Разобраться в эмоции может быть легче уже после того, как первые сигналы прошли.'],
  values:['action','Ясность приоритета может опережать возможность найти для него время в расписании.','Небольшое действие может помочь понять собственный приоритет, даже когда его ещё трудно сформулировать.'],
@@ -179,7 +179,7 @@ function narrativeEvidence(result,plan,readAnswer) {
   const answers=new Map();
   for(const question of plan){
     const value=readAnswer(question);
-    if(value&&!/^(не знаю|не помню|не применимо|не хочу отвечать|не было|пропуск)([.\s]|$)/iu.test(value))answers.set(question.id,value);
+    if(value&&!/^(не знаю|не помню|не применимо|не хочу отвечать|пропуск)([.\s]|$)/iu.test(value))answers.set(question.id,value);
   }
   const metrics=result.metrics.filter(metric=>metric.stats&&metric.entries.some(item=>answers.has(item.id)));
   const spec=narrativeProfiles[result.study.id];
@@ -200,14 +200,20 @@ function narrativeContrast(study,metric){
   }).filter(item=>item.label).sort((a,b)=>a.entry.value-b.entry.value);
   const low=ordered[0],high=ordered.at(-1);
   if(!low||high.entry.value-low.entry.value<(metric.max-metric.min)*.25)return '';
-  if(study.id==='jealousy')return 'Сильнее тебя задевает ситуация «'+high.label+'», слабее — «'+low.label+'».';
+  if(study.id==='jealousy'){
+    const second=low.label==='время порознь'?'Время порознь ты переносишь заметно спокойнее.':'Меньше тебя задевает '+low.label+'.';
+    return 'Особенно тебя задевает '+high.label+'. '+second;
+  }
   if(study.id==='childhood')return 'В детстве тебе было легче '+high.label+', чем '+low.label+'.';
-  if(study.id==='unique')return 'Для тебя важнее '+high.label+', чем '+low.label+'.';
+  if(study.id==='unique')return high.label===labels[0]?'Тебе дорого возвращаться к знакомому занятию. При этом по одной традиции ты вряд ли станешь судить, насколько вы близки.':'Тебе важнее то, что традиция значит для вас двоих, чем точное повторение привычных действий.';
+  if(study.id==='personality'&&high.label===labels[2]&&low.label===labels[0])return 'Интерес к новым людям у тебя заметнее, чем желание провести с компанией ещё и свободный вечер.';
   if(['personality','perfectionism'].includes(study.id))return 'Тебе привычнее '+high.label+', чем '+low.label+'.';
   return 'Тебе легче '+high.label+', чем '+low.label+'.';
 }
 function narrativeMetricNote(study,metric){
   const [id,readings]=narrativeProfiles[study.id];
+  if(study.id==='jealousy'&&metric.id==='thought'&&metric.stats.level==='low')return 'Ты редко думаешь, что другой человек может занять твоё место.';
+  if(study.id==='jealousy'&&metric.id==='thought'&&metric.stats.level==='high')return 'Сравнивая себя с другими, ты часто опасаешься потерять своё место в жизни близкого.';
   const contrast=narrativeContrast(study,metric);
   const level=metric.stats.level;
   const reading=metric.id===id&&metric.entries.length>1&&level!=='mixed'?
@@ -228,7 +234,7 @@ function profilingScenes(study,answers){
   const text=match?.[2]??[first[choices[0]],second[choices[1]]].filter(Boolean).join(' ');
   return text?{heading:'Как ты действуешь в разных ситуациях',text,questions:ids.filter((id,index)=>choices[index]>=0)}:null;
 }
-function profilingEpisodes(study,plan,answers){
+function profilingEpisodes(study,plan,answers,context){
   const bank=signatureEpisodes[study.id];
   if(!bank)return [];
   const episodes=plan.filter(question=>question.id.endsWith('-frequency')&&
@@ -243,10 +249,19 @@ function profilingEpisodes(study,plan,answers){
   for(const {choice,index,rows} of actions){
     const questions=rows.flatMap(row=>[row.prefix+'frequency',row.prefix+'action']);
     let text=profilingActions[study.id][index];
+    if(index===0&&context?.values.every(value=>value<=1)&&firstActionExceptions[study.id]){
+      text=firstActionExceptions[study.id];
+      questions.push(...context.ids);
+    }
     const rated=rows.filter(row=>[0,1,2,3,4].includes(signatureEpisodeIntensity.indexOf(answers.get(row.prefix+'intensity'))));
     const levels=rated.map(row=>signatureEpisodeIntensity.indexOf(answers.get(row.prefix+'intensity')));
-    if(Math.max(...levels)-Math.min(...levels)>=2){
-      text+=' Даже когда сила переживания заметно менялась, этот способ действий у тебя сохранялся.';
+    if(Math.max(...levels)>=3&&Math.min(...levels)<=1){
+      const response={
+        jealousy:'Ты берёшь время на ответ и при лёгком волнении, и когда тебя задело всерьёз.',
+        unique:'Даже сильное переживание в этих случаях не мешало тебе уважать выбор другого.',
+        personality:'Ты меняешь темп и в спокойных ситуациях, и когда происходящее сильно тебя задевает.'
+      };
+      text+=' '+(index===2&&response[study.id]||'Ты действуешь так и в спокойные моменты, и когда событие сильно тебя задевает.');
       questions.push(...rated.map(row=>row.prefix+'intensity'));
     }
     observations.push({heading:'Повторяющееся действие',choice,rows,text,questions});
@@ -258,8 +273,10 @@ function profilingEpisodes(study,plan,answers){
     if(same){
       const common=same.rows.filter(row=>rows.includes(row));
       questions.push(...common.map(row=>row.prefix+'action'));
-      if(index===1&&same.index===1)text=profilingPairs[study.id];
-      else if(actions.length===1)text+=' Ты отмечаешь её в нескольких случаях, когда действуешь сходным образом.';
+      if(index===0&&same.index===0)text=firstPairNeeds[study.id];
+      else if(index===2&&same.index===2)text=independentChoices[study.id];
+      else if(index===1&&same.index===1)text=profilingPairs[study.id];
+      else if(actions.length===1)text='В ситуациях, когда ты действуешь именно так, тебе особенно важно следующее — '+choice.toLocaleLowerCase('ru')+'.';
     }
     observations.push({heading:'Потребность в похожих ситуациях',choice,rows,text,questions});
   }
@@ -279,23 +296,12 @@ function profilingEpisodes(study,plan,answers){
   }
   return observations;
 }
-function profilingContext(study,answers){
-  const extra=profilingDeepContextRules[study.id];
-  const rules=[...(profilingContextRules[study.id]??[]),...(extra?[extra]:[])];
-  return rules.flatMap(([action,...settings],index)=>{
-    const ids=[0,1].map(side=>study.id+'-context-'+(index+1)+'-'+side);
-    const values=ids.map(id=>atlasContextOptions.indexOf(answers.get(id)));
-    if(!values.every(value=>value>=0&&value<=4)||Math.abs(values[0]-values[1])<2)return [];
-    const higher=values[0]>values[1]?0:1;
-    return [{text:'Тебе привычнее '+action+' '+settings[higher]+', чем '+settings[1-higher]+'.',questions:ids}];
-  });
-}
 function prestigeFindings(result,plan,readAnswer) {
   const {answers,metrics,anchor,context,spec}=narrativeEvidence(result,plan,readAnswer);
-  const [,,directions,,practice]=spec;
+  const [,,,,practice]=spec;
   const [,check]=narrativeChecks[result.study.id];
   const scenes=profilingScenes(result.study,answers);
-  const episodes=profilingEpisodes(result.study,plan,answers);
+  const episodes=profilingEpisodes(result.study,plan,answers,context);
   const findings=scenes?[scenes]:[];
   const primary=anchor??metrics[0];
   const alternatives=metrics.filter(metric=>metric!==primary);
@@ -312,6 +318,16 @@ function prestigeFindings(result,plan,readAnswer) {
       questions:[...primary.entries,...(combination?other.entries:[])].map(entry=>entry.id),metric:primary.id});
   }
   const links=profilingLinks(result.study,plan,answers);
+  if(scenes&&result.study.id==='self'&&primary?.stats.level==='high'&&answers.get('self-0')===result.study.scenarios[0][2][1]){
+    scenes.text='После промаха первая мысль может быть довольно строгой. При этом в целом тебе удаётся отделить неудачу от оценки себя как человека.';
+    scenes.questions.push(...primary.entries.map(entry=>entry.id));
+  }
+  const planning=links.find(item=>item.questions.includes('personality-3'));
+  const organization=metrics.find(item=>item.id==='organize');
+  if(planning&&organization?.stats.level==='low'){
+    planning.text='В свободное время тебе интересно попробовать новое сразу. Для дела со сроком тебе хотелось бы заранее наметить шаги. Это предпочтение расходится с тем, насколько легко удаётся следовать плану.';
+    planning.questions.push(...organization.entries.map(entry=>entry.id));
+  }
   if(links.length){
     findings.push({heading:'Что для тебя важно',text:links.map(link=>link.text).join(' '),
       questions:links.flatMap(link=>link.questions)});
@@ -323,29 +339,46 @@ function prestigeFindings(result,plan,readAnswer) {
       current.questions.push(...other.entries.map(entry=>entry.id));
     }
   }
-  const contrasts=profilingContext(result.study,answers);
-  if(context&&Math.abs(context.values[0]-context.values[1])>=2){
-    contrasts.unshift({text:directions[context.values[0]>context.values[1]?0:1],questions:context.ids});
+  const dimensions=dimensionLinks[result.study.id];
+  const band=['low','high','mixed'].indexOf(primary?.stats.level);
+  if(dimensions&&metrics.length===3&&band>=0&&metrics.every(m=>m.stats.level===primary.stats.level)){
+    const focus=findings.find(item=>item.metric===primary.id);
+    focus.text=dimensions[band];
+    focus.questions=metrics.flatMap(m=>m.entries.map(entry=>entry.id));
   }
-  if(contrasts.length){
-    findings.push({heading:'Когда твоя реакция меняется',text:contrasts.map(item=>item.text).join(' '),
-      questions:contrasts.flatMap(item=>item.questions)});
+  const settings=profileSettings(result.study,answers);
+  if(settings.length){
+    const compact=result.study.id==='personality'&&links.length>=2||result.study.id==='jealousy'&&links.length>=3;
+    const selected=settings.slice(0,compact?2:4);
+    findings.push({heading:'В разных обстоятельствах',text:selected.map(item=>item.text).join(' '),
+      questions:selected.flatMap(item=>item.questions)});
   }
   const patterns=episodes.filter(item=>!item.comparison).slice(0,3);
   if(patterns.length) {
     findings.push({heading:'Что повторяется или меняется в жизни',text:patterns.map(observation=>observation.text).join(' '),
       questions:[...new Set(patterns.flatMap(observation=>observation.questions))]});
   }
+  let remaining=20;
+  for(const finding of findings){
+    const sentences=finding.text.match(/[^.!?]+[.!?]+|[^.!?]+$/gu)??[];
+    const count=Math.max(1,remaining-(findings.length-findings.indexOf(finding)-1)*2);
+    finding.text=sentences.slice(0,count).join('').trim();
+    remaining-=Math.min(sentences.length,count);
+  }
   const sufficient=new Set(findings.flatMap(item=>item.questions)).size>=6&&findings.length>1;
-  return {findings,episodes,coverage:answers.size,answers,sufficient,recommendations:sufficient?[practice,check]:[]};
+  return {findings,episodes,settings,coverage:answers.size,answers,sufficient,recommendations:sufficient?[practice,check]:[]};
 }
 function narrativeForResult(result){
   return prestigeFindings(result,catalogPlan(result.study,'deep'),catalogLabel);
 }
 function profilingPatternView(narrative){
-  if(!narrative.episodes.length)return '';
+  const settings=narrative.settings.map(item=>'<figure class="score-figure"><figcaption><strong>'+
+    escape(item.label)+'</strong></figcaption><dl>'+[item.first,item.second].map((prompt,index)=>
+      '<dt>'+escape(prompt)+'</dt><dd><strong>'+escape(atlasContextOptions[item.levels[index]])+
+      '</strong></dd>').join('')+'</dl><p>'+escape(item.text)+'</p></figure>').join('');
+  if(!narrative.episodes.length&&!settings)return '';
   return '<section aria-label="Реакции в разных ситуациях"><h3>Реакции в разных ситуациях</h3><div class="score-grid">'+
-    narrative.episodes.map(({heading,choice,rows,text,comparison})=>'<figure class="score-figure"><figcaption><strong>'+
+    settings+narrative.episodes.map(({heading,choice,rows,text,comparison})=>'<figure class="score-figure"><figcaption><strong>'+
       escape(heading)+'</strong><p>'+escape(choice)+'</p></figcaption><ul>'+
       rows.map(row=>'<li>'+escape(row.event)+'</li>').join('')+'</ul><p>'+
       escape(comparison?text:text.split('. ')[0]+'.')+'</p></figure>').join('')+'</div></section>';
@@ -367,12 +400,23 @@ function profilingLinks(study,plan,answers){
   const option=key=>byId.get(key)?.options?.indexOf(answers.get(key))??-1;
   const add=(questions,text)=>links.push({questions,text});
   if(id==='jealousy'){
+    const triggers=['friends','new','messages','feed','attention','time','silence','inside']
+      .filter(key=>[2,3].includes(option(key)));
+    const privacy=['urge-control','urge-check','act-pressure','act-check','need-space'];
+    if(triggers.length>=3&&privacy.slice(0,2).every(key=>[2,3].includes(option(key)))&&
+       option('act-pressure')===2&&option('act-check')===2&&[0,1].includes(option('need-space'))){
+      add([...triggers,...privacy],'Ревность у тебя бывает сильной, но желание следить за близким или ограничивать его планы возникает редко, если вообще появляется. Даже в тревоге тебе важно сохранить за каждым право на своё пространство. Ты не отмечаешь ни давления с требованием отменить встречу, ни повторных проверок переписки. По внешней сдержанности близкому может быть трудно понять, насколько тебе сейчас тревожно.');
+    }
+    if([2,3].includes(option('silence'))&&[0,1].includes(option('time'))&&[0,1].includes(option('need-clarity')))
+      add(['silence','time','need-clarity'],'Тебя особенно задевает, когда вы условились созвониться, а близкий так и не выходит на связь. Неопределённость в том, состоится ли разговор, может быть болезненнее самой разлуки.');
     const urge=option('urge-control'),action=option('act-pressure');
     if([0,1].includes(urge)&&action===2){
       add(['urge-control','act-pressure'],'Иногда тебе хочется изменить планы близкого, когда встреча тревожит. При этом ты не отмечаешь случаев давления с требованием отменить встречу или показать переписку. Между желанием вернуть себе спокойствие и тем, что ты позволяешь себе в отношении другого, есть граница.');
     }
+    if(option('act-pressure')===0&&[0,1].includes(option('need-space')))
+      add(['act-pressure','need-space'],'Тебе важно личное пространство каждого, хотя недавно бывали и попытки настоять на отмене встречи или показе сообщений. В тревожный момент сохранить ту свободу, которую ты ценишь, может быть трудно.');
     if([0,1].includes(option('need-space'))&&[0,1].includes(option('need-reassure'))){
-      add(['need-space','need-reassure'],'Тебе важно чувствовать свою значимость и при этом сохранять отдельную жизнь у каждого. Подтверждение близости может быть ценно для тебя и тогда, когда планы остаются раздельными.');
+      add(['need-space','need-reassure'],'Тебе важно время для собственных дел, и всё же порой хочется услышать, что ты по-прежнему дорог близкому человеку. Такая потребность в подтверждении близости совместима с желанием проводить время отдельно.');
     }
   }
   if(id==='echo'||id==='unique'){
@@ -414,6 +458,12 @@ function profilingLinks(study,plan,answers){
     add(['7-0','boundaries-reflection'],'Ты хочешь заранее согласовывать общие планы и оставлять время на собственный ответ. Когда решение требуется сразу, эти две потребности могут столкнуться.');
   if(id==='resources'&&selected('8-0','Готовность слушать')&&option('resources-reflection')===2)
     add(['8-0','resources-reflection'],'Ты поддерживаешь контакт, выслушивая других, а для собственного восстановления ценишь тишину. После насыщенного общения тебе может понадобиться время без новых просьб.');
+  if(id==='personality'){
+    if(option('personality-2')===0&&option('personality-3')===0)
+      add(['personality-2','personality-3'],'Новое занятие в свободный день ты охотно пробуешь без подготовки. Если же у работы есть срок, тебе хочется заранее наметить весь путь. Любопытство у тебя вполне уживается с организованностью.');
+    if(option('personality-4')===1&&option('personality-5')===1)
+      add(['personality-4','personality-5'],'Когда планы рушатся, ты замечаешь разочарование и даёшь себе время. Даже на бережный вопрос друга тебе бывает удобнее ответить позже. Потребность в личном пространстве может быть особенно заметна в первые минуты после перемены.');
+  }
   const third=id+'-2';
   const interpretation=profilingThirdSituation[id]?.[option(third)];
   if(interpretation)add([third],interpretation);
@@ -428,10 +478,79 @@ function profilingLinks(study,plan,answers){
     }
   }
   const pair=profilingReflections[id];
-  if(pair){
+  if(pair&&links.length<2){
     const keys=[id+'-reflection',id+'-reflection-context'];
     const [a,b]=keys.map((key,i)=>pair[i][option(key)]);
     if(a&&b)add(keys,profilingReflection(id,a,b));
   }
   return links;
+}
+
+function profileSettings(study,answers){
+  return (atlasContextStudies[study.id]??[]).flatMap(([label,first,second],index)=>{
+    const questions=[0,1].map(side=>study.id+'-context-'+index+'-'+side);
+    const levels=questions.map(key=>atlasContextOptions.indexOf(answers.get(key)));
+    if(!levels.every(x=>x>=0&&x<=4))return [];
+    const direction=levels.every(x=>x>=3)?1:levels.every(x=>x<=1)?0:null;
+    const contrast=Math.abs(levels[0]-levels[1])>=2;
+    if(direction===null&&!contrast)return [];
+    const higher=levels[0]>levels[1]?0:1;
+    const join=phrase=>/^(когда|пока|если|чтобы|после того)/.test(phrase)?', '+phrase:' '+phrase;
+    let text;
+    if(!index){
+      text=contrast?narrativeProfiles[study.id][2][higher]:pairedSettings[study.id][direction];
+    }else{
+      const [action,a,b]=profilingContextRules[study.id]?.[index-1]??profilingDeepContextRules[study.id];
+      const settings=[a,b];
+      if(contrast){
+        const easy=settings[higher],hard=settings[1-higher];
+        if(index===1)text='Тебе легче '+action+join(easy)+', чем '+hard+'.';
+        if(index===2)text='Сложнее '+action+join(hard)+', чем '+easy+'.';
+        if(index===3)text='Тебе проще '+action+join(easy)+', чем '+hard+'.';
+      }else{
+        const phrases=direction?['У тебя получается ','Тебе удаётся ','Ты можешь ']:['Тебе непросто ','Тебе бывает трудно ','Не всегда удаётся '];
+        const clause=/^(когда|пока|если|после того)/.test(a);
+        const suffix=clause?', и '+b:' и '+b;
+        text=phrases[index-1]+action+join(a)+suffix+'.';
+      }
+    }
+    if(study.id==='childhood'&&[1,3].includes(index))text=text.replace('Тебе легче','Тебе было легче').replace('Тебе проще','Тебе было проще').replace('У тебя получается','У тебя получалось').replace('Ты можешь','Тебе удавалось').replace('Тебе непросто','Тебе было непросто').replace('Не всегда удаётся','Не всегда удавалось');
+    if(study.id==='unique'&&contrast&&higher===0)text=[
+      text,'Тебе проще предложить перемену, пока занятие нравится вам обоим.','Если встреча сорвалась без объяснения, говорить об этом спокойнее после того, как причина стала понятна.','При небольшом сдвиге планов ты быстрее находишь замену, чем при полной перемене расписания.'
+    ][index];
+    if(study.id==='jealousy'&&contrast&&higher===0)text=[
+      'В переписке тебе легче отличить факт от догадки, чем при внезапной перемене планов.',
+      'Чем сильнее ревность, тем труднее прямо спросить о том, что вы обещали друг другу.',
+      'Короткую задержку ты переносишь легче, чем долгое молчание.',
+      'Если сравнение с прошлым задело, тебе труднее оставить подробности за рамками разговора.'
+    ][index];
+    return [{label,questions,levels,text,first,second,contrast}];
+  });
+}
+
+// Synthesis uses completed personal results only. Never used in a shared snapshot.
+function profileSynthesis(ready){
+  const anchors=ready.flatMap(({result})=>{
+    const id=result.study.id;
+    const metric=result.metrics.find(m=>m.id===narrativeProfiles[id][0]);
+    if(!metric?.stats||metric.stats.count<2||!['low','high'].includes(metric.stats.level))return [];
+    return [{id,title:result.study.title,high:metric.stats.level==='high'}];
+  });
+  const result=[];
+  for(const [left,right,together,apart] of profileBridges){
+    const a=anchors.find(x=>x.id===left),b=anchors.find(x=>x.id===right);
+    if(!a||!b)continue;
+    const reading=(a.high===b.high?together:apart)[Number(a.high)];
+    result.push('<p>'+escape(reading)+'</p><small>'+escape(a.title+' · '+b.title)+'</small>');
+  }
+  if(!result.length&&ready.length>1){
+    const settings=ready.flatMap(({result})=>{
+      const narrative=narrativeForResult(result);
+      return narrative.settings.filter(item=>item.contrast).map(item=>({title:result.study.title,text:item.text}));
+    });
+    const first=settings[0],other=settings.find(item=>item.title!==first?.title);
+    if(first&&other)result.push('<p>В двух сферах особенно заметно, как меняется твоя реакция в зависимости от обстоятельств. '+
+      escape(first.text+' '+other.text)+'</p><small>'+escape(first.title+' · '+other.title)+'</small>');
+  }
+  return result.length?'<h3>Как связаны твои реакции</h3>'+result.join(''):'';
 }

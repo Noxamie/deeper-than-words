@@ -3010,7 +3010,7 @@ function pairFindings(rows,axes) {
   }
   for(const axis of axes) {
     const spec=scoringSpecs[axis.study].find(item=>item[0]===axis.first.id);
-    if(axis.first.type==='tasks'||axis.first.stats.count<2||axis.first.stats.mixed||axis.second.stats.mixed)continue;
+    if(axis.first.id===narrativeProfiles[axis.study]?.[0]||axis.first.type==='tasks'||axis.first.stats.count<2||axis.first.stats.mixed||axis.second.stats.mixed)continue;
     if(axis.first.stats.level===axis.second.stats.level&&['low','high'].includes(axis.first.stats.level)) {
       similarities.push([axis.label,'У обоих это отмечено близко к одному краю вариантов. '+(axis.first.stats.level==='high'?spec[6]:spec[5])]);
     } else if(Math.abs(axis.a-axis.b)>=1.5) {
@@ -3019,16 +3019,12 @@ function pairFindings(rows,axes) {
   }
   const contexts=new Map();
   for(const axis of axes){
-    const sameBand=axis.first.stats.level===axis.second.stats.level;
-    const topic=narrativeProfiles[axis.study];
-    if(!topic||contexts.has(axis.study)||axis.first.id!==topic[0])continue;
-    const comparison=sameBand?
-      'В открытых результатах основная шкала попадает в одну область диапазона у обоих. Сверьте, в каких условиях каждый замечает эту сторону своего опыта.':
-      'На основной открытой шкале ваши ответы попадают в разные области диапазона. Попробуйте обсудить условия, в которых каждому доступен удобный для него способ действовать.';
-    contexts.set(axis.study,[catalogById[axis.study].title,comparison+' '+topic[4]]);
+    if(axis.first.id!==narrativeProfiles[axis.study]?.[0])continue;
+    const comparison=sharedInterpretation(axis.study,[axis.first,axis.second]);
+    if(comparison)contexts.set(axis.study,[catalogById[axis.study].title,comparison]);
   }
   const sections=[['Совпадающие предпочтения и потребности',similarities],['Различия и как поддержать друг друга',differences],
-    ['Темы для разговора по открытым показателям',[...contexts.values()]]].filter(([,items])=>items.length);
+    ['Что помогает понять друг друга',[...contexts.values()]]].filter(([,items])=>items.length);
   return sections.length?sections:[['Вопрос для разговора',[['Подход в разных условиях',
     'Спросите, при каких условиях каждый выбрал этот ответ и чего в такой ситуации ждёт от другого человека.']]]];
 }
@@ -3079,15 +3075,14 @@ function scorePortrait(finished,print=false) {
   const completed=new Set(finished.map(study=>'study-'+study.id));
   const links=allResearchObservations(finished.some(study=>study.private)).filter(item=>
     item.researches.length>1&&item.researches.every(id=>completed.has(id))).slice(0,3);
-  const overview=ready.filter(({insight})=>insight.scored.some(metric=>metric.stats.count>1)).slice(0,3);
+  const overview=profileSynthesis(ready);
   const chapters=print?'':'<nav class="immersive-portrait-nav" aria-label="Главы портрета">'+all.map(({result})=>
     btn(result.study.title,'atlas-jump:portrait-'+result.study.id,'bare')).join('')+'</nav>';
   return '<div class="score-layout"><header class="atlas-portrait-intro"><p class="atlas-kicker">INNER ATLAS</p><h2>Мой внутренний мир</h2><p>Личный атлас завершённых исследований</p></header>'+portraitStudyMap(all,print)+chapters+'<section class="panel"><h2>Главное в твоём портрете</h2><p>Портрет охватывает '+finished.length+
     ' завершённых исследований. В каждой теме свой набор вопросов и отдельные показатели.</p>'+
-    (overview.length?'<h3>Общий вывод</h3>'+overview.map(({result,insight})=>'<p><strong>'+
-      escape(result.study.title)+'.</strong> '+escape(insight.main+'. '+insight.summary+' '+insight.next)+'</p>').join(''):'')+
+    overview+
     (links.length?'<h3>Что видно в нескольких исследованиях</h3>'+links.map(item=>
-      '<p>'+escape(item.observation+' '+item.step)+'</p>').join(''):'')+'<div class="score-grid">'+
+      '<p>'+escape(item.observation)+'</p>').join(''):'')+'<div class="score-grid">'+
     ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+
       escape(insight.main)+'</strong></p><p>'+escape(insight.summary)+'</p></section>').join('')+'</div></section>'+
     (print?"":prestigePortraitTimeline(finished))+interpretationPortrait(finished)+criticismAcrossTime(finished)+all.map(({result,insight},i)=>'<details class="panel" id="atlas-portrait-'+result.study.id+'" tabindex="-1"'+(print||i===0?' open':'')+'><summary><strong>'+
