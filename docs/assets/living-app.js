@@ -2347,6 +2347,11 @@ function scoreTimeline(label,points,min,max){
     return [x.toFixed(2),y.toFixed(2)];
   });
   const title='Повторные прохождения · '+label;
+  const previous=points.at(-2)[1],current=points.at(-1)[1];
+  const change=current===previous?'так же, как при предыдущем прохождении':
+    current>previous?'выше, чем в прошлый раз':'ниже, чем в прошлый раз';
+  const note='Сейчас ты оцениваешь «'+label.toLocaleLowerCase('ru')+'» '+change+
+    '. Это сравнение двух самоописаний. По нему нельзя установить причину изменений.';
   const dated=points.map(([date,value])=>[dateTimeLabel(new Date(date).toISOString()),scoreNumber(value)]);
   return '<figure class="score-figure"><figcaption><strong>'+escape(title)+'</strong><p>'+
     'Сравниваются прохождения, в которых даны ответы на одни и те же вопросы. Высота показывает значение внутри диапазона шкалы.</p></figcaption>'+
@@ -2356,7 +2361,7 @@ function scoreTimeline(label,points,min,max){
     coordinates.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="var(--chart-1)"><title>'+
       escape(dated[i].join(' · '))+'</title></circle>').join('')+'</svg>'+
     '<ol>'+dated.map(([date,value])=>'<li>'+escape(date)+' · '+escape(value)+'</li>').join('')+
-    '</ol>'+btn('Увеличить диаграмму','chart-zoom','bare chart-zoom')+'</figure>';
+    '</ol><p>'+escape(note)+'</p>'+btn('Увеличить диаграмму','chart-zoom','bare chart-zoom')+'</figure>';
 }
 function scoreHistory(result) {
   if(result.study.private)return '';
@@ -2615,7 +2620,14 @@ function scoreCards(result,insight,interactive) {
 }
 function scoreResponseDistribution(result){
   return result.distributions.length?'<h3>Статистика вариантов ответа</h3><div class="score-grid">'+
-    result.distributions.map(scoreDonut).join('')+'</div>':'';
+    result.distributions.map(group=>{
+      const peak=Math.max(...group.items.map(([,count])=>count));
+      const leading=group.items.filter(([,count])=>count===peak).map(([label])=>label);
+      const note=peak<2?'Каждый выбранный вариант встречается по одному разу. Повторения пока не видно.':
+        leading.length===group.items.length&&leading.length>1?'Все показанные варианты встречаются одинаково часто.':
+        'В твоих ответах повторяется '+(leading.length===1?'вариант':'несколько вариантов')+' «'+leading.join('», «')+'». Частота выбора сама по себе не показывает силу переживания.';
+      return scoreDonut(group)+'<p>'+escape(note)+'</p>';
+    }).join('')+'</div>':'';
 }
 const reflectionPrompts={
  childhood:['В каких ситуациях сейчас проще просить помощи, чем раньше?','Как мне показать, что мне нужен отклик, даже если я ещё не готов(а) объяснять почему?'],
@@ -2665,6 +2677,18 @@ function atlasLeadGauge(metric){
     escape(scoreValue(metric))+'</strong><span class="renaissance-ruler" aria-hidden="true"><i style="--measure:'+fraction*100+'%"></i></span>'+
     '<span class="living-scale-endpoints" aria-hidden="true"><small>'+scoreNumber(min)+'</small><small>'+scoreNumber(ceiling)+'</small></span></figure>';
 }
+function profilingIpipNote(index,average){
+  if(average===null)return '';
+  const readings=[
+    ['Тебе чаще близка сдержанность в общении.','Ты чаще узнаёшь себя в активном участии в разговоре.'],
+    ['Высказывания о вовлечённости в чужие переживания тебе реже близки.','Ты часто узнаёшь себя в интересе к состоянию других людей.'],
+    ['Поддерживать порядок и следовать плану тебе удаётся не всегда.','Тебе близко заранее упорядочивать дела и доводить их до конца.'],
+    ['В ответах часто встречается переживание напряжения и перемен настроения.','Ты чаще описываешь своё состояние как спокойное и ровное.'],
+    ['Описания интереса к абстрактным идеям тебе реже близки.','Тебе близки занятия, где есть место воображению и сложным идеям.']
+  ];
+  if(average>2&&average<4)return 'Ответы близки к середине шкалы. По ним трудно выделить одну устойчивую особенность.';
+  return readings[index][average>=4?1:0];
+}
 function atlasIpipReport(study){
   if(study.id!=='personality')return '';
   const measures=atlasIpipSummary(atlasIpipQuestions(study,'deep'),catalogState().answers);
@@ -2672,10 +2696,10 @@ function atlasIpipReport(study){
   return '<figure class="panel score-figure"><figcaption><strong>Дополнительный профиль IPIP</strong><p>'+
     'Рабочий перевод открытых пунктов. Среднее показывается только при наличии хотя бы 8 ответов из 10 в области. Пропуски не входят в расчёт. '+
     'В коротком режиме отдельный профиль IPIP не рассчитывается. Здесь нет норм и процентилей.</p></figcaption><ul class="score-bars">'+
-    measures.map(({label,count,average})=>'<li><span>'+escape(label)+'</span><strong>'+
+    measures.map(({label,count,average},index)=>'<li><span>'+escape(label)+'</span><strong>'+
       (average===null?'Недостаточно данных':escape(scoreNumber(average))+' из 5')+'</strong>'+
       (average===null?'':'<span class="research-track" aria-hidden="true"><i style="width:'+((average-1)*25)+'%;background:var(--chart-1)"></i></span>')+
-      '<small>'+count+' из 10 ответов</small></li>').join('')+'</ul>'+
+      '<small>'+count+' из 10 ответов</small><p>'+escape(profilingIpipNote(index,average))+'</p></li>').join('')+'</ul>'+
     '<p><a href="https://ipip.ori.org/newBigFive5broadKey.htm">Английские пункты и ключ IPIP</a></p></figure>';
 }
 function scoreCoverage(result){
@@ -2709,9 +2733,10 @@ function relatedStudySuggestion(result){
 function scoringScreen(result,interactive=true) {
   const insight=scoreInsight(result), study=result.study, entry=catalogEntry(study);
   const lead=insight.scored[0];
+  const narrative=narrativeForResult(result);
   const sections=[
-    ['metrics','Показатели и диаграммы',scoreCards(result,insight,interactive)+atlasIpipReport(study)+scoreCoverage(result)+scoreHistory(result)],
-    ['interpretation','Интерпретация',prestigeConclusion(result)+reportConversation(result,insight)+intimateMain(result)],
+    ['metrics','Показатели и диаграммы',profilingPatternView(narrative)+scoreCards(result,insight,interactive)+atlasIpipReport(study)+scoreCoverage(result)+scoreHistory(result)],
+    ['interpretation','Интерпретация',prestigeConclusion(result,narrative)+reportConversation(result,insight)+intimateMain(result)],
     ['sources','Научные источники','<div class="score-sources">'+scoringSources(study)+
       '<p>Авторские показатели описывают ответы в конкретных ситуациях. Сравнение с населением и клиническая оценка требуют отдельных методик.</p></div>']
   ];
