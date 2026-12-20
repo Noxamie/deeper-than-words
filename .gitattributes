@@ -1,3 +1,4 @@
 docs/qa/**/*.pdf binary
 
 docs/assets/supabase-auth.min.js binary
+*.pdf binary

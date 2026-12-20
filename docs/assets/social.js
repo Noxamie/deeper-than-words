@@ -286,7 +286,7 @@ document.addEventListener('submit',async e=>{
     message.textContent=study==='all'?'В портрет вошли только общие темы с взаимным доступом — '+new Set(axes.map(a=>a.first.study)).size+'.':'';
     const data={axes,names};
     const body='<div data-social class="score-report"><section class="panel">'+socialReading(data)+'</section>'+
-      groupComparisonMarkup(data,false)+names.map((name,i)=>'<details class="panel"'+(e.submitter?.value==='pdf'?' open':'')+'><summary>'+escape(name)+'</summary><div class="score-rings">'+
+      comparisonRadar(data)+groupComparisonMarkup(data,false)+names.map((name,i)=>'<details class="panel"'+(e.submitter?.value==='pdf'?' open':'')+'><summary>'+escape(name)+'</summary><div class="score-rings">'+
         axes.map(a=>scoreRing(a.metrics[i])).join('')+'</div></details>').join('')+'</div>';
     output.innerHTML=body;
     if(e.submitter?.value==='pdf')researchPrint('Сравнение с друзьями',[],body,true);

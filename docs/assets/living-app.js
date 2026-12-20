@@ -599,7 +599,7 @@ function worldView() {
   const results=allResearchObservations();
   const links=results.filter(item=>item.researches.length>1);
   return heading('Мой внутренний мир','Посмотри, какие потребности, границы и способы поддержки связаны с отмеченными ситуациями.')+
-    '<section class="panel"><h2>Маршрут исследований</h2><p>Можно открыть любой модуль отдельно. Чтобы связать ответы разных модулей, начни их из одного личного профиля.</p><div class="actions">'+
+    connectionsPortrait()+'<section class="panel"><h2>Маршрут исследований</h2><p>Можно открыть любой модуль отдельно. Чтобы связать ответы разных модулей, начни их из одного личного профиля.</p><div class="actions">'+
     btn('Общий углублённый маршрут','catalog-combined','primary')+btn('Знакомство с собой','go:interview')+btn(jealousyTitle,'go:jealousy')+btn(echoTitle,'go:echo')+btn('Графики и отчёты','go:insights')+'</div></section>'+
     '<section class="panel"><h2>Личная резервная копия</h2><p>Зашифрованный файл открывается на другом устройстве с тем же паролем.</p><div class="actions">'+
     btn('Скачать копию','world-backup:save')+btn('Открыть копию','world-backup:open')+'</div></section>'+
@@ -646,14 +646,6 @@ function currentRows(id) {
     ]);
   return researchSections(id).flatMap(section=>section.rows);
 }
-function trimRunHistory(runs){
-  const kept={ordinary:0,private:0};
-  for(let index=0;index<runs.length;){
-    const type=isIntimateResearch(runs[index].research)?'private':'ordinary';
-    if(++kept[type]>6)runs.splice(index,1);
-    else index++;
-  }
-}
 function archivedRunComparison(eligible){
   const comparable=eligible.filter(({run})=>run.methodVersion&&!isIntimateResearch(run.research));
   const options=comparable.filter(({run})=>comparable.some(({run:other})=>other!==run&&
@@ -680,10 +672,10 @@ function updateArchivedComparison(form){
   const previous=new Map(first.rows);
   const common=second.rows.filter(([prompt])=>previous.has(prompt));
   const same=common.filter(([prompt,answer])=>previous.get(prompt)===answer).length;
-  output.innerHTML=common.length?'<p>Совпали '+same+' из '+common.length+' ответов на общие вопросы.</p>'+
+  output.innerHTML=changeReading(...[first,second].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date)))+(common.length?'<p>Совпали '+same+' из '+common.length+' ответов на общие вопросы.</p>'+
     jealousyRenderRows(common.filter(([prompt,answer])=>previous.get(prompt)!==answer)
       .map(([prompt,answer])=>[prompt,'Первое: '+previous.get(prompt)+' / Второе: '+answer])):
-    '<p>В этих прохождениях нет общих вопросов с ответами.</p>';
+    '<p>В этих прохождениях нет общих вопросов с ответами.</p>');
 }
 function runHistoryView() {
   const runs=collectionFor(savedRuns,[]);
@@ -707,7 +699,7 @@ function runHistoryView() {
           .map(([prompt,answer])=>[prompt,'Раньше: '+answer+' / Сейчас: '+current.get(prompt)])) :
         '<p>'+(comparable?'Пока нет общих вопросов с ответами.':'Для сравнения нужна завершённая попытка той же версии и, где применимо, в том же контексте.')+'</p>';
       return '<details><summary>'+escape(researchTitles[run.research])+' · '+escape(new Date(run.date).toLocaleString('ru-RU'))+'</summary>'+
-        comparison+(run.sections?.length?'<details><summary>Отчёт прошлого прохождения</summary>'+
+        [run.note,run.journal?.sentence,run.journal?.rating,run.journal?.reason].filter(Boolean).map(t=>'<p>'+escape(t)+'</p>').join('')+(comparable&&!study.private?changeReading(run,currentAttempt(study)):'')+comparison+(run.sections?.length?'<details><summary>Отчёт прошлого прохождения</summary>'+
           run.sections.map(section=>'<section><h3>'+escape(section.title)+'</h3>'+scoreSectionView(section)+
             (section.note?'<p>'+escape(section.note)+'</p>':'')+'</section>').join('')+'</details>':'')+
         '<details><summary>Ответы прошлого прохождения</summary>'+jealousyRenderRows(run.rows)+'</details>'+btn('Убрать из истории','world-remove-run:'+i,'bare')+'</details>';
@@ -722,7 +714,7 @@ function repeatResearch(id) {
     if(fields.has('archive')) {
       const runs=collectionFor(savedRuns,[]);
       runs.unshift({research:id,date:new Date().toISOString(),rows:currentRows(id).slice(0,200)});
-      trimRunHistory(runs);
+
     }
     if(id==='interview'&&profile) {
       Object.assign(profile,{answers:{},cursor:null,section:null,done:false,selection:[]});
@@ -1514,6 +1506,7 @@ function isIntimateResearch(research) {
 function scrubPrivateSnapshot(snapshot) {
   const clean=structuredClone(snapshot);
   const studyIds=catalogStudies.filter(study=>study.private).map(study=>study.id);
+  if(clean.profile?.journal)for(const id of studyIds)delete clean.profile.journal[id];
   if(clean.profile?.catalog){
     if(studyIds.includes(clean.profile.resumeStudy))clean.profile.resumeStudy=null;
     const state=clean.profile.catalog;
@@ -1532,7 +1525,7 @@ function privateLocalState() {
   if(!profile?.catalog) return null;
   const ids=catalogStudies.filter(study=>study.private).map(study=>study.id);
   const matching=id=>ids.some(study=>id.startsWith(study+'-'));
-  return {owner:profile.id,
+  return {owner:profile.id,journal:Object.fromEntries(Object.entries(profile.journal||{}).filter(([id])=>ids.includes(id))),
     answers:Object.fromEntries(Object.entries(profile.catalog.answers).filter(([id])=>matching(id))),
     progress:Object.fromEntries(Object.entries(profile.catalog.progress).filter(([id])=>ids.includes(id))),
     drafts:Object.fromEntries(Object.entries(profile.catalog.drafts??{}).filter(([id])=>ids.includes(id)))};
@@ -1782,6 +1775,7 @@ function resetStudyAnswers(study){
   for(const key of Object.keys(state.answers)) if(key.startsWith(study.id+'-')) delete state.answers[key];
   delete state.progress[study.id];
   if(state.drafts)delete state.drafts[study.id];
+  if(profile.journal)delete profile.journal[study.id];
   if(position<9){
     for(const key of Object.keys(profile.answers)) if(bank[key]?.section===position) delete profile.answers[key];
     profile.selection=profile.selection.filter(id=>substantive(profile.answers[id]));
@@ -1806,18 +1800,20 @@ function repeatCatalogStudy(study) {
   const research='study-'+study.id;
   const rows=researchSections(research).flatMap(section=>section.rows);
   if(study.private&&rows.length&&!diskEnabled){say('Включи защищённое хранение, чтобы сохранить прежнее прохождение 18+.');return;}
+  const track=profile.journal?.[study.id]?.track;
   openModal('Пройти исследование заново?', '<p>Ответы этого направления будут заменяться по мере нового прохождения. Можно сохранить отдельную версию для сравнения.</p>'+
-    (rows.length?'<label class="option"><input type="checkbox" name="archive"'+(study.private?' required':' checked')+'> Сохранить предыдущие ответы в истории'+(study.private?' только на этом устройстве':'')+'</label>':'')+
+    (rows.length?'<label class="option"><input type="checkbox" name="archive"'+(study.private||track?' checked required':' checked')+'> Сохранить предыдущие ответы в истории'+(study.private?' только на этом устройстве':'')+'</label>':'')+
     modalActions('Начать заново'),async fields=>{
     if(fields.has('archive')&&rows.length){
       const runs=collectionFor(savedRuns,[]);
       const result=personalScoring(study);
       const parts=study.private?new Set(scoreExportParts(result).map(([key])=>key)):null;
-      runs.unshift({research,date:entry.date??new Date().toISOString(),rows:rows.slice(0,200),
+      runs.unshift({research,journal:cleanJournal({[study.id]:profile.journal?.[study.id]})[study.id],note:profile.journal?.[study.id]?.note||'',date:entry.date??new Date().toISOString(),rows:rows.slice(0,200),
         sections:scoreSections(result,parts),methodVersion:entry.methodVersion??null,context:study.id==='jealousy'?jealousyFlow.context:null});
-      trimRunHistory(runs);
+
     }
     resetStudyAnswers(study);
+    if(track)(profile.journal??={})[study.id]={track:true};
     dialog.close();catalogBegin(mode);
   });
 }
@@ -3978,7 +3974,7 @@ function catalogReport(study) {
   const context=catalogState().combined?catalogNext(study):null;
 
   const result=personalScoring(study);
-  return completionCard(study)+scoringScreen(result)+catalogDraftArchive(study)+
+  return completionCard(study)+scoringScreen(result)+personalJournal(study,narrativeForResult(result))+catalogDraftArchive(study)+
     '<div id="catalog-publication">'+closePublishedNotice(study.id)+'</div>'+
     '<section class="panel"><div class="actions">'+
       (sections.length?btn('Скачать карточку результата','catalog-result-card')+
@@ -4070,7 +4066,7 @@ function catalogView() {
       '</div></form>'+(closeAvailable()&&ordinaryShareSupported(study)&&online.friends.some(friend=>friend.accepted)?
         '<p class="muted small">После завершения действуют твои настройки публикации.</p>'+btn('Изменить доступ до завершения','close-before','bare'):'')+'</section></div>';
   }
-  return intro+'<section class="panel"><h2>Что можно узнать</h2><p>'+escape(study.learn)+'</p><p>'+catalogTime(study)+'</p>'+
+  return intro+tracking(study)+'<section class="panel"><h2>Что можно узнать</h2><p>'+escape(study.learn)+'</p><p>'+catalogTime(study)+'</p>'+
     '<p>Короткий режим знакомит с темой. Углублённый рассматривает больше ситуаций'+
     (catalogReady(study)?' · сейчас '+catalogPlan(study,'short').length+' и '+catalogPlan(study,'deep').length+' вопросов соответственно.':'.')+
     ' Уточняющие вопросы зависят от ответов. Любой вопрос можно пропустить.</p><div class="actions">'+
@@ -4332,7 +4328,7 @@ function researchPrint(title,sections,visuals='',compact=false,method=null) {
   report.id='print-report';
   const date=method?.date?dateTimeLabel(method.date):new Intl.DateTimeFormat('ru-RU').format(new Date());
   const version=method?' · Методика '+(method.version==='signature-1'?'Signature':'предыдущей версии'):'';
-  const sectionList=sections.length?sections.map(section=>section.title):visuals.includes('data-social')?['Общий сравнительный портрет','Общие и индивидуальные диаграммы']:['Индивидуальное заключение','Показатели и диаграммы','Рекомендации','Научные источники'];
+  const sectionList=title==='Моя личная книга'?['Твой портрет','История изменений и связи',...portraitStudies().filter(s=>!s.private&&!catalogEntry(s).updated).map(s=>s.title),'Источники и ограничения']:sections.length?sections.map(section=>section.title):visuals.includes('data-social')?['Общий сравнительный портрет','Общие и индивидуальные диаграммы']:['Индивидуальное заключение','Показатели и диаграммы','Рекомендации','Научные источники'];
   report.innerHTML=('<header class="report-cover"><p class="atlas-kicker">INNER ATLAS · глубже, чем слова</p><h1>'+escape(title)+'</h1><p>'+
       escape(profile?.name??'Личный отчёт')+' · '+escape(date+version)+'</p><img src="./assets/refined-print.svg" alt=""></header>')+
     '<section><h2>Содержание</h2><ol>'+sectionList.map(title=>'<li>'+escape(title)+'</li>').join('')+'</ol></section>'+
@@ -5162,7 +5158,7 @@ function closeCards() {
     return '<article class="card close-person"><div class="avatar" aria-hidden="true">'+escape(friend.display_name.slice(0,1).toLocaleUpperCase('ru'))+
       '</div><div><h2>'+escape(friend.display_name)+'</h2><p class="muted">Доступно: '+incoming.length+' · Общих: '+mutual.length+(closeAvailable()?' · Виден твой результат: '+outgoing:'')+'</p>'+
       (incoming.length?'<p>'+escape(catalogById[incoming[0].study].title)+' · '+escape(dateTimeLabel(incoming[0].published_at))+'</p>':'<p>Пока нет доступных исследований.</p>')+
-      privacyControl(friend)+'<div class="actions">'+btn('Открыть профиль','close-person:'+friend.friend_id,'primary')+
+      connectionCard(friend)+privacyControl(friend)+'<div class="actions">'+btn('Открыть профиль','close-person:'+friend.friend_id,'primary')+
       (closeAvailable()?btn('Доступ к моим результатам','close-access:'+friend.friend_id):'')+'</div></div></article>';
   }).join('')+'</div>';
 }
@@ -5288,7 +5284,7 @@ async function refreshCloseNetwork(showLoading=true) {
     if(!same())return;
     const changed=showLoading||JSON.stringify(grants)!==JSON.stringify(closeNetwork.grants)||!previouslyAvailable||JSON.stringify(clean)!==JSON.stringify(closeNetwork.feed)||JSON.stringify(packets)!==JSON.stringify(closeNetwork.packets);
     Object.assign(closeNetwork,{loading:false,error:'',grants,feed:clean,packets});
-    if(changed)render();
+    if(changed){render();loadConnections();}
   } catch(error) {
     if(!same())return;
     Object.assign(closeNetwork,{loading:false,error:error.status===404?'Для профилей требуется миграция 008.':error.message,feed:[],packets:[]});
@@ -5689,10 +5685,10 @@ function onlineSnapshot(local=false) {
   return local?snapshot:scrubPrivateSnapshot(snapshot);
 }
 function validatedSavedRuns(runs,allowPrivate=false){
-  return Array.isArray(runs)?runs.slice(0,allowPrivate?12:6).filter(run=>run&&(['interview','echo','jealousy'].includes(run.research)||typeof run.research==='string'&&run.research.startsWith('study-')&&Object.hasOwn(researchTitles,run.research)&&(allowPrivate||!isIntimateResearch(run.research)))&&
+  return Array.isArray(runs)?runs.filter(run=>run&&(['interview','echo','jealousy'].includes(run.research)||typeof run.research==='string'&&run.research.startsWith('study-')&&Object.hasOwn(researchTitles,run.research)&&(allowPrivate||!isIntimateResearch(run.research)))&&
     typeof run.date==='string'&&Number.isFinite(Date.parse(run.date))&&Array.isArray(run.rows)&&run.rows.length<=200&&
     run.rows.every(row=>Array.isArray(row)&&row.length===2&&row.every(value=>typeof value==='string'&&value.length<=5000))).map(run=>({
-      research:run.research,date:run.date,rows:run.rows,context:run.context??null,
+      research:run.research,date:run.date,journal:cleanJournal({[run.research.slice(6)]:run.journal})[run.research.slice(6)],note:typeof run.note==="string"?run.note.slice(0,2000):"",rows:run.rows,context:run.context??null,
       methodVersion:['signature-1','legacy-1'].includes(run.methodVersion)?run.methodVersion:null,
       sections:onlineSections(run.sections).slice(0,50).filter(section=>section.title.length<=180&&section.note.length<=6000)
     })):[];
@@ -5712,6 +5708,7 @@ function onlineRestore(data,local=false) {
   if(intimate&&nextProfile&&(nextProfile.id===intimate.owner||account&&profile?.accountOwner===account)){
     Object.assign(nextProfile.catalog.answers,intimate.answers);
     Object.assign(nextProfile.catalog.progress,intimate.progress);
+    Object.assign(nextProfile.journal,intimate.journal);
     Object.assign(nextProfile.catalog.drafts??={},intimate.drafts);
   }
   const nextEcho=data.echo;
@@ -6052,7 +6049,7 @@ const titled = (title, description='') => '<div class="section-title"><div><h2>'
 const notice = content => '<div class="notice">'+content+'</div>';
 const routes = {
   library:['Библиотека','book'], 'help-navigation':['Помощь и навигация','book'],
-  'close-access-page':['Настройки доступа','lock'], home:['Главная','home'], agreements:['Совместные договорённости','chat'], 'my-research':['Мои результаты','file'], portrait:['Мой психологический портрет','spark'], 'my-data':['Мои данные','shield'], 'friends-visibility':['Что видят мои друзья','share'], 'compare':['Сравнение с друзьями','pair'],'close-people':['Близкие люди','pair'], catalog:['Исследования','book'], interview:['Знакомство с собой','book'], report:['Личное интервью','file'],
+  'close-access-page':['Настройки доступа','lock'], home:['Главная','home'], agreements:['Совместные договорённости','chat'], 'my-research':['Мои результаты','file'], portrait:['Мой психологический портрет','spark'], 'my-data':['Мои данные','shield'], 'friends-visibility':['Что видят мои друзья','share'], demo:['Демонстрация','book'],connections:['Приватность и события','lock'], 'compare':['Сравнение с друзьями','pair'],'close-people':['Близкие люди','pair'], catalog:['Исследования','book'], interview:['Знакомство с собой','book'], report:['Личное интервью','file'],
   share:['Как меня понимать','share'], together:['Наш общий мир','pair'], talk:['Разговор вдвоём','chat'],
   jealousy:[jealousyTitle,'pair'], echo:[echoTitle,'moon'], world:['Мой внутренний мир','moon'], insights:['Графики и отчёты','file'], account:['Аккаунт и друзья','pair'], science:['Научная база','leaf'], settings:['Настройки','lock']
 };
@@ -6427,6 +6424,7 @@ function go(next, keepFocus=false) {
   if(route==='compare')clearComparison();
   route=next;phoneMenu=false;render();
   if(route==='compare')refreshComparisonFriends();
+  if(['connections','close-people'].includes(route))loadConnections();
   closeRouteLifecycle(next);
   if(next==='account'||next==='catalog'||next==='close-people')queueMicrotask(flushClosePublications);
   if(next==='account'&&!online.checked) configureOnline().then(()=>{if(route==='account')render();});
@@ -6438,8 +6436,8 @@ function render() {
     app.innerHTML='<main class="main narrow" aria-busy="true"><section class="panel" role="status"><p class="atlas-kicker">INNER ATLAS</p><h1>Открываем твой атлас</h1><p class="muted">Проверяем сохранённый сеанс.</p></section></main>';
     return;
   }
-  const views = {compare:comparisonPage,'help-navigation':livingHelp,library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
-  app.innerHTML = '<div class="layout" data-sidebar="'+sidebarMode()+'"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait'].map(navEntry).join('')+'<hr class="renaissance-nav-rule">'+['close-people','compare','my-data','library','help-navigation','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only sidebar-toggle" type="button" data-action="sidebar-cycle" aria-controls="navigation" aria-label="'+sidebarLabel(sidebarMode())+'" title="'+sidebarLabel(sidebarMode())+'">'+icon('menu')+'</button><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+btn('Сделать паузу','safety','bare')+themeOptions()+btn('Помощь и навигация','go:help-navigation','bare living-help-button')+'</div></header><main id="main" class="main" tabindex="-1"><div class="view" data-view="'+route+'">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
+  const views = {demo:demoPage,connections:connectionCenter,compare:comparisonPage,'help-navigation':livingHelp,library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
+  app.innerHTML = '<div class="layout" data-sidebar="'+sidebarMode()+'"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','my-research','portrait'].map(navEntry).join('')+'<hr class="renaissance-nav-rule">'+['close-people','compare','connections','my-data','library','help-navigation','settings'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only sidebar-toggle" type="button" data-action="sidebar-cycle" aria-controls="navigation" aria-label="'+sidebarLabel(sidebarMode())+'" title="'+sidebarLabel(sidebarMode())+'">'+icon('menu')+'</button><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+btn('Сделать паузу','safety','bare')+themeOptions()+btn('Помощь и навигация','go:help-navigation','bare living-help-button')+'</div></header><main id="main" class="main" tabindex="-1"><div class="view" data-view="'+route+'">'+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
   const entry=route==='catalog'?profile?.catalog?.progress?.[catalogFocus]:null;
   motionAfterRender([route,route==='catalog'?catalogFocus:null,entry?.view,entry?.cursor,
     route==='library'?libraryPage:null,route==='close-people'?closeNetwork.study:null,route==='close-people'?closeNetwork.tab:null].join('|'));
@@ -6793,7 +6791,7 @@ function validateProfile(input){
   for (const id of Object.keys(answers)) if(!ids.has(id)&&answers[id]?.type!=='o') delete answers[id];
   const guide=validateGuide(input.guide);
   const section=Number.isInteger(input.section)&&chapters[input.section]?input.section:null;
-  return {version:1,id:input.id,name:input.name,accountOwner:typeof input.accountOwner==='string'&&profileUuid.test(input.accountOwner)?input.accountOwner:null,answers,guide,section,catalog:catalogValidate(input.catalog),
+  return {version:1,id:input.id,name:input.name,accountOwner:typeof input.accountOwner==='string'&&profileUuid.test(input.accountOwner)?input.accountOwner:null,answers,guide,section,journal:cleanJournal(input.journal),alerts:input.alerts!==false,catalog:catalogValidate(input.catalog),
     resumeStudy:Object.hasOwn(catalogById,input.resumeStudy)?input.resumeStudy:null,
     cursor:itinerary(answers,section).includes(input.cursor)?input.cursor:null, done:input.done===true, unsafe:input.unsafe===true,
     selection:Array.isArray(input.selection)?[...new Set(input.selection.filter(id=>typeof id==='string'&&Object.hasOwn(answers,id)&&substantive(answers[id])))]:[],
