@@ -36,3 +36,18 @@
   .group-table table{table-layout:fixed;width:100%;font-size:8pt}
   .group-table :is(th,td){min-width:0;padding:4px;overflow-wrap:anywhere;print-color-adjust:exact}
 }
+.view[data-view="close-people"] .grid:has(>.close-person){grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1rem;margin-block:1rem}
+.view[data-view="close-people"] .close-person{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start}
+.close-person fieldset{border:0;padding:0}
+.close-person fieldset legend{font-weight:600;padding:0}
+.close-person [data-privacy]{accent-color:var(--accent);height:32px;padding:0;cursor:pointer}
+.close-person [data-permission]{padding:.4rem;font-size:.88rem}
+.close-person [data-permission][aria-pressed=true]{background:var(--accent);color:var(--bg)}
+#social-compare fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));min-width:0;gap:.45rem;border:0;padding:0}
+#social-report,#social-report :is(.group-results,.group-heatmap,.score-report,.panel),#social-compare select{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#social-report p{max-width:70ch;line-height:1.75}
+@media(max-width:600px){
+ .view[data-view="close-people"] .close-person{grid-template-columns:minmax(0,1fr);position:relative;padding:1rem}
+ .close-person .avatar{position:absolute;top:1rem;left:1rem}
+ .close-person h2{margin-left:4rem;min-height:3rem;padding-top:.45rem}
+}

@@ -383,14 +383,20 @@ function profilingPatternView(narrative){
       rows.map(row=>'<li>'+escape(row.event)+'</li>').join('')+'</ul><p>'+
       escape(comparison?text:text.split('. ')[0]+'.')+'</p></figure>').join('')+'</div></section>';
 }
-function prestigeConclusion(result,narrative=narrativeForResult(result),anchors=true){
-  const {findings,coverage,sufficient,recommendations}=narrative;
-  return '<section class="panel prestige-conclusion"><h3>Индивидуальное заключение</h3>'+
+function personalAdvice({recommendations}){
+  return recommendations.length?'<section class="panel">'+recommendations.map(text=>'<p>'+escape(text)+'</p>').join('')+'</section>':'';
+}
+function prestigeConclusion(result,narrative=narrativeForResult(result),anchors=true,standalone=true){
+  const {findings,coverage,sufficient}=narrative;
+  return '<section class="prestige-conclusion">'+(standalone?'<h3>Индивидуальное заключение</h3>':'')+
     (!sufficient?'<p class="muted">Содержательных ответов: '+coverage+'. Пока можно говорить об отдельных наблюдениях.</p>':'')+
-    findings.map(({heading,text,metric},index)=>'<section class="prestige-finding"'+(anchors&&(metric||index===0)?' id="finding-'+escape(metric??'overview')+'" tabindex="-1"':'')+
-      '><h4>'+escape(heading)+'</h4><p>'+escape(text)+'</p></section>').join('')+'</section>'+
-    (recommendations.length?'<section class="panel"><h3>Рекомендации и вопросы для размышления</h3>'+
-      recommendations.map(text=>'<p>'+escape(text)+'</p>').join('')+'</section>':'');
+    findings.map(({text,metric,questions},index)=>{
+      const related=result.metrics.filter(m=>m.stats&&m.id!==metric&&m.entries.some(e=>questions.includes(e.id))&&
+        !findings.some(f=>f.metric===m.id)&&findings.findIndex(f=>m.entries.some(e=>f.questions.includes(e.id)))===index);
+      return '<div class="prestige-finding" style="border:0"'+(anchors&&(metric||index===0)?' id="finding-'+escape(metric??'overview')+'" tabindex="-1"':'')+'>'+
+        (anchors?related.map(m=>'<span id="finding-'+escape(m.id)+'" tabindex="-1"></span>').join(''):'')+
+        '<p>'+escape(text)+'</p></div>';
+    }).join('')+'</section>'+(standalone?personalAdvice(narrative):'');
 }
 
 function profilingLinks(study,plan,answers){
@@ -529,7 +535,7 @@ function profileSettings(study,answers){
 }
 
 // Synthesis uses completed personal results only. Never used in a shared snapshot.
-function profileSynthesis(ready){
+function profileSynthesis(ready,shared=false){
   const anchors=ready.flatMap(({result})=>{
     const id=result.study.id;
     const metric=result.metrics.find(m=>m.id===narrativeProfiles[id][0]);
@@ -543,7 +549,7 @@ function profileSynthesis(ready){
     const reading=(a.high===b.high?together:apart)[Number(a.high)];
     result.push('<p>'+escape(reading)+'</p><small>'+escape(a.title+' · '+b.title)+'</small>');
   }
-  if(!result.length&&ready.length>1){
+  if(!shared&&!result.length&&ready.length>1){
     const settings=ready.flatMap(({result})=>{
       const narrative=narrativeForResult(result);
       return narrative.settings.filter(item=>item.contrast).map(item=>({title:result.study.title,text:item.text}));
@@ -552,5 +558,5 @@ function profileSynthesis(ready){
     if(first&&other)result.push('<p>В двух сферах особенно заметно, как меняется твоя реакция в зависимости от обстоятельств. '+
       escape(first.text+' '+other.text)+'</p><small>'+escape(first.title+' · '+other.title)+'</small>');
   }
-  return result.length?'<h3>Как связаны твои реакции</h3>'+result.join(''):'';
+  return result.length?'<h3>'+(shared?'Связи между открытыми результатами':'Как связаны твои реакции')+'</h3>'+result.join(''):'';
 }
