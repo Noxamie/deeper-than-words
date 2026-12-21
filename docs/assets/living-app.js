@@ -983,7 +983,7 @@ function adultConfirm(study) {
   openModal('Добровольное исследование для взрослых',
     '<p>Здесь можно отвечать без описания событий. Вопросы можно пропускать. Ответы не входят в общий маршрут, общий портрет или облачные копии автоматически.</p>'+
     '<label class="option"><input type="checkbox" required> Мне исполнилось 18 лет, и я хочу открыть это исследование</label>'+
-    modalActions('Открыть'),async()=>{const owner=personalOwner();if(trustedHere)await forgetTrust();if(owner!==personalOwner())return;adultScopes.add(owner);dialog.close();go('catalog');});
+    protectedField()+modalActions('Открыть'),async fields=>{const owner=personalOwner();await unlockProtected(fields);if(owner!==personalOwner())return;adultScopes.add(owner);dialog.close();go('catalog');});
 }
 function isIntimateResearch(research) {
   return typeof research==='string'&&research.startsWith('study-')&&catalogById[research.slice(6)]?.private===true;
@@ -1131,6 +1131,7 @@ async function intimateCloudAction(action,value){
   }
   if(action==='intimate-cloud-save'||action==='intimate-cloud-history'){
     if(!online.config.intimateBackup||!profile)throw new Error('Сначала открой свой профиль.');
+    if(!adultUnlocked())throw Error('Сначала открой исследование 18+.');
     const history=await cloudRpc('intimate_history');
     sameAccount();
     if(action==='intimate-cloud-save'){
@@ -1324,6 +1325,7 @@ function resetPersonalData(id) {
     '<p>Действие относится к этому устройству. Существующую копию в другом браузере или облаке нужно удалить отдельно.</p>')+
     '<label class="field">Для подтверждения напиши УДАЛИТЬ<input name="confirmation" required autocomplete="off"></label>'+
     modalActions('Удалить'),async form=>{
+    if(protectedStores.get(profile)?.box&&['all','history'].includes(id))throw Error('Для сброса всей истории сначала открой данные 18+.');
     if(form.get('confirmation')!=='УДАЛИТЬ') throw new Error('Введи УДАЛИТЬ для подтверждения.');
     stopAutomaticSync();
     if(closeAvailable()&&profileUuid.test(profile.id)&&(id==='all'||study)){
@@ -3468,6 +3470,8 @@ function validatedSavedRuns(runs,allowPrivate=false){
     })):[];
 }
 function onlineRestore(data,local=false) {
+  const protectedStore=protectedStores.get(profile);
+  if(local&&protectedStore&&!data.protectedBox)throw Error('Сначала заблокируй текущий профиль. Импорт не должен заменить отдельную копию 18+.');
   const intimate=local?null:privateLocalState();
   const localRuns=local?[]:collectionFor(savedRuns,[]).filter(run=>isIntimateResearch(run.research));
   const nextProfile=data.profile?validateProfile(data.profile):null;
@@ -3500,6 +3504,9 @@ function onlineRestore(data,local=false) {
   resumeCloudStudy=restoredStudy;
   if(oldSlot!==null) localWithdraw(oldSlot);
   if(nextProfile) {
+    if(account)localVersions.set(nextProfile,encryptedAccountLocal());
+    if(local&&data.protectedBox)protectedStores.set(nextProfile,{box:data.protectedBox,raw:encryptedAccountLocal()});
+    if(!local&&protectedStore)protectedStores.set(nextProfile,protectedStore);
     profile=nextProfile;active=oldSlot??0;questionId=profile.cursor??'';questionSection=profile.section;
     safetyBlock ||= profile.unsafe;
     if(safetyBlock){shared=[null,null];sharedLocal=[false,false];resetTalk();}
@@ -3887,7 +3894,7 @@ function accountUnlock(destination='home'){
     if(automaticSync?.busy)throw new Error('Дождись завершения текущего сохранения.');
     const password=fields.get('password');
     const data=await unseal(copy,password,'account-local');
-    if(accountIdentity()!==owner||data.profile?.accountOwner!==owner)throw new Error('Копия принадлежит другому аккаунту.');
+    if(copy!==encryptedAccountLocal()||accountIdentity()!==owner||data.profile?.accountOwner!==owner)throw new Error('Копия принадлежит другому аккаунту.');
     stopAutomaticSync();
     onlineRestore(data,true);
     storagePassword=password;diskEnabled=true;localSavedAt=data.localSavedAt??null;localSaveVerified=true;
@@ -4067,13 +4074,18 @@ function persist() {
   const snapshot=structuredClone(account?{...onlineSnapshot(true),localSavedAt:localAt,autoCloud:deviceCloudEnabled,cloudVersion:online.version}:
     {...profile,localSavedAt:localAt,localRuns:collectionFor(savedRuns,[])});
   const owner=profile.id;
-  const key=diskKey(password);
+  const key=diskKey(password),source=profile,store=protectedStores.get(profile);
   const status=document.querySelector('#draft-status');
   if(status)status.textContent='Сохраняется на устройстве…';
   pendingSaves++;refreshSaveBadge();
   saveQueue = saveQueue.then(async ()=>{
     try {
-      putDisk(destination,await seal(snapshot,password,account?'account-local':'private',key));
+      const previous=getDisk(destination);
+      const raw=account?await encodeLocal(snapshot,password,key,store):await seal(snapshot,password,'private',key);
+      if(account&&(previous!==getDisk(destination)||store&&store.raw!==previous||localVersions.has(source)&&localVersions.get(source)!==previous))throw Error('Копия изменилась.');
+      putDisk(destination,raw);
+      if(account)localVersions.set(source,raw);
+      if(store)store.raw=raw;
       if(profile?.id===owner){
         localSaveError=false;
         localSavedAt=localAt;
@@ -4101,6 +4113,7 @@ function updateProfile() {
 }
 function leaveProfile() {
   resumeCloudStudy=null;clearTimeout(draftTimer);draftTimer=null;
+  if(profile){adultScopes.delete(personalOwner());portraitScopes.delete(personalOwner());protectedStores.delete(profile);}
   active=null;profile=null;profileDiskKey=null;storagePassword='';diskEnabled=false;deviceCloudEnabled=false;localSavedAt=null;localSaveVerified=false;localSaveError=false;cloudSaveError=false;cloudWritePending=false;questionId='';questionSection=null;
 }
 async function lockWith(password, action) {
@@ -4675,6 +4688,7 @@ function settingsView(){
     '<div class="actions">'+btn('Руководство','go:help-navigation','bare')+btn('Научная база','go:science','bare')+'</div></div></section>';
 }
 function enableDisk(destination='settings',guided=false){
+  if(protectedStores.has(profile)){say('Для разделённой копии сохранение уже настроено.');return;}
   if(!profile)return;
   if(!diskEnabled&&encryptedAccountLocal()){accountUnlock(destination);return;}
   if(diskEnabled)return;
@@ -4696,6 +4710,7 @@ function enableDisk(destination='settings',guided=false){
       password,account?'account-local':'private');
     if(profile!==initialProfile||accountIdentity()!==initialAccount)throw new Error('Профиль сменился. Открой настройки сохранения заново.');
     try{putDisk(profileStorageKey(active),box);}catch{throw new Error('Браузер заблокировал сохранение. Можно скачать зашифрованный файл.');}
+    if(account)localVersions.set(profile,box);
     storagePassword=password;diskEnabled=true;localSavedAt=localAt;localSaveError=false;deviceCloudEnabled=sync;
     if(!account)sessionVault[active]=null;
     dialog.close();
@@ -4704,6 +4719,7 @@ function enableDisk(destination='settings',guided=false){
   });
 }
 function disableDisk(){
+  if(protectedStores.has(profile)){say('Сначала сохрани обе части копии. Для удаления используй «Мои данные».');return;}
   openModal('Выключить сохранение','<p>Зашифрованная копия в браузере будет удалена. Текущие ответы останутся в открытом профиле до закрытия страницы.</p>'+modalActions('Выключить'),async()=>{
     await saveQueue;await forgetTrust();putDisk(profileStorageKey(active),null);storagePassword='';diskEnabled=false;dialog.close();go('settings');
   });
