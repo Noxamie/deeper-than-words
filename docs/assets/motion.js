@@ -36,7 +36,6 @@ function motionAfterRender(key){
     const hero=view.querySelector('.atlas-hero,.atlas-report,.library-hero,.oauth-layout');
     const question=view.querySelector('#catalog-question');
     if(question){
-      // Match the preceding release byte for byte in the question transition.
       if(motionEnabled())question.animate(
         [{opacity:.12,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}],
         {duration:330,delay:0,fill:'backwards',easing:'cubic-bezier(.2,.7,.25,1)'});

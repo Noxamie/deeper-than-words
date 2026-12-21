@@ -66,10 +66,7 @@ function signatureTour(){
   show();
 }
 function signatureContact(){
-  const address='insensatee@mail.ru';
-  const topics=['Предложения по улучшению','Предложить исследование','Сообщения об ошибках','Сотрудничество','Партнёрство','Научные предложения','Другие вопросы'];
-  openModal('Обратная связь и сотрудничество','<p><a href="mailto:'+address+'">'+address+'</a></p><ul>'+
-    topics.map(topic=>'<li><a href="mailto:'+address+'?subject='+encodeURIComponent('INNER ATLAS · '+topic)+'">'+topic+'</a></li>').join('')+
-    '</ul><p role="status" data-contact-feedback></p><div class="actions">'+btn('Скопировать адрес','signature-copy','primary')+
+  openModal('Обратная связь','<p>Предложения и сообщения об ошибках можно оставить на GitHub. Обсуждение публичное. Не прикладывай личные ответы, имена, коды или снимки профиля.</p>'+
+    '<div class="actions"><a class="btn primary" href="https://github.com/Noxamie/deeper-than-words/issues" target="_blank" rel="noopener noreferrer">Открыть обсуждения на GitHub</a>'+
     btn('Закрыть','close','bare')+'</div>',async()=>{});
 }

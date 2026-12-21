@@ -1,4 +1,4 @@
-const version='atlas-shell-6e95ff120955';
+const version='atlas-shell-a17f59923a0a';
 const files=[
   "./",
   "./index.html",
@@ -8,6 +8,8 @@ const files=[
   "./assets/assessment.js?v=p4",
   "./assets/atlas-mark.svg",
   "./assets/atlas.css?v=polish",
+  "./assets/completion.css?v=41",
+  "./assets/completion.js?v=41",
   "./assets/connections.js?v=launch-1",
   "./assets/context-studies.js",
   "./assets/group-comparison.js?v=launch-1",
@@ -15,10 +17,10 @@ const files=[
   "./assets/home-journal.js?v=polish",
   "./assets/immersive.css?v=saving",
   "./assets/library.css",
-  "./assets/library.js?v=launch-1",
-  "./assets/living-app.js?v=p4",
+  "./assets/library.js?v=41",
+  "./assets/living-app.js?v=41",
   "./assets/living.css?v=connected",
-  "./assets/living.js?v=p4",
+  "./assets/living.js?v=41",
   "./assets/living/attachment.svg",
   "./assets/living/echo.svg",
   "./assets/living/icon-192.png",
@@ -44,7 +46,7 @@ const files=[
   "./assets/save-status.js?v=connected",
   "./assets/signature-studies.js",
   "./assets/signature.css",
-  "./assets/signature.js?v=launch-1",
+  "./assets/signature.js?v=41",
   "./assets/social.js?v=p4",
   "./assets/start.js?v=launch",
   "./assets/structured-questions.js",

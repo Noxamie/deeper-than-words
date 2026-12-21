@@ -257,6 +257,7 @@ function jealousyAccept(form) {
   }
   if(flow.mode==='solo') persist();
   go('jealousy');
+  if(flow.phase==='report')celebrate('jealousy',true);
 }
 function jealousyCards() {
   const rows = new Map();
@@ -970,6 +971,7 @@ function echoSubmit(form) {
   }
   persist();
   go('echo');
+  if(form.id==='echo-answer'&&echo.phase==='report')celebrate('echo',true);
 }
 const adultScopes=new Set();
 const portraitScopes=new Set();
@@ -1692,31 +1694,8 @@ function catalogBegin(mode) {
     enableDisk('catalog',true);
   }
 }
-const completionMessages=[
-  'Ещё один шаг к пониманию себя.',
-  'Спасибо, что нашлось время для себя.',
-  'Сейчас можно остановиться и выдохнуть.',
-  'У тебя появилось ещё немного пространства для размышлений.',
-  'Можно немного отдохнуть.',
-  'Сегодня у тебя был разговор с собой.'
-];
-let catalogCelebration=null;
-function completionCard(study){
-  if(catalogCelebration?.study!==study.id||catalogCelebration.owner!==profile.id)return '';
-  catalogCelebration=null;
-  if(getDisk('atlas-completion')==='off')return '';
-  const reaction=study.private?4:catalogStudies.indexOf(study)%completionMessages.length;
-  return '<section class="atlas-completion panel" aria-labelledby="completion-title">'+
-    '<svg class="atlas-cat" data-reaction="'+reaction+'" viewBox="0 0 120 90" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'+
-    '<path class="cat-tail" d="M75 73q28 4 25-15t-11-8"/><g class="cat-body">'+
-    '<path d="M36 72q-7-8-4-23l-2-26 19 10q8-2 17 0l17-10-2 26q6 27-16 29H48q-7 0-12-6Z"/>'+
-    '<path class="cat-eyes" d="M43 52q3-5 7 0m13 0q4-5 7 0"/><path d="M53 59q4 5 8 0m-30 0-11-3m11 9-10 1m61-7 10-3m-10 9 10 1"/>'+
-    '<path class="cat-paw" d="M36 72q-9-13-15-9t5 14"/><path class="cat-heart" d="M58 25C46 18 48 9 54 11q3 0 4 4 3-7 8-3 6 5-8 13Z"/></g></svg>'+
-    '<div><h2 id="completion-title">Исследование завершено</h2><p>'+completionMessages[reaction]+'</p>'+
-    '<p class="muted small" data-completion-save role="status">'+escape(saveStatus().label)+'</p><div class="actions">'+
-    btn('Открыть мой результат','atlas-jump:result','primary')+btn('К исследованиям','catalog-list','bare')+'</div></div></section>';
-}
 function catalogComplete(study,entry) {
+  const freshFinish=!entry.completed||entry.updated||entry.mode==='deep'&&entry.completed!=='deep';
   entry.view='report';
   entry.cursor=null;
   if(entry.completed!=='deep') entry.completed=entry.mode;
@@ -1727,10 +1706,11 @@ function catalogComplete(study,entry) {
   entry.publicationDate=entry.date;
   entry.publicationPending=ordinaryShareSupported(study);
   closePublicationStatus=null;
-  catalogCelebration={study:study.id,owner:profile.id};
+  const final=!study.private&&catalogState().combined&&catalogStudies.every(s=>s.private||profile.catalog.progress[s.id]?.completed==='deep');
   persist();
   go('catalog');
   closeAutoPublish(study,entry);
+  if(freshFinish)celebrate(study.id,study.private||['childhood','stress','echo','jealousy','conflict','self'].includes(study.id),final);
 }
 function catalogAdvance(skip,form) {
   const study=catalogById[catalogFocus], entry=catalogEntry(study);
@@ -1920,7 +1900,7 @@ function catalogReport(study) {
   const context=catalogState().combined?catalogNext(study):null;
 
   const result=personalScoring(study);
-  return completionCard(study)+scoringScreen(result)+personalJournal(study,narrativeForResult(result))+catalogDraftArchive(study)+
+  return scoringScreen(result)+personalJournal(study,narrativeForResult(result))+catalogDraftArchive(study)+
     '<div id="catalog-publication">'+closePublishedNotice(study.id)+'</div>'+
     '<section class="panel"><div class="actions">'+
       (sections.length?btn('Скачать карточку результата','catalog-result-card')+
@@ -4195,6 +4175,7 @@ function navEntry(key) {
     (route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+title+'</span></button>';
 }
 function go(next, keepFocus=false) {
+  dismissScene();
   if(next==='library'&&typeof libraryTopics==='undefined')return loadTopics(()=>go(next,keepFocus));
   partnerClearRead();
   if(draftTimer)persist();
@@ -4220,11 +4201,17 @@ function go(next, keepFocus=false) {
 }
 function render() {
   if(accountSessionChecking){
+    dismissScene();
     app.innerHTML='<main class="main narrow" aria-busy="true"><section class="panel" role="status"><p class="atlas-kicker">INNER ATLAS</p><h1>Открываем твой атлас</h1><p class="muted">Проверяем сохранённый сеанс.</p></section></main>';
     return;
   }
   const views = {demo:demoPage,connections:connectionCenter,compare:comparisonPage,'help-navigation':livingHelp,library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
   app.innerHTML = '<div class="layout" data-sidebar="'+sidebarMode()+'"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','portrait','close-people','settings'].map(navEntry).join('')+'<hr class="renaissance-nav-rule">'+['my-research','connections','library'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only sidebar-toggle" type="button" data-action="sidebar-cycle" aria-controls="navigation" aria-label="'+sidebarLabel(sidebarMode())+'" title="'+sidebarLabel(sidebarMode())+'">'+icon('menu')+'</button><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+btn('Сделать паузу','safety','bare')+themeOptions()+btn('Помощь и навигация','go:help-navigation','bare living-help-button')+'</div></header><main id="main" class="main" tabindex="-1"><div class="view" data-view="'+route+'">'+sectionLinks(route)+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
+  if(activeScene){
+    const target=document.querySelector(route==='catalog'?'#atlas-result':'#main');
+    if(!target||activeScene.owner!==profile||activeScene.page!==route||route==='catalog'&&catalogFocus!==activeScene.id)dismissScene();
+    else activeScene.target=target;
+  }
   const entry=route==='catalog'?profile?.catalog?.progress?.[catalogFocus]:null;
   motionAfterRender([route,route==='catalog'?catalogFocus:null,entry?.view,entry?.cursor,
     route==='library'?libraryPage:null,route==='close-people'?closeNetwork.study:null,route==='close-people'?closeNetwork.tab:null].join('|'));
@@ -4396,7 +4383,7 @@ function step(answer) {
   const ids=interviewRoute();
   const next=ids[ids.indexOf(questionId)+1];
   questionId=next??'';
-  if(!next && questionSection===null){profile.done=true;localWithdraw(active);cursor();go('report');return;}
+  if(!next && questionSection===null){profile.done=true;localWithdraw(active);cursor();go('report');celebrate('interview',false,true);return;}
   cursor();go('interview');
 }
 function keepDraft() {
@@ -4901,14 +4888,6 @@ document.addEventListener('click',event=>{
   if(action==='living-fullscreen'){livingFullscreen();return;}
   if(action==='signature-tour'){signatureTour();return;}
   if(action==='signature-contact'){signatureContact();return;}
-  if(action==='signature-copy'){
-    if(!navigator.clipboard?.writeText){say('Адрес можно выделить и скопировать вручную.');return;}
-    navigator.clipboard.writeText('insensatee@mail.ru').then(()=>{
-      const feedback=dialog.querySelector('[data-contact-feedback]');
-      if(feedback)feedback.textContent='Адрес скопирован.';
-    }).catch(()=>say('Адрес можно выделить и скопировать вручную.'));
-    return;
-  }
   if(action==='sidebar-cycle'){cycleSidebar(button);return;}
   if(action==='welcome'&&/^[0-3]$/.test(value)){showWelcome(Number(value));return;}
   if(action==='welcome-skip'){finishWelcome();return;}

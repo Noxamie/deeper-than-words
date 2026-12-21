@@ -1,0 +1,38 @@
+.finish-scene{position:fixed;z-index:39;inset:auto 1.4rem 1.5rem auto;display:grid;grid-template-columns:8rem 1fr;align-items:center;width:min(26rem,calc(100vw - 2rem));padding:.85rem 2.4rem .85rem .6rem;background:var(--card);color:var(--ink);border:1px solid var(--stroke);border-radius:1.75rem;box-shadow:0 12px 50px #0002}
+.finish-scene p{font:500 1.25rem/1.2 var(--display);margin:0 0 .65rem}
+.finish-scene .btn{min-height:44px}
+.finish-cat{width:100%;overflow:visible}
+.finish-cat .coat{fill:var(--card2)}
+.finish-cat :is(g,.ear,.tail,.spark,.rays){transform-box:fill-box;transform-origin:center}
+.finish-cat :is(.ear,.kitten,.tail){transform-origin:bottom center}
+.finish-cat .paw{transform-origin:bottom right}
+.finish-scene .scene-close{position:absolute;top:0;right:0;width:44px;height:44px;font:1.55rem var(--sans);color:inherit;background:none;border:0;cursor:pointer}
+.finish-scene:not([data-mood=final]) .rays{display:none}
+@media(max-width:760px){.finish-scene{inset:auto 1rem calc(5.2rem + env(safe-area-inset-bottom)) 1rem;grid-template-columns:28% 1fr;gap:.45rem;margin:auto}.finish-scene p{font-size:1.1rem}.finish-scene .btn{padding-inline:.7rem}}
+@media print{.finish-scene{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-motion=off]) .finish-scene{
+  animation:arrive-cat .44s cubic-bezier(.15,.86,.27,1.14) backwards;
+  &.leaving{animation:arrive-cat .26s reverse forwards;pointer-events:none}
+  & p{animation:arrive-cat .38s .32s backwards}
+  & .eyes{animation:kit-blink 1.84s .46s 3}
+  & .ear{animation:kit-twitch 1.7s .2s 3}
+  & .tail{animation:kit-wag 1.25s ease-in-out 4}
+  & .spark{animation:kit-heart 1.7s .2s 3}
+  & .paw{animation:kit-wave .62s .55s 4}
+  & .kitten{animation:kit-bounce .86s .35s 2}
+  &[data-mood=quiet] .kitten{animation:kit-breathe 2.6s ease-in-out 2}
+  &[data-mood=quiet] .paw{animation:none}
+  &[data-mood=quiet] .tail{animation-duration:2.6s}
+  &[data-mood=final] .rays{animation:kit-heart 1s .35s 5}
+  &[data-mood=final] .kitten{animation-iteration-count:4}
+ }
+}
+@keyframes arrive-cat{from{transform:translateY(25px) scale(.93);opacity:0}to{transform:none;opacity:1}}
+@keyframes kit-blink{42%,56%{transform:scaleY(.14)}}
+@keyframes kit-twitch{35%,60%{transform:rotate(-9deg)}48%{transform:rotate(6deg)}}
+@keyframes kit-wag{50%{transform:rotate(19deg)}}
+@keyframes kit-heart{50%{transform:translateY(-5px) scale(1.22)}}
+@keyframes kit-wave{50%{transform:rotate(32deg)}}
+@keyframes kit-bounce{20%{transform:scale(1.04,.91)}55%{transform:translateY(-10px) scale(.97,1.04)}}
+@keyframes kit-breathe{50%{transform:scale(1.02,.96)}}

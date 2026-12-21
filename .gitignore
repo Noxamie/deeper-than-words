@@ -9,3 +9,31 @@ __pycache__/
 
 # Local archive. Keep outside docs/ and never publish its contents.
 /.private/
+
+# Private rules, diagnostics and local exports
+**/.private/
+**/.env*
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*.key
+*.p12
+*.bundle
+*.har
+*.trace
+**/playwright-report/
+**/test-results/
+**/node_modules/
+*.sqlite
+*.sqlite3
+*.db
+*.sql.bak
+*.zip
+*.tgz
+*.tar
+*.7z
+*.log
+*.pfx
+credentials*.json
+service-account*.json

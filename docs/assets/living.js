@@ -11,7 +11,7 @@ function livingHelp(){
       ['Что нового','Изменения в приложении.','living-library:updates'],
       ['Условия использования','Назначение исследований и правила обмена.','living-library:terms'],
       ['Частые вопросы','Поиск по ответам об аккаунте и данных.','living-library:faq'],
-      ['Обратная связь и сотрудничество','Письмо разработчику.','signature-contact']
+      ['Обратная связь и сотрудничество','Публичные обращения на GitHub.','signature-contact']
     ].map(([title,copy,action])=>'<section><h2>'+title+'</h2><p>'+copy+'</p>'+btn('Открыть '+title.toLocaleLowerCase('ru'),action,'bare','arrow')+'</section>').join('')+'</div>';
 }
 const livingRegions=[
