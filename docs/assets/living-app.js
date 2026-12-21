@@ -1908,8 +1908,8 @@ function catalogReport(study) {
     '<div id="catalog-publication">'+closePublishedNotice(study.id)+'</div>'+
     '<section class="panel"><div class="actions">'+
       (sections.length?btn('Скачать карточку результата','catalog-result-card')+
-        (study.edition?'<p>Это личное исследование. Передача партнёру внутри приложения недоступна.</p>':btn('Скачать или выбрать материалы для друга','catalog-export')):'')+
-      (study.private&&!study.edition&&entry.completed&&!entry.updated&&partnerSharingAvailable()?btn('Поделиться с партнёром 18+','partner-compose-study:'+study.id):'')+
+        (study.edition?'<p>Это личное исследование. Для обмена требуется отдельное разрешение.</p>':btn('Скачать или выбрать материалы для друга','catalog-export')):'')+
+      (study.private&&entry.completed&&!entry.updated&&partnerSharingAvailable()?btn('Поделиться с партнёром 18+','partner-compose-study:'+study.id):'')+
       (study.private&&intimateDataset(study)?btn('Личные диаграммы PNG','catalog-intimate-chart:png')+
         btn('Личные диаграммы SVG','catalog-intimate-chart:svg'):'')+
       btn('Проверить и обновить ответы','catalog-review')+(entry.completed?btn('Пройти заново','catalog-repeat','bare'):'')+
@@ -4042,6 +4042,7 @@ async function unseal(raw,password,purpose) {
   try {
     if(typeof raw !== 'string'||raw.length>2000000) throw new Error();
     const box = JSON.parse(raw);
+    if(purpose==='account-local'&&box.purpose==='account-split-v2')purpose=box.purpose;
     if(box.format!==format||box.version!==1||box.purpose!==purpose) throw new Error();
     const salt=from64(box.salt), iv=from64(box.iv);
     if(salt.length!==16||iv.length!==12) throw new Error();

@@ -29,10 +29,11 @@ function partnerConsent(label){
 function partnerFinishedStudies(){
   return catalogStudies.filter(study=>{
     const entry=profile?.catalog?.progress?.[study.id];
-    return study.private&&!study.edition&&entry?.completed&&!entry.updated&&entry.view==='report';
+    return study.private&&entry?.completed&&!entry.updated&&entry.view==='report';
   });
 }
 function partnerPayload(study,parts,joint,sender,recipient){
+  if(study.edition)return partnerEdition(study,parts,joint,sender,recipient);
   const result=personalScoring(study);
   const dataset=intimateDataset(study);
   const sections={};
@@ -66,7 +67,7 @@ function partnerCompose(friendId,studyId){
       '<option value="'+study.id+'">'+escape(study.title)+'</option>').join('')+'</select></label>'+
     '<fieldset><legend>Что открыть</legend>'+Object.entries(partnerPartLabels).map(([id,label])=>
       '<label class="option"><input type="checkbox" name="part" value="'+id+'"> '+label+'</label>').join('')+'</fieldset>'+
-    '<label class="option"><input type="checkbox" name="joint"> Разрешить совместный отчёт, если партнёр тоже разрешит</label>'+
+    '<div data-period-scopes></div><label class="option"><input type="checkbox" name="joint"> Разрешить совместный отчёт, если партнёр тоже разрешит</label>'+
     '<p>Совместный отчёт использует открытые диаграммы. Для него используйте один длинный пароль передачи на двоих. Передай пароль партнёру отдельно. Новая отправка заменит предыдущую для этого партнёра и исследования.</p>'+
     passwordField('Пароль передачи',20,'new-password')+
     partnerConsent('Мне исполнилось 18 лет, и я хочу отправить выбранные материалы этому человеку')+modalActions('Отправить'),async fields=>{
@@ -79,6 +80,12 @@ function partnerCompose(friendId,studyId){
       if(!study||!friends.some(item=>item.friend_id===friend)||!parts.length)throw new Error('Выбери партнёра, исследование и разделы.');
       if(joint&&!parts.includes('charts'))throw new Error('Для совместного отчёта открой диаграммы.');
       if(profile!==profileAtOpen||!adultUnlocked())throw new Error('Открой нужное исследование заново.');
+      if(study.edition){
+        if(!partnerFinishedStudies().includes(study))throw Error('Заверши прохождение.');
+        if(await cloudRpc('partner_periods_ready').catch(()=>false)!==true)throw Error('Обмен новыми исследованиями пока недоступен на сервере.');
+        check();
+        if(study.id==='evolution')for(const k of Object.keys(partnerPeriods))if(fields.getAll('period').includes(k))parts.push(k);
+      }
       const {revision}=await partnerRead(friend);
       check();
       if(profile!==profileAtOpen||!adultUnlocked())throw new Error('Профиль закрыт.');
@@ -90,6 +97,7 @@ function partnerCompose(friendId,studyId){
       check();
       dialog.close();say('Выбранные материалы открыты партнёру.');
     });
+  partnerSelectors();
 }
 async function partnerInbox(friend){
   const check=partnerContext();
@@ -103,7 +111,7 @@ async function partnerInbox(friend){
       const own=item.joint&&sent.find(other=>other.study===item.study&&profileUuid.test(other.id));
       const key=friend.friend_id+'~'+item.id;
       return '<li><strong>'+escape(study.title)+'</strong><p>'+escape((item.sent?'Отправлено':'Получено')+' · '+dateTimeLabel(item.date))+
-        '</p><p>'+escape(item.parts.map(part=>partnerPartLabels[part]).filter(Boolean).join(' · '))+'</p>'+
+        '</p><p>'+escape(item.parts.map(part=>partnerPartLabels[part]||partnerPeriods[part]).filter(Boolean).join(' · '))+'</p>'+
         btn(item.sent?'Отозвать':'Открыть',(item.sent?'partner-revoke:':'partner-open:')+key,'bare')+
         (!item.sent&&own?btn('Совместный отчёт','partner-open:'+key+'~'+own.id,'bare'):'')+'</li>';
     }).join('')+'</ul>':'<p>Пока нет открытых материалов 18+.</p>')+
@@ -114,7 +122,8 @@ async function partnerDecode(item,password,sender,recipient){
   const packet=await unseal(JSON.stringify(item.envelope),password,'intimate-share');
   if(packet.version!==1||packet.sender!==sender||packet.recipient!==recipient||
     packet.study!==item.study||packet.joint!==item.joint||!partnerStudy(packet.study)||
-    !packet.sections||item.parts.some(part=>!Object.hasOwn(partnerPartLabels,part)||!Array.isArray(packet.sections[part])))
+    (partnerStudy(packet.study).edition&&(packet.method!=='reflection-1'||JSON.stringify(packet.scope)!==JSON.stringify(item.parts)))||
+    !packet.sections||item.parts.filter(k=>!(packet.study==='evolution'&&Object.hasOwn(partnerPeriods,k))).some(part=>!Object.hasOwn(partnerPartLabels,part)||!Array.isArray(packet.sections[part])))
     throw new Error('Не удалось проверить материалы.');
   return packet;
 }
@@ -125,6 +134,7 @@ function partnerCharts(packet,parts){
   }):[];
 }
 function partnerComparison(mine,theirs,mineParts,theirParts){
+  if(partnerStudy(mine.study)?.edition)return editionGraph(mine,mineParts,theirs,theirParts);
   const axes=[];
   if(mine.method&&mine.method===theirs.method){
     const first=partnerCharts(mine,mineParts).map(section=>validScoreMetric(section.score));
@@ -194,7 +204,8 @@ async function partnerAction(action,value){
         await partnerRead(friendId,id,outgoing,true);
         check();
         if(document.hidden)throw new Error('Вернись на вкладку и открой материалы заново.');
-        const contents=mine?partnerComparison(mine,theirs,own.parts,incoming.parts):incoming.parts.map(part=>{
+        const contents=mine?partnerComparison(mine,theirs,own.parts,incoming.parts):incoming.parts.filter(k=>Object.hasOwn(partnerPartLabels,k)).map(part=>{
+          if(part==='charts'&&partnerStudy(theirs.study).edition)return editionGraph(theirs,incoming.parts);
           const sections=part==='charts'?partnerCharts(theirs,incoming.parts):onlineSections(theirs.sections[part]);
           const markup=part==='charts'?'<div class="score-rings">'+sections.map(section=>
             scoreRing(validScoreMetric(section.score),'Значение по ответам, учтённым в этой шкале.')).join('')+'</div>':
@@ -204,4 +215,64 @@ async function partnerAction(action,value){
         partnerShowPrivate(outgoing?'Совместный отчёт 18+':partnerStudy(theirs.study).title,contents,friendId,id,outgoing);
       });
   }
+}
+
+const partnerPeriods={prior:'Ближайший прошлый этап',older:'Более ранний этап'};
+function partnerSelectors(){
+  const target=dialog.querySelector('[data-period-scopes]');
+  if(!target)return;
+  const study=catalogById[dialog.querySelector('[name=study]').value];
+  const plan=study.edition?editionQuestions(study,catalogEntry(study).mode):[];
+  target.innerHTML=study.edition?'<p>Передаётся только это прохождение. Диаграммы показывают три уровня по отдельным темам. Заключения могут описывать твои реакции. Скачанные копии и снимки экрана нельзя отозвать.</p>'+
+    (study.id==='evolution'?'<p>По умолчанию только настоящее. Названия этапов и сведения о воспоминаниях остаются у тебя. Совместное сравнение касается только взаимно открытых этапов.</p>'+
+      Object.entries(partnerPeriods).filter(([k])=>plan.some(q=>q.key.startsWith(k)&&q.key!==k&&intimateKnown(q)!==null)).map(([k,t])=>
+        '<label class="option"><input type="checkbox" name="period" value="'+k+'"> Включить этап «'+t+'» в выбранные разделы</label>').join(''):''):'';
+}
+document.addEventListener('change',e=>{
+ if(e.target.matches('select[name=study],select[name=friend]')&&dialog.contains(e.target)&&dialog.querySelector('[data-period-scopes]')){
+   dialog.querySelectorAll('input[type=checkbox]').forEach(input=>input.checked=false);
+   partnerSelectors();
+ }
+});
+function partnerEdition(study,parts,joint,sender,recipient){
+ const plan=editionQuestions(study,catalogEntry(study).mode);
+ const selected=plan.filter(q=>{
+   if(intimateKnown(q)===null)return false;
+   if(study.id!=='evolution')return true;
+   const earlier=/^(prior|older)\d+$/.exec(q.key);
+   return earlier?parts.includes(earlier[1]):/^(now\d+|importance\d+|support|pause|signal|pace|strain|balance)$/.test(q.key);
+ });
+ const allowed=new Set(selected.map(q=>q.id)),sections={};
+ if(parts.includes('answers'))sections.answers=selected.map(q=>({title:q.prompt,rows:[[q.prompt,catalogLabel(q)]]}));
+ if(parts.includes('conclusions'))sections.conclusions=editionReport(study).findings.filter(f=>
+   f.questions.length>1&&f.questions.every(id=>allowed.has(id))).map(f=>({title:'Личное наблюдение',note:f.text,rows:[]}));
+ if(parts.includes('charts'))sections.charts=selected.filter(q=>/^(now|prior|older)\d+$/.test(q.key)).map(q=>{
+   const n=intimateKnown(q);
+   return {key:q.key,band:n<2?1:n===2?2:3};
+ });
+ for(const k of Object.keys(sections))if(!sections[k].length)throw Error('Для выбранного раздела пока мало ответов. Измени выбор.');
+ return {version:1,study:study.id,method:'reflection-1',sender,recipient,joint,sections,scope:[...parts]};
+}
+function editionAxes(packet,parts){
+ if(!parts.includes('charts')||packet.method!=='reflection-1')return [];
+ const lines=packet.study==='evolution'?periodLines:editionTopics[packet.study];
+ return packet.sections.charts.flatMap(({key,band})=>{
+  const match=/^(now|prior|older)(\d+)$/.exec(key);
+  if(!match||![1,2,3].includes(band)||!lines?.[match[2]]||
+     match[1]!=='now'&&(packet.study!=='evolution'||!parts.includes(match[1])))return [];
+  const title=(partnerPeriods[match[1]]||'Сейчас')+' · '+lines[match[2]][0];
+  return [{key,band,title}];
+ });
+}
+function editionGraph(packet,parts,other,otherParts){
+ if(other&&(!packet.joint||!other.joint||packet.study!==other.study||packet.method!==other.method))return '';
+ const peer=other?editionAxes(other,otherParts):[];
+ const line=(name,value)=>'<p>'+name+' · '+['','нижняя','средняя','верхняя'][value]+' ступень</p><meter min="0" max="3" value="'+value+'" aria-label="'+name+'"></meter>';
+ const rows=editionAxes(packet,parts).map(axis=>{
+  const match=peer.find(item=>item.key===axis.key);
+  if(other&&!match)return '';
+  return '<figure class="score-figure"><figcaption>'+escape(axis.title)+'</figcaption>'+line(other?'Ты':'Партнёр',axis.band)+
+    (match?line('Партнёр',match.band)+'<p>'+(match.band===axis.band?'Одна ступень':'Разные ступени')+'</p>':'')+'</figure>';
+ }).join('');
+ return rows?'<p>Две нижние и две верхние позиции объединены попарно. Это '+(packet.study==='evolution'?'выраженность в выбранном периоде. Этапы жизни могут не совпадать по времени.':'частота реакции, включая сложные ситуации.')+'</p>'+rows:'<p>Нет общих открытых показателей.</p>';
 }

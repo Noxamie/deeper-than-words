@@ -1,4 +1,4 @@
-const version='atlas-shell-aa4d6f0db41d';
+const version='atlas-shell-2362f9ad98f2';
 const files=[
   "./",
   "./index.html",
@@ -18,8 +18,8 @@ const files=[
   "./assets/identity.css?v=50",
   "./assets/immersive.css?v=saving",
   "./assets/library.css",
-  "./assets/library.js?v=41",
-  "./assets/living-app.js?v=50",
+  "./assets/library.js?v=51",
+  "./assets/living-app.js?v=51",
   "./assets/living.css?v=connected",
   "./assets/living.js?v=41",
   "./assets/living/attachment.svg",
@@ -35,7 +35,7 @@ const files=[
   "./assets/prestige-report.js?v=launch-1",
   "./assets/prestige-ui.js",
   "./assets/prestige.css",
-  "./assets/private-partner.js",
+  "./assets/private-partner.js?v=51",
   "./assets/product-interior.css?v=p4",
   "./assets/product.css?v=p4",
   "./assets/profiling-rules.js?v=launch-1",
@@ -53,7 +53,7 @@ const files=[
   "./assets/start.js?v=launch",
   "./assets/structured-questions.js",
   "./assets/study-catalog.js",
-  "./assets/trusted-device.js?v=50",
+  "./assets/trusted-device.js?v=51",
   "./assets/welcome.js?v=p4",
   "./assets/worlds.css?v=deep-insight",
   "./assets/worlds.js?v=polish",

@@ -148,7 +148,7 @@ async function encodeLocal(snapshot,password,key,store){
   if(!store.key&&!ordinaryOnly({...snapshot,profile:{...snapshot.profile,unsafe:false,resumeStudy:null}}))throw Error('Открой данные 18+ перед изменением.');
   const inner=store.key?await seal(part,null,'protected-v2',store.key):store.box;
   if(!inner||inner.length>2000000)throw Error('Превышен размер копии.');
-  const raw=await seal({...clean,protectedBox:inner},password,'account-local',key);
+  const raw=await seal({...clean,protectedBox:inner},password,'account-split-v2',key);
   if(raw.length>2000000)throw Error('Превышен размер копии.');
   return raw;
 }
@@ -167,7 +167,7 @@ async function unlockProtected(fields){
   const before=encryptedAccountLocal(),password=storagePassword;
   const snapshot=structuredClone(onlineSnapshot(true));
   if(part){
-    if(!ordinaryOnly(snapshot))throw Error('Сначала сохрани отдельную копию имеющихся ответов.');
+    if(!ordinaryOnly({...snapshot,profile:{...snapshot.profile,unsafe:false,resumeStudy:null}}))throw Error('Сначала сохрани отдельную копию имеющихся ответов.');
     joinLocal(snapshot,part);
   }
   const store={key};
