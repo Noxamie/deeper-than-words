@@ -369,6 +369,7 @@ function prestigeFindings(result,plan,readAnswer) {
   return {findings,episodes,settings,coverage:answers.size,answers,sufficient,recommendations:sufficient?[practice,check]:[]};
 }
 function narrativeForResult(result){
+  if(result.study.edition)return editionReport(result.study);
   return prestigeFindings(result,catalogPlan(result.study,'deep'),catalogLabel);
 }
 function profilingPatternView(narrative){

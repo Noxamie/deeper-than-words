@@ -73,6 +73,7 @@ const intimateCompareDetails=new Set(['comparisonMode','target','dimensions','co
 const intimatePastFields=new Set(['habits','pastFeeling','nostalgia','repeat','closure','talkPast','expectations','motivesPast']);
 const intimateNowFields=new Set(['present','emotional','motivesNow','pressure','uniqueness','novelty','wanted','currentBody','afterNeed','talkNeeds']);
 function intimateQuestions(study,adaptive=true){
+  if(study.edition)return editionQuestions(study,"deep",adaptive);
   const fields=intimateBank[study.id];
   if(!fields)return [];
   const make=(key,prompt,labels,kind='choice',missing=intimateNA)=>({id:study.id+'-v2-'+key,key,
@@ -302,6 +303,7 @@ function intimateGraphs(d){
     (distributionCharts.length?'<div class="score-grid">'+distributionCharts.join('')+'</div>':'');
 }
 function intimateMain(result){
+  if(result.study.edition)return editionReport(result.study).chart;
   if(!result.study.private)return '';
   const d=intimateDataset(result.study);
   if(!d)return '';

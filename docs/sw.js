@@ -1,4 +1,4 @@
-const version='atlas-shell-d4adb9f3ad47';
+const version='atlas-shell-cc9c65993eba';
 const files=[
   "./",
   "./index.html",
@@ -31,6 +31,7 @@ const files=[
   "./assets/motion.js?v=polish",
   "./assets/navigation.css?v=launch-1",
   "./assets/oauth.js?v=account-session",
+  "./assets/periods.js?v=50",
   "./assets/prestige-report.js?v=launch-1",
   "./assets/prestige-ui.js",
   "./assets/prestige.css",

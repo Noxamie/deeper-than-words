@@ -29,7 +29,7 @@ function partnerConsent(label){
 function partnerFinishedStudies(){
   return catalogStudies.filter(study=>{
     const entry=profile?.catalog?.progress?.[study.id];
-    return study.private&&entry?.completed&&!entry.updated&&entry.view==='report';
+    return study.private&&!study.edition&&entry?.completed&&!entry.updated&&entry.view==='report';
   });
 }
 function partnerPayload(study,parts,joint,sender,recipient){

@@ -1161,6 +1161,7 @@ async function intimateCloudAction(action,value){
         const validated=catalogValidate(contents.data);
         const studies=catalogStudies.filter(study=>study.private);
         for(const study of studies){
+          if(study.edition&&!validated.progress[study.id])continue;
           resetStudyAnswers(study);
           for(const [id,answer] of Object.entries(validated.answers))
             if(id.startsWith(study.id+'-'))catalogState().answers[id]=answer;
@@ -1176,7 +1177,7 @@ async function intimateCloudAction(action,value){
   if(action==='intimate-cloud-share'){
     if(!adultUnlocked())throw new Error('Сначала открой личное исследование 18+ и подтверди возраст.');
     const friends=online.friends.filter(friend=>friend.accepted);
-    const studies=catalogStudies.filter(study=>study.private&&profile?.catalog?.progress[study.id]?.completed);
+    const studies=catalogStudies.filter(study=>study.private&&!study.edition&&profile?.catalog?.progress[study.id]?.completed);
     const sections=studies.flatMap(study=>{
       const result=personalScoring(study);
       const dataset=intimateDataset(study);
@@ -1469,6 +1470,7 @@ function catalogLabel(q) {
   return Array.isArray(value)?value.map(i=>q.options[i]).join(' · '):q.options[value];
 }
 function catalogPlan(study,mode,historical=false) {
+  if(study.edition)return editionQuestions(study,mode);
   const short=mode==='short';
   const position=catalogStudies.indexOf(study);
   let existing=[];
@@ -1646,7 +1648,7 @@ function catalogTime(study) {
   return '8–16 мин · до 30 мин';
 }
 function atlasArt(study,className=''){
-  const asset=study?'living/'+study.id+'.svg':'atlas-orbit.svg';
+  const asset=study?.edition?"living/intimacy.svg":study?'living/'+study.id+'.svg':'atlas-orbit.svg';
   return '<img class="'+className+'" src="./assets/'+escape(asset)+'" alt="" decoding="async"'+
     (className==='atlas-cover'?' loading="lazy"':'')+'>';
 }
@@ -1905,7 +1907,7 @@ function catalogReport(study) {
     '<section class="panel"><div class="actions">'+
       (sections.length?btn('Скачать карточку результата','catalog-result-card')+
         btn('Скачать или выбрать материалы для друга','catalog-export'):'')+
-      (study.private&&entry.completed&&!entry.updated&&partnerSharingAvailable()?btn('Поделиться с партнёром 18+','partner-compose-study:'+study.id):'')+
+      (study.private&&!study.edition&&entry.completed&&!entry.updated&&partnerSharingAvailable()?btn('Поделиться с партнёром 18+','partner-compose-study:'+study.id):'')+
       (study.private&&intimateDataset(study)?btn('Личные диаграммы PNG','catalog-intimate-chart:png')+
         btn('Личные диаграммы SVG','catalog-intimate-chart:svg'):'')+
       btn('Проверить и обновить ответы','catalog-review')+(entry.completed?btn('Пройти заново','catalog-repeat','bare'):'')+
