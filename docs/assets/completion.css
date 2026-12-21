@@ -36,3 +36,14 @@
 @keyframes kit-wave{50%{transform:rotate(32deg)}}
 @keyframes kit-bounce{20%{transform:scale(1.04,.91)}55%{transform:translateY(-10px) scale(.97,1.04)}}
 @keyframes kit-breathe{50%{transform:scale(1.02,.96)}}
+.companion-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));gap:.5rem}
+.companion-grid label{cursor:pointer;display:grid;justify-items:center;align-content:center;position:relative;padding:.75rem .4rem;border:1px solid var(--stroke);border-radius:var(--corner)}
+.companion-grid input{position:absolute;top:.3rem;left:.3rem}
+.companion-grid label:has(:checked){background:var(--quiet);border-color:var(--accent)}
+.companion-grid :is(svg,span){width:86px;height:80px;text-align:center;font:3rem/80px var(--display)}
+.companion-grid .rays{display:none}
+.finish-scene .animal-owl .paw{animation-duration:1.2s!important}
+.finish-scene .animal-rabbit .ear{animation-duration:.86s!important}
+.finish-scene .animal-panda .kitten{animation-duration:1.45s!important}
+.finish-scene .animal-bear .paw{animation-duration:1s!important}
+.finish-scene .animal-fox .tail{animation-duration:.9s!important}

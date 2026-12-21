@@ -1,4 +1,4 @@
-const version='atlas-shell-d7fb1fb5fec2';
+const version='atlas-shell-d4adb9f3ad47';
 const files=[
   "./",
   "./index.html",
@@ -8,8 +8,8 @@ const files=[
   "./assets/assessment.js?v=p4",
   "./assets/atlas-mark.svg",
   "./assets/atlas.css?v=polish",
-  "./assets/completion.css?v=41",
-  "./assets/completion.js?v=41",
+  "./assets/completion.css?v=50",
+  "./assets/completion.js?v=50",
   "./assets/connections.js?v=50",
   "./assets/context-studies.js",
   "./assets/group-comparison.js?v=launch-1",
