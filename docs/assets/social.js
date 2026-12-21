@@ -236,7 +236,14 @@ function socialReading({axes,names}){
     const reading=sharedInterpretation(study,axis.metrics)?.replace(sharedPrompts[study],'').trim();
     if(reading&&context)stories.push('«'+axis.label+'». '+reading+' '+(contrast?'Здесь легко '+context[2]+'.':'В этой ситуации общей опорой может быть '+context[0]+'.'));
   }
-  return main+stories.map(t=>'<p>'+escape(t)+'</p>').join('')+part('Что объединяет участников',common.join(' ')||'Пока нет общей выраженной тенденции у всех участников.')+
+  const directions=[
+    ['Общее направление',valid.filter(a=>a.metrics.every(m=>m.stats.level===a.first.stats.level)&&['high','low'].includes(a.first.stats.level))],
+    ['Разные отклики',valid.filter(a=>new Set(a.metrics.map(m=>m.stats.level)).size>1)],
+    ['Нет общей выраженной тенденции',valid.filter(a=>a.metrics.every(m=>m.stats.level===a.first.stats.level)&&['middle','mixed'].includes(a.first.stats.level))]
+  ];
+  const overview='<div class="shared-index">'+directions.filter(([,items])=>items.length).map(([title,items])=>
+    '<section><h3>'+title+'</h3><ul>'+items.map(a=>'<li>'+escape(a.label)+'</li>').join('')+'</ul></section>').join('')+'</div>';
+  return main+overview+stories.map(t=>'<p>'+escape(t)+'</p>').join('')+part('Что объединяет участников',common.join(' ')||'Пока нет общей выраженной тенденции у всех участников.')+
     part('В чём вы различаетесь',(different.join(' ')||'Явных различий в общем направлении ответов не видно.')+
       (uncertain.length?' В темах «'+uncertain.join('», «')+'» близкие оценки могут скрывать разные ситуации.':''))+
     part('Эмоциональные потребности',noveltyContrast?'При выборе общего дела одному может быть особенно дорог интерес к неизвестному, а другому — возможность заранее представить, как пройдёт день. Стоит уточнить, так ли это для вас.':'В теме «'+catalogById[ids[0]].title+'» у каждого может быть своя опора. Один из возможных ориентиров — '+need+'. Что это значит для каждого из вас, лучше уточнить в разговоре.')+

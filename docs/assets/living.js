@@ -29,12 +29,13 @@ const livingRegions=[
 function livingMapEntry({result,insight}){
   const study=result.study;
   const metrics=insight.scored.filter(metric=>metric.stats&&metric.entries.length);
+  const coverage=metrics.length?'<div class="map-key">Полнота ответов по шкалам</div>':'';
   const assessment=metrics.length?'<dl>'+metrics.map(metric=>
-    '<div><dt>'+escape(scoreLabel(metric))+'</dt><dd><strong>'+escape(scoreValue(metric))+'</strong><span>'+
+    '<div><dt>'+escape(scoreLabel(metric))+(metric.total?'<meter class="evidence" aria-label="Ответов по шкале" min="0" max="'+metric.total+'" value="'+metric.entries.length+'"></meter>':'')+'</dt><dd><strong>'+escape(scoreValue(metric))+'</strong><span>'+
     escape(scoreLevel(metric))+' · '+metric.entries.length+' из '+metric.total+' ответов</span>'+(metric.stats.count>=2?'<p>'+escape(scoreSentence(scoreReading(metric)))+'</p>':'')+'</dd></div>').join('')+'</dl>':
     (result.distributions.length?'<p>Есть ответы о предпочтениях. Открой разбор, чтобы посмотреть отдельные варианты.</p>':
     '<p>Исследование завершено. Для вывода по шкалам пока мало ответов.</p>');
-  return '<section class="atlas-territory-study"><h5>'+escape(study.title)+'</h5>'+assessment+
+  return '<section class="atlas-territory-study"><h5>'+escape(study.title)+'</h5>'+coverage+assessment+
     btn('Разбор исследования','atlas-jump:portrait-'+study.id,'bare','arrow')+'</section>';
 }
 

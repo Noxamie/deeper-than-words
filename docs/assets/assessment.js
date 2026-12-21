@@ -786,7 +786,7 @@ function scoringScreen(result,interactive=true) {
       '<p>Авторские показатели описывают ответы в конкретных ситуациях. Сравнение с населением и клиническая оценка требуют отдельных методик.</p></div>']
   ];
   return '<article'+(interactive?' id="atlas-result" tabindex="-1"':'')+' class="score-report score-layout renaissance-report"><header class="score-hero atlas-report"><div class="atlas-report-copy">'+
-    '<h2 class="atlas-kicker">Личный отчёт</h2><p class="score-study">'+escape(study.title)+'</p>'+
+    '<p class="atlas-kicker">Личный отчёт</p><h1 class="score-study">'+escape(study.title)+'</h1>'+
     (entry.date?'<p class="muted small">'+escape(dateTimeLabel(entry.date))+'</p>':'')+
     (entry.completed?'':'<p class="muted">Предварительный результат</p>')+
     (interactive?btn('Сохранить отчёт в PDF','catalog-result-pdf','primary'):'')+'</div>'+
