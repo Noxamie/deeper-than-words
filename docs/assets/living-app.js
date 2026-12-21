@@ -1251,7 +1251,7 @@ function myDataView(){
       btn('Удалить историю прохождений','data-reset:history','bare')+btn('Удалить дневник','data-reset:journal','bare')+
       btn('Удалить копию с этого устройства','data-reset:device','bare')+
       btn('Заблокировать личные данные на этом устройстве','lock','bare')+'</div>':profilesView('my-data'))+
-    (online.session&&online.member?btn('Удалить аккаунт и данные','cloud-delete-account','bare'):'')+
+    (online.session&&online.member?btn('Управление аккаунтом','go:settings','bare'):'')+
     '<p class="muted">Локальный сброс не отзывает переданные отчёты. Их можно отозвать отдельно.</p>';
 }
 function resetStudyAnswers(study){
@@ -3400,7 +3400,7 @@ function accountView() {
     (online.session.atlasGoogle?'<p>Вход выполнен через Google.</p>':'<form id="cloud-password">'+
     passwordField('Новый пароль',12,'new-password')+'<button class="btn">Изменить пароль</button></form>')+
     btn('Выйти на других устройствах','cloud-logout-others','bare')+
-    btn('Удалить аккаунт и данные','cloud-delete-account','bare')+'<div id="session-controls">'+sessionControls()+'</div></details>';
+    btn('Управление аккаунтом','go:settings','bare')+'<div id="session-controls">'+sessionControls()+'</div></details>';
   const friends='<section class="panel"><h2>Друзья</h2><form id="cloud-friend"><label class="field">Код друга<input name="code" required maxlength="45" autocapitalize="off" spellcheck="false"></label><button class="btn primary">Отправить запрос</button></form>'+
     (online.friends.length?'<ul class="stack">'+online.friends.map(friend=>'<li><strong>'+escape(friend.display_name)+'</strong> · '+
       (friend.accepted?'Друг':friend.incoming?'Входящий запрос':'Ожидает подтверждения')+' <span class="actions">'+
@@ -3817,7 +3817,7 @@ const routes = {
   library:['Библиотека','book'], 'help-navigation':['Помощь и навигация','book'],
   'close-access-page':['Настройки доступа','lock'], home:['Главная','home'], agreements:['Совместные договорённости','chat'], 'my-research':['Мои результаты','file'], portrait:['Мой портрет','spark'], 'my-data':['Мои данные','shield'], 'friends-visibility':['Что видят мои друзья','share'], demo:['Демонстрация','book'],connections:['Приватность и события','lock'], 'compare':['Сравнение с друзьями','pair'],'close-people':['Близкие люди','pair'], catalog:['Исследования','book'], interview:['Знакомство с собой','book'], report:['Личное интервью','file'],
   share:['Как меня понимать','share'], together:['Наш общий мир','pair'], talk:['Разговор вдвоём','chat'],
-  jealousy:[jealousyTitle,'pair'], echo:[echoTitle,'moon'], world:['Мой внутренний мир','moon'], insights:['Графики и отчёты','file'], account:['Аккаунт и друзья','pair'], science:['Научная база','leaf'], settings:['Профиль','settings']
+  jealousy:[jealousyTitle,'pair'], echo:[echoTitle,'moon'], world:['Мой внутренний мир','moon'], insights:['Графики и отчёты','file'], account:['Аккаунт и друзья','pair'], science:['Научная база','leaf'], settings:['Настройки','settings']
 };
 let route = 'home';
 let active = null;
@@ -3955,7 +3955,7 @@ function themeOptions(){
 }
 function atlasMobileNav(){
   return '<nav class="atlas-mobile" aria-label="Быстрая навигация">'+
-    [['home','Главная'],['catalog','Темы'],['portrait','Портрет'],['close-people','Близкие'],['settings','Профиль']].map(([key,title])=>
+    [['home','Главная'],['catalog','Темы'],['portrait','Портрет'],['close-people','Близкие'],['settings','Настройки']].map(([key,title])=>
       '<button type="button" data-action="go:'+key+'" title="'+escape(routes[key][0])+'" aria-label="'+escape(routes[key][0])+'"'+(route===key?' aria-current="page"':'')+'>'+icon(routes[key][1])+'<span>'+title+'</span></button>').join('')+'</nav>';
 }
 
@@ -4207,7 +4207,7 @@ function render() {
     return;
   }
   const views = {demo:demoPage,connections:connectionCenter,compare:comparisonPage,'help-navigation':livingHelp,library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
-  app.innerHTML = '<div class="layout" data-sidebar="'+sidebarMode()+'"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','portrait','close-people','settings'].map(navEntry).join('')+'<hr class="renaissance-nav-rule">'+['my-research','connections','library'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only sidebar-toggle" type="button" data-action="sidebar-cycle" aria-controls="navigation" aria-label="'+sidebarLabel(sidebarMode())+'" title="'+sidebarLabel(sidebarMode())+'">'+icon('menu')+'</button><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+btn('Сделать паузу','safety','bare')+themeOptions()+btn('Помощь и навигация','go:help-navigation','bare living-help-button')+'</div></header><main id="main" class="main" tabindex="-1"><div class="view" data-view="'+route+'">'+sectionLinks(route)+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
+  app.innerHTML = '<div class="layout" data-sidebar="'+sidebarMode()+'"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','portrait','my-research','close-people','library'].map(navEntry).join('')+'<hr class="renaissance-nav-rule">'+['settings','help-navigation'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only sidebar-toggle" type="button" data-action="sidebar-cycle" aria-controls="navigation" aria-label="'+sidebarLabel(sidebarMode())+'" title="'+sidebarLabel(sidebarMode())+'">'+icon('menu')+'</button><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+btn('Сделать паузу','safety','bare')+themeOptions()+btn('Помощь и навигация','go:help-navigation','bare living-help-button')+'</div></header><main id="main" class="main" tabindex="-1"><div class="view" data-view="'+route+'">'+sectionLinks(route)+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
   if(activeScene){
     const target=document.querySelector(route==='catalog'?'#atlas-result':'#main');
     if(!target||activeScene.owner!==profile||activeScene.page!==route||route==='catalog'&&catalogFocus!==activeScene.id)dismissScene();
@@ -4620,19 +4620,48 @@ function importBox(sharedFile,slot=active){
     dialog.close();say('Данные открыты.');go(sharedFile?'together':'settings');
   });
 }
-function settingsView() {
-  const personal = !profile ? profilesView('settings') : '<section class="panel"><h2>Личный профиль</h2>'+
-    (active===1?'<form id="name-form" class="row"><label class="field">Имя<input name="name" maxlength="60" required value="'+escape(profile.name)+'"></label><button type="submit" class="btn">Сохранить имя</button></form>':'<p>'+escape(profile.name)+'</p>')+
-    '<p class="muted">'+(diskEnabled?'Включено зашифрованное сохранение в этом браузере.':'Сейчас ответы остаются в открытом профиле этой вкладки. Можно включить сохранение с паролем.')+'</p><div class="actions">'+(diskEnabled?btn('Выключить сохранение','disable-disk'):btn('Включить сохранение','enable-disk','primary','lock'))+btn('Заблокировать данные','lock','bare','lock')+btn('Скачать личную копию','private-export')+btn('Восстановить копию','private-import')+btn('Удалить свои ответы','remove-private','bare')+'</div></section>';
-  return heading('Профиль',accountIdentity()?'Ты в аккаунте.':'Можно работать локально или войти в аккаунт.')+
-    '<section class="panel settings-access"><h2>Вход и личные данные</h2><p>'+escape(accountIdentity()?(online.config?.researchEnabled?'Облачные функции доступны. ':'Доступ к облаку не подтверждён. ')+(profile?'Личные данные открыты.':'Для открытия копии нужен отдельный пароль.'):'Гостевые ответы остаются в этом браузере.')+'</p>'+
-    '<div class="actions">'+btn('Вход и устройства','go:account','primary')+btn('Хранение и экспорт','go:my-data')+btn('Приватность и события','go:connections')+btn('Доступ друзей','go:friends-visibility')+btn('Руководство','go:help-navigation','bare')+'</div></section>'+
-    trustPanel()+'<section class="panel theme-settings"><h2>Оформление</h2>'+atlasWorlds.cards()+motionSettings()+'<label class="option"><input type="checkbox" id="atlas-completion"'+(getDisk('atlas-completion')==='off'?'':' checked')+'> Показывать поздравление после исследования</label></section>'+
-    journalHomeSettings()+'<div class="actions">'+btn('Научная база','go:science','bare')+legacyButton()+'</div>'+
-    (!accountIdentity()?'<details class="panel"><summary>Офлайн-обмен файлами</summary>'+btn('Открыть совместные файлы','go:together','bare')+btn('Разговор без аккаунта','go:talk','bare')+'</details>':'')+
-    notice('<p>На общем устройстве закрывай профиль перед тем, как передать экран. В активном профиле ответы можно прочитать. Зашифрованные данные могут оставаться в резервных копиях браузера и устройства. Запомни пароль: восстановить его здесь невозможно.</p>')+personal+
-    '<section class="panel"><h2>Как хранятся данные</h2><p>Зашифрованные копии используют AES-GCM и пароль с PBKDF2. В совместном режиме выбранные записи хранятся в памяти открытой страницы. Скачанные файлы остаются у получательниц. Тема оформления сохраняется отдельно.</p><p class="muted">При включении синхронизации отправляется зашифрованная копия. Публикации для близких настраиваются отдельно. Очистка данных браузера или выход из приватного режима могут удалить локальную копию. Сохрани зашифрованный файл, если нужен резерв.</p>'+
-    (safetyBlock?btn('Разрешить совместные режимы','restore-shared','bare'):'')+'</section>';
+function displayPreferences(){
+  const root=document.documentElement;
+  root.dataset.density=getDisk('atlas-density')==='compact'?'compact':'normal';
+  root.style.fontSize=getDisk('atlas-type')==='large'?'112.5%':'';
+}
+displayPreferences();
+document.addEventListener('change',e=>{
+  if(!['atlas-density','atlas-type'].includes(e.target.id))return;
+  putDisk(e.target.id,e.target.checked?e.target.value:'normal');displayPreferences();
+});
+document.addEventListener('input',e=>{
+  if(e.target.id!=='preference-search')return;
+  const query=e.target.value.toLowerCase().trim();
+  let total=0;
+  for(const item of document.querySelectorAll('[data-preference]')){
+    item.hidden=!!query&&!item.dataset.preference.toLowerCase().includes(query);
+    if(!item.hidden)total++;
+  }
+  document.querySelector('#preference-count').textContent=query?'Найдено разделов: '+total:'';
+});
+function settingsView(){
+  const state=saveStatus();
+  const group=(title,keys,body,expanded=false)=>'<details class="preference" data-preference="'+escape(title+' '+keys)+'"'+(expanded?' open':'')+'><summary>'+title+'</summary><div>'+body+'</div></details>';
+  const account=accountIdentity();
+  const cloud=state.current&&navigator.onLine&&state.allowed&&state.key==='saved'?'Синхронизировано с облаком':
+    state.queued?'Ожидает синхронизации':!navigator.onLine?'Нет подключения':state.label;
+  const option=(id,value,title)=>'<label class="option"><input type="checkbox" id="'+id+'" value="'+value+'"'+(getDisk(id)===value?' checked':'')+'> '+title+'</label>';
+  const personal=!profile?(account?btn('Открыть мои данные','save-resume','primary'):profilesView('settings')):
+    '<p>'+escape(profile.name)+'</p><div class="actions">'+(!diskEnabled?btn('Включить сохранение','enable-disk','primary','lock'):'')+btn('Заблокировать данные','lock','bare','lock')+'</div>';
+  return heading('Настройки','')+'<section class="preference-center"><aside><label class="field">Найти настройку<input id="preference-search" type="search" placeholder="Например, устройства"></label><small id="preference-count" role="status"></small>'+
+    '<ul><li>'+(profile?'Личные данные открыты':'Хранилище закрыто')+'</li><li>'+escape(cloud)+'</li><li>18+ · '+(adultUnlocked()?'открыто':'закрыто')+'</li></ul>'+btn('Проверить сохранение','save-details','bare')+'</aside><div>'+
+    group('Аккаунт','имя аватар вход google профиль',btn('Профиль и способы входа','go:account')+(active===1&&profile?'<form id="name-form" class="row"><label class="field">Имя<input name="name" maxlength="60" required value="'+escape(profile.name)+'"></label><button class="btn">Сохранить имя</button></form>':''))+
+    group('Безопасность','устройства пароль доверие сеансы отзыв защита 2fa',trustPanel()+btn('Устройства и защита входа','go:account','bare'),!!account)+
+    group('Личное хранилище','сохранение пароль шифрование копии блокировка синхронизация',personal+'<p>Пароль зашифрованной копии восстановить нельзя. На общем устройстве блокируй данные после работы.</p>'+btn('Копии и синхронизация','go:my-data'))+
+    group('Приватность','доступ друзья публикации разрешения отзыв история',btn('Кому видны результаты','go:friends-visibility')+btn('Изменения доступа','go:connections','bare'))+
+    group('Материалы 18+','возраст обмен экспорт интимные доступ','<p>Открываются с подтверждением возраста. Отдельно выбирай материалы для экспорта и партнёра для обмена. Обычные публикации их не включают.</p>'+btn('Управлять данными 18+','go:my-data'))+
+    group('Оформление','темы текст размер анимация компактность',btn('Выбрать тему','theme-open')+motionSettings()+option('atlas-type','large','Увеличенный текст')+option('atlas-density','compact','Компактные интервалы'))+
+    group('Персонализация','животные котик спутник поздравления главная рекомендации',journalHomeSettings()+'<label class="option"><input type="checkbox" id="atlas-completion"'+(getDisk('atlas-completion')==='off'?'':' checked')+'> Поздравление после исследования</label>')+
+    group('Уведомления','события напоминания приглашения разрешения',btn('События и напоминания','go:connections'))+
+    group('Данные и экспорт','скачать импорт резервные копии история pdf png',btn('Управление данными','go:my-data')+btn('История исследований','go:world','bare')+(profile?btn('Скачать личную копию','private-export')+btn('Восстановить копию','private-import'):'')+legacyButton()+(!account?btn('Совместные файлы','go:together','bare')+btn('Разговор без аккаунта','go:talk','bare'):'')+(safetyBlock?btn('Разрешить совместные режимы','restore-shared','bare'):''))+
+    group('Управление аккаунтом','выход удаление сброс отключить сохранение','<p>Перед удалением сохрани резервную копию. Скачанные файлы останутся у получателей.</p>'+btn('Вход и выход','go:account')+(diskEnabled?btn('Выключить сохранение','disable-disk','danger'):'')+(profile?btn('Удалить свои ответы','remove-private','danger'):'')+(account?btn('Удалить аккаунт и данные','cloud-delete-account','danger'):''))+
+    '<div class="actions">'+btn('Руководство','go:help-navigation','bare')+btn('Научная база','go:science','bare')+'</div></div></section>';
 }
 function enableDisk(destination='settings',guided=false){
   if(!profile)return;

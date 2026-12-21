@@ -39,3 +39,18 @@ body .layout .btn:active:not(:disabled){transform:translateY(1px)}
 }
 :root[data-motion=off] .btn{transition:none!important;transform:none!important}
 }
+@media screen{
+.preference-center{display:grid;grid-template-columns:minmax(200px,29%) minmax(0,1fr);gap:clamp(18px,4vw,58px);align-items:start}
+.preference-center aside{padding:1rem;background:var(--card);border-radius:var(--corner)}
+.preference-center ul{padding:0;list-style:none;font-size:.88rem;line-height:1.75}
+.preference{border-top:1px solid var(--stroke)}
+.preference>summary{cursor:pointer;list-style:none;font:500 1.4rem var(--display);padding:1rem 0}
+.preference>summary::after{content:'+';float:right;color:var(--accent)}
+.preference[open]>summary::after{content:'−'}
+.preference>div{padding-bottom:1.25rem}
+.preference>div>.btn{margin:0 .5rem .5rem 0}
+:root[data-density=compact]{--space:.35rem}
+:root[data-density=compact] .preference>summary{padding-block:.65rem}
+:root[data-density=compact] #main .panel{padding:1rem}
+@media(max-width:720px){.preference-center{grid-template-columns:minmax(0,1fr)}}
+}
