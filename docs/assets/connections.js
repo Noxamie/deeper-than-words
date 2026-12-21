@@ -37,7 +37,7 @@ document.addEventListener('change',e=>{
 });
 function changeReading(a,b){
   if(!a?.methodVersion||a.methodVersion!==b?.methodVersion||a.research!==b.research||a.context!==b.context)return '';
-  const axes=collectPairScores(a.sections||[],b.sections||[]).filter(x=>'study-'+x.study===a.research&&x.first.stats.count>=2);
+  const axes=collectPairScores(a.sections||[],b.sections||[]).filter(x=>'study-'+x.study===a.research&&x.first.stats.count>=2&&x.second.stats.count>=2);
   if(!axes.length)return '';
   return '<h3>Как изменились ответы</h3>'+axes.map(x=>{
     const d=x.b-x.a;
@@ -64,8 +64,10 @@ function connectionsPortrait(print=false){
     const n=narrativeForResult(result);
     if(!n.findings.length)return '';
     const s=result.study;
-    const past=collectionFor(savedRuns,[]).filter(r=>r.research==='study-'+s.id&&r.methodVersion===catalogEntry(s).methodVersion&&r.context===result.context).at(-1);
-    return '<p>'+escape(n.findings.slice(0,2).map(f=>f.text).join(' '))+'</p>'+(past?changeReading(past,currentAttempt(s)):'');
+    const runs=historyFor(s);
+    const selected=runs.length>1;
+    return '<article><h3>'+escape(s.title)+'</h3>'+[0,3].map(i=>n.findings.slice(i,i+3).map(f=>f.text).join(' ')).filter(Boolean).map(t=>'<p>'+escape(t)+'</p>').join('')+
+      (selected?historyPanel(s,runs,print):'')+'</article>';
   }).join('');
   return '<section class="panel"><h2>Твой портрет</h2>'+(chapters||'<p>Пока недостаточно ответов для общего вывода.</p>')+(links.length?'<h3>Карта связей</h3><p>Это сочетания твоих реакций. Они не устанавливают причину.</p>'+links.join(''):'')+
     (!print?btn('Личная книга PDF','book-print','primary'):'')+'</section>';
@@ -239,3 +241,36 @@ async function duoHistory(id,host){
     }).join('')||'<p>Нужны взаимные разрешения на историю, сравнение и общие опубликованные диаграммы.</p>');
   }catch{host.textContent='История недоступна.';}
 }
+
+function sectionLinks(page){
+  const sections=[['close-people','Мои близкие'],['compare','Сравнение'],['connections','Приглашения и доступ']];
+  const personal=[['portrait','Портрет'],['my-research','Результаты'],['world','Мои изменения'],['insights','Графики']];
+  const items=[sections,personal].find(group=>group.some(([key])=>page===key));
+  return items?'<nav class="actions subpages" aria-label="В разделе">'+items.map(([id,label])=>id===page?'<strong aria-current="page">'+label+'</strong>':btn(label,'go:'+id,'bare')).join('')+'</nav>':'';
+}
+function historyFor(s){
+  const now=currentAttempt(s);
+  if(!now.methodVersion||s.private)return [];
+  return [...collectionFor(savedRuns,[]).filter(r=>r.research===now.research&&r.methodVersion===now.methodVersion&&r.context===now.context),now]
+    .filter(r=>Number.isFinite(Date.parse(r.date))).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+}
+function historyPanel(s,runs,print){
+  const last=runs.length-1;
+  const pick=(title,index)=>'<label class="field">'+title+'<select>'+runs.map((r,i)=>'<option value="'+i+'"'+(i===index?' selected':'')+'>'+escape(dateTimeLabel(r.date))+' · '+(i+1)+'</option>').join('')+'</select></label>';
+  return '<section data-period="'+escape(s.id)+'">'+(print?'': '<div class="actions">'+pick('Раньше',last-1)+pick('Позже',last)+'</div>')+
+    '<div data-change>'+periodText(runs[last-1],runs[last])+'</div></section>';
+}
+function periodText(a,b){
+  const delta=changeReading(a,b);
+  if(!delta)return '<p>Недостаточно сопоставимых ответов за эти даты.</p>';
+  return '<p>'+escape(dateTimeLabel(a.date))+' → '+escape(dateTimeLabel(b.date))+'</p>'+delta;
+}
+document.addEventListener('change',e=>{
+  const box=e.target.closest('[data-period]');
+  if(!box||!profile||route!=='world')return;
+  const s=catalogById[box.dataset.period];
+  if(!s||s.private)return;
+  const runs=historyFor(s);
+  const [a,b]=Array.from(box.querySelectorAll('select'),sel=>Number(sel.value));
+  box.querySelector('[data-change]').innerHTML=a<b&&runs[a]&&runs[b]?periodText(runs[a],runs[b]):'<p>Выбери более позднее прохождение во втором списке.</p>';
+});

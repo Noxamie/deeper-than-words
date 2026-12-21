@@ -69,6 +69,7 @@ async function setSocialLevel(id,level){
   const previous=serverLevel(g);
   const reduce=!level||previous===2&&level===1;
   const save=async fields=>{
+    if(level===2&&!fields?.has('explicit-answers'))throw Error('Подтверди передачу ответов.');
     if(!valid()||level&&profile?.id!==owner)throw Error('Профиль изменился.');
     const flag=(name,key)=>!!level&&(reduce?g[key]===true:fields.has(name));
     const updated=await cloudRpc('set_profile_access_v2',{p_friend:id,p_profile:owner,p_revision:g.revision,p_materials:materials,
@@ -103,6 +104,7 @@ async function setSocialLevel(id,level){
     ' Материалы 18+ исключены. Уже скачанные копии останутся у друга.</p><h3>Готовые исследования</h3><ul>'+
     titles.map(s=>'<li>'+escape(s.title)+'<details data-preview-study="'+s.id+'" data-level="'+level+'"><summary>Предпросмотр</summary></details></li>').join('')+
     '</ul><p>Разрешение заменит индивидуальные настройки всех обычных исследований, включая ранее опубликованные копии.</p>'+
+    (level===2?'<label class="option"><input type="checkbox" required name="explicit-answers"> Разрешаю передать этому человеку мои исходные ответы по обычным исследованиям</label>':'')+
     '<label class="option"><input type="checkbox" name="new"> Открывать будущие исследования</label>'+
     '<label class="option"><input type="checkbox" name="updates"> Обновлять при повторном прохождении</label>'+
     '<label class="option"><input type="checkbox" name="joint"> Разрешить совместный анализ при взаимном согласии</label>'+modalActions('Подтвердить доступ'),save);
