@@ -1906,7 +1906,7 @@ function catalogReport(study) {
     '<div id="catalog-publication">'+closePublishedNotice(study.id)+'</div>'+
     '<section class="panel"><div class="actions">'+
       (sections.length?btn('Скачать карточку результата','catalog-result-card')+
-        btn('Скачать или выбрать материалы для друга','catalog-export'):'')+
+        (study.edition?'<p>Это личное исследование. Передача партнёру внутри приложения недоступна.</p>':btn('Скачать или выбрать материалы для друга','catalog-export')):'')+
       (study.private&&!study.edition&&entry.completed&&!entry.updated&&partnerSharingAvailable()?btn('Поделиться с партнёром 18+','partner-compose-study:'+study.id):'')+
       (study.private&&intimateDataset(study)?btn('Личные диаграммы PNG','catalog-intimate-chart:png')+
         btn('Личные диаграммы SVG','catalog-intimate-chart:svg'):'')+
@@ -2053,7 +2053,11 @@ function catalogAction(action,value) {
     const run=()=>{
       const result=personalScoring(study);
       if(action==='catalog-result-pdf')researchPrint(study.title,[],scoringScreen(result,false),true,{date:entry.date,version:entry.methodVersion});
-      else downloadScoreImage(study.title,scoreSections(result,new Set(['headline'])),'card','square');
+      else if(study.edition){
+        const note=editionReport(study).findings.map(f=>f.text).find(t=>t.length<=145);
+        if(!note){say('Для краткой карточки пока мало данных. Полный отчёт доступен в PDF.');return;}
+        downloadScoreImage(study.title,[{note}],'card','square');
+      }else downloadScoreImage(study.title,scoreSections(result,new Set(['headline'])),'card','square');
     };
     if(study.private)explicitIntimateTransfer(run,'Сохранение интимного результата');else run();
     return;
