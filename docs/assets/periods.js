@@ -163,3 +163,20 @@ function editionReport(study){
  return {coverage:Object.keys(data).length,sufficient:rows.length>=8&&findings.length>=2,findings,recommendations,episodes:[],settings:[],
  chart:'<p>Показаны только твои ответы. Длина полоски отражает выбранную ступень от первой до пятой. Частота и значимость имеют разный смысл. '+(history?'Воспоминания могут меняться со временем.':'')+'</p><div class="score-grid">'+rows.join('')+'</div>'};
 }
+
+function editionLinks(finished){
+ if(!adultUnlocked())return '';
+ const ids=new Set(finished.filter(s=>s.edition&&!profile.catalog.progress[s.id]?.updated).map(s=>s.id));
+ const matches=[];
+ function connect(a,i,b,j,yes,no,different){
+  if(!ids.has(a)||!ids.has(b))return;
+  const get=(id,k)=>intimateKnown(editionQuestions(catalogById[id],'short').find(q=>q.key==='now'+k));
+  const x=get(a,i),y=get(b,j);
+  if(x==null||y==null)return;
+  const note=x>=3&&y>=3?yes:x<=1&&y<=1?no:Math.abs(x-y)>=3?different:'';
+  if(note)matches.push('<p>'+escape(note)+'</p><small>'+escape(catalogById[a].title+' · '+catalogById[b].title)+'</small>');
+ }
+ connect('evolution',9,'desire',9,'Ты описываешь отказ как доступный выбор и часто обходишься без оправданий. Эти две стороны самостоятельности у тебя согласуются.','Говорить «нет» непросто, а отказ без объяснения удаётся редко. Возможно, особенно трудно оставить своё решение без обоснования.','Отказ и возможность не объяснять свой выбор для тебя различаются. Это два самостоятельных аспекта личных границ.');
+ connect('evolution',8,'agreements',2,'Свобода говорить о желаниях проявляется и в конкретных просьбах о прикосновениях.','И разговор о желаниях в целом, и уточнение подходящих прикосновений даются редко или непросто.','Ощущение свободы говорить о желаниях и частота конкретных просьб расходятся. Не в каждой ситуации нужна просьба вслух.');
+ return matches.length?'<h3>Как связаны твои ответы о близости</h3>'+matches.join(''):'';
+}

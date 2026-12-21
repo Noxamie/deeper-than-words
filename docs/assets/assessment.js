@@ -405,9 +405,20 @@ function scoreTimeline(label,points,min,max){
     '<polyline points="'+coordinates.map(point=>point.join(',')).join(' ')+'" fill="none" stroke="var(--chart-1)" stroke-width="2.5"/>'+
     coordinates.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="var(--chart-1)"><title>'+
       escape(dated[i].join(' · '))+'</title></circle>').join('')+'</svg>'+
-    '<ol>'+dated.map(([date,value])=>'<li>'+escape(date)+' · '+escape(value)+'</li>').join('')+
-    '</ol><p>'+escape(note)+'</p>'+btn('Увеличить диаграмму','chart-zoom','bare chart-zoom')+'</figure>';
+    '<ol>'+dated.map(([date,value],i)=>'<li><label><input type="checkbox" data-time-value="'+points[i][1]+'" '+(!i||i===dated.length-1?'checked':'')+'> '+escape(date)+' · '+escape(value)+'</label></li>').join('')+
+    '</ol><output aria-live="polite">'+escape(timelineDifference([points[0][1],current]))+'</output><p>'+escape(note)+'</p>'+btn('Увеличить диаграмму','chart-zoom','bare chart-zoom')+'</figure>';
 }
+function timelineDifference(values){
+ if(values.length<2)return 'Выбери хотя бы два прохождения.';
+ const diff=values.at(-1)-values[0];
+ return 'От первого выбранного значения до последнего · '+values.map(scoreNumber).join(' → ')+
+  (diff===0?' · без изменения':' · разница '+(diff>0?'+':'')+scoreNumber(diff))+'. Направление изменения само по себе не означает улучшения или ухудшения.';
+}
+document.addEventListener('change',event=>{
+ if(!event.target.matches('[data-time-value]'))return;
+ const figure=event.target.closest('figure');
+ figure.querySelector('output').textContent=timelineDifference(Array.from(figure.querySelectorAll('[data-time-value]:checked'),el=>Number(el.dataset.timeValue)));
+});
 function scoreHistory(result) {
   if(result.study.private)return '';
   const version=profile.catalog?.progress?.[result.study.id]?.methodVersion;
@@ -1125,7 +1136,7 @@ function scorePortrait(finished,print=false) {
     btn(result.study.title,'atlas-jump:portrait-'+result.study.id,'bare')).join('')+'</nav>';
   return '<div class="score-layout">'+(print?'<header class="atlas-portrait-intro"><p class="atlas-kicker">INNER ATLAS</p><h2>Мой внутренний мир</h2><p>Личный атлас завершённых исследований</p></header>':'')+portraitStudyMap(all,print)+chapters+'<section class="panel"><h2>Главное в твоём портрете</h2><p>Портрет охватывает '+finished.length+
     ' завершённых исследований. В каждой теме свой набор вопросов и отдельные показатели.</p>'+
-    overview+
+    overview+editionLinks(finished)+
     (links.length?'<h3>Что видно в нескольких исследованиях</h3>'+links.map(item=>
       '<p>'+escape(item.observation)+'</p>').join(''):'')+'<div class="score-grid">'+
     ready.map(({result,insight})=>'<section class="score-figure"><h3>'+escape(result.study.title)+'</h3><p><strong>'+

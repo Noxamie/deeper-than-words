@@ -15,22 +15,26 @@ function livingHelp(){
     ].map(([title,copy,action])=>'<section><h2>'+title+'</h2><p>'+copy+'</p>'+btn('Открыть '+title.toLocaleLowerCase('ru'),action,'bare','arrow')+'</section>').join('')+'</div>';
 }
 const livingRegions=[
-  {id:'personality',title:'Личность',studies:['personality','resources']},
+  {id:'personality',title:'Личность',studies:['personality']},
   {id:'emotions',title:'Эмоции',studies:['emotion-awareness','jealousy']},
-  {id:'relationships',title:'Отношения',studies:['attachment','conflict','unique','intimacy']},
-  {id:'experience',title:'Детство и опыт',studies:['childhood','echo','intimate-history']},
+  {id:'relationships',title:'Отношения',studies:['conflict','unique']},
+  {id:'experience',title:'Детство и опыт',studies:['childhood','echo']},
   {id:'values',title:'Ценности',studies:['values','approval']},
   {id:'self',title:'Самооценка',studies:['self','perfectionism']},
   {id:'stress',title:'Стресс',studies:['stress']},
   {id:'thinking',title:'Мышление',studies:['thinking']},
-  {id:'needs',title:'Потребности',studies:['love','care','boundaries']}
+  {id:'needs',title:'Потребности',studies:['love','care']},
+  {id:'boundaries',title:'Границы',studies:['boundaries']},
+  {id:'trust',title:'Доверие',studies:['attachment']},
+  {id:'resources',title:'Ресурсы',studies:['resources']},
+  {id:'private',title:'Интимность',studies:['intimacy','intimate-history','evolution','desire','agreements']}
 ];
 
 function livingMapEntry({result,insight}){
   const study=result.study;
   const metrics=insight.scored.filter(metric=>metric.stats&&metric.entries.length);
   const coverage=metrics.length?'<div class="map-key">Полнота ответов по шкалам</div>':'';
-  const assessment=metrics.length?'<dl>'+metrics.map(metric=>
+  const assessment=study.edition?'<p>'+escape(editionReport(study).findings[0]?.text||'Пока мало данных.')+'</p>':metrics.length?'<dl>'+metrics.map(metric=>
     '<div><dt>'+escape(scoreLabel(metric))+(metric.total?'<meter class="evidence" aria-label="Ответов по шкале" min="0" max="'+metric.total+'" value="'+metric.entries.length+'"></meter>':'')+'</dt><dd><strong>'+escape(scoreValue(metric))+'</strong><span>'+
     escape(scoreLevel(metric))+' · '+metric.entries.length+' из '+metric.total+' ответов</span>'+(metric.stats.count>=2?'<p>'+escape(scoreSentence(scoreReading(metric)))+'</p>':'')+'</dd></div>').join('')+'</dl>':
     (result.distributions.length?'<p>Есть ответы о предпочтениях. Открой разбор, чтобы посмотреть отдельные варианты.</p>':
@@ -44,7 +48,7 @@ function livingPortrait(studies){
   const available=new Set(studies.map(item=>'study-'+item.result.study.id));
   const links=allResearchObservations(studies.some(item=>item.result.study.private)).filter(item=>
     item.researches.length>1&&item.researches.every(id=>available.has(id)));
-  const regions=livingRegions.map(region=>({...region,entries:region.studies.map(id=>indexed.get(id)).filter(Boolean)}));
+  const regions=livingRegions.filter(r=>r.id!=="private"||r.studies.some(id=>indexed.has(id))).map(region=>({...region,entries:region.studies.map(id=>indexed.get(id)).filter(Boolean)}));
   const selected=regions.find(region=>region.entries.length)?.id;
   return '<section class="living-map atlas-territories" aria-labelledby="atlas-territories-title">'+
     '<header><h3 id="atlas-territories-title">Карта внутреннего мира</h3><p>Выбери область, чтобы увидеть результаты. Полоски показывают, сколько ответов собрано по каждой шкале.</p></header>'+

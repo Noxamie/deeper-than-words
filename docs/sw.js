@@ -1,4 +1,4 @@
-const version='atlas-shell-cc9c65993eba';
+const version='atlas-shell-b8b0bab452cb';
 const files=[
   "./",
   "./index.html",
