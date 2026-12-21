@@ -180,3 +180,7 @@ function editionLinks(finished){
  connect('evolution',8,'agreements',2,'Свобода говорить о желаниях проявляется и в конкретных просьбах о прикосновениях.','И разговор о желаниях в целом, и уточнение подходящих прикосновений даются редко или непросто.','Ощущение свободы говорить о желаниях и частота конкретных просьб расходятся. Не в каждой ситуации нужна просьба вслух.');
  return matches.length?'<h3>Как связаны твои ответы о близости</h3>'+matches.join(''):'';
 }
+catalogExtraSources.evolution=['Conway & Pleydell-Pearce (2000). The construction of autobiographical memories in the self-memory system','10.1037/0033-295X.107.2.261','Воспоминание складывается заново с учётом нынешних целей. Сравнение периодов отражает сегодняшний взгляд на прошлое.'];
+catalogExtraSources.desire=['Spector, Carey & Steinberg (1996). The Sexual Desire Inventory','10.1080/00926239608414655','Исследование желания даёт основание различать контексты интереса. Здесь нет баллов или норм SDI.'];
+catalogSources.desire=['Štulhofer, Buško & Brouillard (2009, онлайн). Development and Bicultural Validation of the New Sexual Satisfaction Scale','10.1080/00224490903100561','Удовлетворённость рассматривается отдельно от частоты желания. Использованы авторские вопросы, без перевода NSSS.'];
+catalogExtraSources.agreements=['Mallory, Stanton & Handy (2019). Couples’ Sexual Communication and Dimensions of Sexual Function','10.1080/00224499.2019.1568375','Метаанализ рассматривает связь общения и сексуального функционирования. По ответам одного человека нельзя определить согласие другого.'];
