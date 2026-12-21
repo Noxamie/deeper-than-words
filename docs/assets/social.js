@@ -363,7 +363,7 @@ function archiveList(){
   const rows=cleanComparisons(profile.comparisonArchive);
   if(!rows.length)return '';
   return '<h2>Архив сравнений</h2><p>Здесь хранятся ссылки без чужих ответов. Чтобы открыть отчёт, нужны те же публикации и действующие разрешения.</p>'+
-    rows.map((row,i)=>'<div class="actions"><button type="button" class="btn" data-reopen="'+i+'">'+escape(dateTimeLabel(row.date))+' · Участников: '+(row.ids.length+1)+'</button><button type="button" class="btn bare" data-unpin="'+i+'">Убрать ссылку</button></div>').join('');
+    rows.map((row,i)=>'<div class="actions"><button type="button" class="btn" data-reopen="'+i+'">'+escape(row.study==='all'?'Общий портрет':catalogById[row.study].title)+' · '+escape(dateTimeLabel(row.date))+' · Участников: '+(row.ids.length+1)+'</button><button type="button" class="btn bare" data-unpin="'+i+'">Убрать ссылку</button></div>').join('');
 }
 document.addEventListener('click',e=>{
   const button=e.target.closest('#joint-archive button');

@@ -21,32 +21,6 @@
 #main .journal-pick small{display:block;margin-top:.45rem}
 [data-theme=light] .journal-pick img{filter:invert(1) hue-rotate(180deg)}
 #main .atlas-welcome{background:transparent;box-shadow:none;border:0;border-top:1px solid var(--stroke);padding:1.25rem 0}
-#main .subpages{border-bottom:1px solid var(--stroke);gap:.25rem;padding-bottom:.35rem}
-#main .subpages :is(button,strong){padding:.55rem .8rem;border:0;border-radius:0;font-size:.92rem;min-height:42px}
-#main .subpages strong{box-shadow:inset 0 -2px var(--accent)}
-#main .subpages button:not(:hover){background:transparent}
-#main .atlas-question legend{font:500 clamp(1.55rem,2.45vw,2.5rem)/1.18 var(--display);letter-spacing:-.02em}
-#main .atlas-question .option,#social-compare .option{padding:.95rem .8rem;min-height:48px}
-#main .option:has(input:checked){box-shadow:inset 3px 0 var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}
-#main .atlas-tile[data-started=true],#main .atlas-tile[data-completed]{box-shadow:inset -3px 0 var(--accent)}
-#main .atlas-status{font-weight:600;color:var(--ink)}
-#main .report-links{margin-block:0 .8rem}
-#main .renaissance-report .score-study{font:500 clamp(1.9rem,3.2vw,3.3rem)/1.06 var(--display);margin-block:.65rem}
-#main .renaissance-report .atlas-report-copy{padding:1.3rem 1rem 1.3rem 0}
-#main .renaissance-report .atlas-report-art{max-height:265px}
-#main .atlas-report-section p,#main [data-social] p{line-height:1.68;max-width:68ch}
-.map-key{font-size:.82rem;color:var(--muted);margin-top:.7rem}
-.evidence{display:block;width:100%;max-width:12rem;height:.8rem;margin-block:.35rem}
-.evidence::-webkit-meter-optimum-value{background:var(--accent)}
-.shared-index{margin-block:1.6rem;gap:1rem}
-.shared-index section{border-top:2px solid var(--accent);padding-block:.65rem;overflow-wrap:anywhere}
-.shared-index ul{list-style:none;padding:0}
-.shared-index li{border-bottom:1px solid var(--stroke);padding:.55rem 0}
-#main .close-person{border:0;border-top:1px solid var(--stroke);box-shadow:none;padding-block:1.4rem}
-#main .actions:has([data-reopen]){border-bottom:1px solid var(--stroke);padding:.6rem 0;justify-content:space-between}
-#main :is([data-reopen],[data-view]){overflow-wrap:anywhere}
-#main [data-reopen]{text-align:left;background:transparent;border:0;font-weight:600}
-#main :is(details.panel,details.panel[open])>summary{padding-block:.55rem}
 @media(min-width:950px){
 #main .personal-index .journal-notes{border-bottom:0}
 #main .personal-index .journal-notes li{display:grid;justify-items:start;gap:0}
@@ -66,15 +40,20 @@
 #main .journal-picks{gap:.3rem}
 #main .personal-index{gap:.65rem}
 #main .journal-pick strong{font-size:1.08rem}
-#main .subpages{display:grid;grid-template-columns:1fr 1fr}
-#main .subpages :is(strong,button){text-align:center;justify-content:center;padding:.5rem .3rem}
-#main .subpages>:last-child:nth-child(odd){grid-column:1/-1}
-#main .renaissance-report .atlas-report-art{min-height:0;max-height:105px;overflow:hidden}
-#main .catalog-question-heading h1{font-size:1.35rem}
-#main .atlas-question legend{font-size:1.48rem}
 }
 }
 @media (prefers-reduced-motion:no-preference) and (hover:hover){
 :root:not([data-motion=off]) .journal-pick strong{display:block;transition:transform .23s ease}
 :root:not([data-motion=off]) .journal-pick:hover strong{transform:translateX(4px)}
+}
+@media screen{
+.side .nav{gap:0}
+.side .nav button{min-height:46px;border-radius:0;border-inline:0;padding-inline:.74rem}
+.side .nav button[aria-current=page]{box-shadow:inset 3px 0 var(--accent)}
+.top{background:color-mix(in srgb,var(--bg) 94%,var(--card));border-bottom:1px solid var(--stroke)}
+}
+@media screen and (max-width:480px){
+#main .introduction .actions{display:grid;grid-template-columns:1fr}
+#main .introduction .journal-intro .btn{width:100%}
+#main .introduction .journal-intro p{min-height:4.65em}
 }

@@ -1053,14 +1053,14 @@ function portraitPrint(confirmed=false) {
   researchPrint('Мой психологический портрет',[],scorePortrait(studies,true));
 }
 function portraitView(){
-  const head=heading('Мой психологический портрет','Контекстные ответы, выбранные предпочтения и наблюдения из завершённых исследований. Авторский самоотчёт.');
+  const head=heading('Мой внутренний мир','');
   if(!profile)return head+profilesView('portrait');
   const include=adultUnlocked()&&portraitScopes.has(personalOwner());
   const finished=portraitStudies();
   const keys=new Set(finished.map(study=>'study-'+study.id));
   const ordinary=finished.filter(study=>!study.private).length;
   const total=catalogStudies.filter(study=>!study.private).length;
-  const coverage='<p class="muted">В портрете учтено '+ordinary+' из '+total+' обычных исследований. В каждой области видно, сколько ответов использовано для показателя.</p>';
+  const coverage='<p class="muted">В портрете учтено '+ordinary+' из '+total+' обычных исследований. Выводы основаны на твоих ответах.</p>';
   const results=allResearchObservations(include).filter(result=>result.researches.every(id=>keys.has(id)));
   return head+coverage+(adultUnlocked()?btn(include?'Скрыть интимные результаты':'Включить интимные результаты','portrait-intimate','bare'):'')+
     (finished.length?scorePortrait(finished):notice('<p>После первого завершённого исследования здесь появится психологический портрет.</p>'))+
@@ -1658,7 +1658,7 @@ function catalogTile(study) {
   return '<button class="card module atlas-tile" data-action="catalog-open:'+study.id+'" style="--tile-color:'+color+
     '" data-region="'+(region?.id??'')+'" data-favorite="'+(!study.private&&prestigeFavoriteSet().has(study.id))+'" data-adult="'+Boolean(study.private)+'" data-started="'+Boolean(['questions','context'].includes(profile?.catalog?.progress?.[study.id]?.view))+'"'+
     (status?.completed?' data-completed':'')+'>'+atlasArt(study,'atlas-cover')+
-    '<span class="atlas-tile-in"><span class="atlas-meta">'+catalogTime(study)+(study.private?' · 18+':'')+'</span>'+
+    '<span class="atlas-tile-in"><span class="atlas-meta">'+(region?escape(region.title)+' · ':'')+catalogTime(study)+(study.private?' · 18+':'')+'</span>'+
     '<strong>'+escape(study.title)+'</strong><span class="desc">'+escape(study.focus)+'</span>'+
     (progress?'<span class="atlas-meta atlas-status">'+escape(progress)+(mode==='deep'?' · углублённый':' · короткий')+'</span>':'')+'</span></button>';
 }
@@ -1958,7 +1958,7 @@ function catalogNext(study) {
 }
 function catalogView() {
   const study=catalogById[catalogFocus];
-  if(!study) return '<div class="renaissance-catalog">'+heading('Каталог исследований','Выбери самостоятельное исследование или пройди общий маршрут.')+
+  if(!study) return '<div class="renaissance-catalog">'+heading('Каталог исследований','Выбери тему. Длительность указана для двух режимов.')+
     '<div class="renaissance-catalog-layout"><aside aria-label="Поиск и маршруты"><label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label>'+
     motionCatalogFilters()+'<label class="field">Тема исследования<select id="catalog-region"><option value="">Все темы</option>'+
     livingRegions.map(region=>'<option value="'+region.id+'">'+escape(region.title)+'</option>').join('')+
@@ -2021,8 +2021,8 @@ function catalogView() {
     full+pairs+'</div></section>';
 }
 function catalogControls(){
-  return '<section class="panel"><h2>Общий углублённый маршрут</h2><p>Все общедоступные направления по порядку. Уже сохранённые ответы используются повторно. Добровольные темы 18+ открываются отдельно. Можно остановиться после любой темы.</p>'+
-    btn('Продолжить общий маршрут','catalog-combined','primary')+'</section>';
+  return '<details class="panel route-choice"><summary>Общий углублённый маршрут</summary><p>Все общедоступные направления по порядку. Уже сохранённые ответы используются повторно. Добровольные темы 18+ открываются отдельно. Можно остановиться после любой темы.</p>'+
+    btn(profile?.catalog?.combined?'Продолжить общий маршрут':'Открыть общий маршрут','catalog-combined','primary')+'</details>';
 }
 function catalogAction(action,value) {
   if(action==='catalog-open'){catalogOpen(value);return;}
@@ -2939,7 +2939,9 @@ function closeCards() {
     const outgoing=closeEntries(friend.friend_id).filter(item=>item.owner===accountIdentity()).length;
     const mutual=incoming.filter(item=>closeEntries(friend.friend_id).some(other=>other.owner!==friend.friend_id&&other.study===item.study));
     return '<article class="card close-person"><div class="avatar" aria-hidden="true">'+escape(friend.display_name.slice(0,1).toLocaleUpperCase('ru'))+
-      '</div><div><h2>'+escape(friend.display_name)+'</h2>'+privacyControl(friend)+'<p class="muted">Доступно: '+incoming.length+' · Общих: '+mutual.length+(closeAvailable()?' · Виден твой результат: '+outgoing:'')+'</p>'+
+      '</div><div><h2>'+escape(friend.display_name)+'</h2><dl class="exchange-counts"><div><dt>От друга</dt><dd>'+incoming.length+
+      '</dd></div><div><dt>Общие темы</dt><dd>'+mutual.length+'</dd></div>'+
+      (closeAvailable()?'<div><dt>От тебя</dt><dd>'+outgoing+'</dd></div>':'')+'</dl>'+privacyControl(friend)+
       (incoming.length?'<p>'+escape(catalogById[incoming[0].study].title)+' · '+escape(dateTimeLabel(incoming[0].published_at))+'</p>':'<p>Пока нет доступных исследований.</p>')+
       connectionCard(friend)+'<div class="actions">'+btn('Открыть профиль','close-person:'+friend.friend_id,'primary')+
       (closeAvailable()?btn('Доступ к моим результатам','close-access:'+friend.friend_id):'')+'</div></div></article>';
@@ -4635,7 +4637,7 @@ function settingsView() {
     (active===1?'<form id="name-form" class="row"><label class="field">Имя<input name="name" maxlength="60" required value="'+escape(profile.name)+'"></label><button type="submit" class="btn">Сохранить имя</button></form>':'<p>'+escape(profile.name)+'</p>')+
     '<p class="muted">'+(diskEnabled?'Включено зашифрованное сохранение в этом браузере.':'Сейчас ответы остаются в открытом профиле этой вкладки. Можно включить сохранение с паролем.')+'</p><div class="actions">'+(diskEnabled?btn('Выключить сохранение','disable-disk'):btn('Включить сохранение','enable-disk','primary','lock'))+btn('Заблокировать данные','lock','bare','lock')+btn('Скачать личную копию','private-export')+btn('Восстановить копию','private-import')+btn('Удалить свои ответы','remove-private','bare')+'</div></section>';
   return heading('Профиль',accountIdentity()?'Ты в аккаунте.':'Можно работать локально или войти в аккаунт.')+
-    '<section class="panel"><h2>Вход и личные данные</h2><p>'+escape(accountIdentity()?(online.config?.researchEnabled?'Облачные функции доступны. ':'Доступ к облаку не подтверждён. ')+(profile?'Личные данные открыты.':'Для открытия копии нужен отдельный пароль.'):'Гостевые ответы остаются в этом браузере.')+'</p>'+
+    '<section class="panel settings-access"><h2>Вход и личные данные</h2><p>'+escape(accountIdentity()?(online.config?.researchEnabled?'Облачные функции доступны. ':'Доступ к облаку не подтверждён. ')+(profile?'Личные данные открыты.':'Для открытия копии нужен отдельный пароль.'):'Гостевые ответы остаются в этом браузере.')+'</p>'+
     '<div class="actions">'+btn('Вход и устройства','go:account','primary')+btn('Хранение и экспорт','go:my-data')+btn('Приватность и события','go:connections')+btn('Доступ друзей','go:friends-visibility')+btn('Руководство','go:help-navigation','bare')+'</div></section>'+
     trustPanel()+'<section class="panel theme-settings"><h2>Оформление</h2>'+atlasWorlds.cards()+motionSettings()+'<label class="option"><input type="checkbox" id="atlas-completion"'+(getDisk('atlas-completion')==='off'?'':' checked')+'> Показывать поздравление после исследования</label></section>'+
     journalHomeSettings()+'<div class="actions">'+btn('Научная база','go:science','bare')+legacyButton()+'</div>'+

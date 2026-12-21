@@ -47,7 +47,7 @@ function livingPortrait(studies){
   const regions=livingRegions.map(region=>({...region,entries:region.studies.map(id=>indexed.get(id)).filter(Boolean)}));
   const selected=regions.find(region=>region.entries.length)?.id;
   return '<section class="living-map atlas-territories" aria-labelledby="atlas-territories-title">'+
-    '<header><h3 id="atlas-territories-title">Карта внутреннего мира</h3><p>Выбери область. Рядом откроются показатели и их источники.</p></header>'+
+    '<header><h3 id="atlas-territories-title">Карта внутреннего мира</h3><p>Выбери область, чтобы увидеть результаты. Полоски показывают, сколько ответов собрано по каждой шкале.</p></header>'+
     '<div class="atlas-territories-layout"><div class="atlas-territories-field" role="group" aria-label="Области карты">'+
     regions.map(({id,title,entries})=>'<button type="button" class="atlas-territory" data-atlas-territory="'+id+
       '" aria-pressed="'+(id===selected)+'"'+(entries.length?' aria-controls="atlas-territory-'+id+'"':' disabled')+

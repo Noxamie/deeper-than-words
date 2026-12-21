@@ -1,4 +1,4 @@
-const version='atlas-shell-ca569c0cebec';
+const version='atlas-shell-6e95ff120955';
 const files=[
   "./",
   "./index.html",
@@ -32,6 +32,7 @@ const files=[
   "./assets/prestige-ui.js",
   "./assets/prestige.css",
   "./assets/private-partner.js",
+  "./assets/product-interior.css?v=p4",
   "./assets/product.css?v=p4",
   "./assets/profiling-rules.js?v=launch-1",
   "./assets/refinement.css",
@@ -49,7 +50,7 @@ const files=[
   "./assets/structured-questions.js",
   "./assets/study-catalog.js",
   "./assets/trusted-device.js",
-  "./assets/welcome.js",
+  "./assets/welcome.js?v=p4",
   "./assets/worlds.css?v=deep-insight",
   "./assets/worlds.js?v=polish",
   "./assets/library-topics.js",

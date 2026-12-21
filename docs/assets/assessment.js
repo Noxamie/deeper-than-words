@@ -1123,7 +1123,7 @@ function scorePortrait(finished,print=false) {
   const overview=profileSynthesis(ready);
   const chapters=print?'':'<nav class="immersive-portrait-nav" aria-label="Главы портрета">'+all.map(({result})=>
     btn(result.study.title,'atlas-jump:portrait-'+result.study.id,'bare')).join('')+'</nav>';
-  return '<div class="score-layout"><header class="atlas-portrait-intro"><p class="atlas-kicker">INNER ATLAS</p><h2>Мой внутренний мир</h2><p>Личный атлас завершённых исследований</p></header>'+portraitStudyMap(all,print)+chapters+'<section class="panel"><h2>Главное в твоём портрете</h2><p>Портрет охватывает '+finished.length+
+  return '<div class="score-layout">'+(print?'<header class="atlas-portrait-intro"><p class="atlas-kicker">INNER ATLAS</p><h2>Мой внутренний мир</h2><p>Личный атлас завершённых исследований</p></header>':'')+portraitStudyMap(all,print)+chapters+'<section class="panel"><h2>Главное в твоём портрете</h2><p>Портрет охватывает '+finished.length+
     ' завершённых исследований. В каждой теме свой набор вопросов и отдельные показатели.</p>'+
     overview+
     (links.length?'<h3>Что видно в нескольких исследованиях</h3>'+links.map(item=>
