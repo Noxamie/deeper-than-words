@@ -111,8 +111,12 @@ document.addEventListener('click',e=>{
     researchPrint('Моя личная книга',[],connectionsPortrait(true)+studies.map(s=>scoringScreen(personalScoring(s),false)).join(''),true);
   }
 });
-function connectionCard(f){
-  return '<div data-info="'+escape(f.friend_id)+'"></div><div class="actions"><button type="button" class="btn" data-duo="'+escape(f.friend_id)+'">Пространство для двоих</button>'+btn('Что видит этот человек','close-access:'+f.friend_id,'bare')+'</div>';
+function connectionCard(f,compact=false){
+  const id=escape(f.friend_id);
+  const info='<div data-info="'+id+'"></div>';
+  const main='<div class="actions"><button type="button" class="btn primary" data-duo="'+id+'">Пространство для двоих</button>'+btn(compact?'Настроить доступ':'Что видит этот человек','close-access:'+id,'bare')+'</div>';
+  return main+(compact?'<details class="friend-actions"><summary aria-label="Статистика и другие действия">•••　Статистика и действия</summary>'+
+    btn('Открыть профиль','close-person:'+id,'bare')+info+'</details>':info);
 }
 function connectionCenter(){
   const due=catalogStudies.filter(s=>!s.private&&profile?.journal?.[s.id]?.due&&Date.parse(profile.journal[s.id].due)<=Date.now());

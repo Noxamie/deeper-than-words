@@ -2919,12 +2919,13 @@ function closeCards() {
     const outgoing=closeEntries(friend.friend_id).filter(item=>item.owner===accountIdentity()).length;
     const mutual=incoming.filter(item=>closeEntries(friend.friend_id).some(other=>other.owner!==friend.friend_id&&other.study===item.study));
     return '<article class="card close-person"><div class="avatar" aria-hidden="true">'+escape(friend.display_name.slice(0,1).toLocaleUpperCase('ru'))+
-      '</div><div><h2>'+escape(friend.display_name)+'</h2><dl class="exchange-counts"><div><dt>От друга</dt><dd>'+incoming.length+
+      '</div><div><small>Связь подтверждена</small><h2>'+escape(friend.display_name)+'</h2><dl class="exchange-counts"><div><dt>От друга</dt><dd>'+incoming.length+
       '</dd></div><div><dt>Общие темы</dt><dd>'+mutual.length+'</dd></div>'+
-      (closeAvailable()?'<div><dt>От тебя</dt><dd>'+outgoing+'</dd></div>':'')+'</dl>'+privacyControl(friend)+
-      (incoming.length?'<p>'+escape(catalogById[incoming[0].study].title)+' · '+escape(dateTimeLabel(incoming[0].published_at))+'</p>':'<p>Пока нет доступных исследований.</p>')+
-      connectionCard(friend)+'<div class="actions">'+btn('Открыть профиль','close-person:'+friend.friend_id,'primary')+
-      (closeAvailable()?btn('Доступ к моим результатам','close-access:'+friend.friend_id):'')+'</div></div></article>';
+      (closeAvailable()?'<div><dt>От тебя</dt><dd>'+outgoing+'</dd></div>':'')+'</dl>'+
+      (closeAvailable()?connectionCard(friend,true)+'<details class="friend-grants" data-grant-for="'+escape(friend.friend_id)+'"><summary>Что видит этот человек</summary>'+privacyControl(friend)+
+        closeEntries(friend.friend_id).filter(x=>x.owner===accountIdentity()&&catalogById[x.study]&&!catalogById[x.study].private)
+        .map(x=>btn(catalogById[x.study].title,'close-preview:'+friend.friend_id+'|'+x.study,'bare')).join('')+
+        '</details>':btn('Открыть профиль','close-person:'+friend.friend_id))+'</div></article>';
   }).join('')+'</div>';
 }
 function closeFeed() {
@@ -3299,8 +3300,10 @@ function closeNetworkAction(action,value) {
     const [friend,id]=value.split('|');
     const study=catalogById[id];
     if(!study||study.private||!closePerson(friend))return;
+    const viewer=accountIdentity();
     handle(cloudRpc('preview_close_study',{p_friend:friend,p_study:id}).then(rows=>{
-      const packet=rows.find(item=>item.owner===online.member?.user_id);
+      if(!viewer||accountIdentity()!==viewer||!closePerson(friend))return;
+      const packet=rows.find(item=>item.owner===viewer);
       if(!packet){say('У этого человека сейчас нет доступа к результату.');return;}
       openModal('Так выглядит опубликованный результат',closePublishedReport(study,packet)+
         (packet.show_answers?'<h3>Видимые ответы</h3>'+jealousyRenderRows(publicRows(packet)):'')+modalActions('Закрыть'),async()=>dialog.close());
@@ -4206,8 +4209,10 @@ function render() {
     app.innerHTML='<main class="main narrow" aria-busy="true"><section class="panel" role="status"><p class="atlas-kicker">INNER ATLAS</p><h1>Открываем твой атлас</h1><p class="muted">Проверяем сохранённый сеанс.</p></section></main>';
     return;
   }
+  const expanded=route==='close-people'?new Set([...app.querySelectorAll('[data-grant-for][open]')].map(el=>el.dataset.grantFor)):null;
   const views = {demo:demoPage,connections:connectionCenter,compare:comparisonPage,'help-navigation':livingHelp,library:libraryView,'close-access-page':closeAccessView,'close-people':closeNetworkView,agreements:agreementsView,'my-research':myResearchView,portrait:portraitView,'my-data':myDataView,'friends-visibility':friendsVisibilityView,catalog:catalogView,world:worldView,echo:echoView,insights:insightsView,account:accountView,jealousy:jealousyView, home:homeView, interview:interviewView, report:reportView, share:shareView, together:togetherView, talk:talkView, science:scienceView, settings:settingsView};
   app.innerHTML = '<div class="layout" data-sidebar="'+sidebarMode()+'"><aside class="side '+(phoneMenu?'open':'')+'" id="navigation"><button class="btn side-close" data-action="menu-close" type="button">'+icon('back')+' Закрыть меню</button><button class="brand" data-action="go:home"><span class="logo"><img src="./assets/atlas-mark.svg" alt="" width="44" height="44"></span><span><strong>глубже,<br>чем слова</strong><small>INNER ATLAS</small></span></button><nav class="nav" aria-label="Основное меню">'+['home','catalog','portrait','my-research','close-people','library'].map(navEntry).join('')+'<hr class="renaissance-nav-rule">'+['settings','help-navigation'].map(navEntry).join('')+'</nav><div class="side-end"><nav class="nav" aria-label="Аккаунт">'+navEntry('account')+'</nav><div class="private">'+icon('lock')+' Доступ по твоему выбору</div></div></aside><div><header class="top"><div class="crumb"><button class="btn icon-only sidebar-toggle" type="button" data-action="sidebar-cycle" aria-controls="navigation" aria-label="'+sidebarLabel(sidebarMode())+'" title="'+sidebarLabel(sidebarMode())+'">'+icon('menu')+'</button><button class="btn icon-only mobile" data-action="menu" aria-label="Меню" aria-expanded="'+phoneMenu+'" aria-controls="navigation">'+icon('menu')+'</button><span class="optional">Пространство</span><span class="optional" aria-hidden="true">/</span><strong>'+routes[route][0]+'</strong></div><div class="tools">'+saveStatusButton()+btn('Сделать паузу','safety','bare')+themeOptions()+btn('Помощь и навигация','go:help-navigation','bare living-help-button')+'</div></header><main id="main" class="main" tabindex="-1"><div class="view" data-view="'+route+'">'+sectionLinks(route)+views[route]()+'</div>'+libraryFooter()+'</main></div></div>'+atlasMobileNav();
+  if(expanded?.size)for(const item of app.querySelectorAll("[data-grant-for]"))item.open=expanded.has(item.dataset.grantFor);
   if(activeScene){
     const target=document.querySelector(route==='catalog'?'#atlas-result':'#main');
     if(!target||activeScene.owner!==profile||activeScene.page!==route||route==='catalog'&&catalogFocus!==activeScene.id)dismissScene();

@@ -91,7 +91,7 @@ async function setSocialLevel(id,level){
     if(!valid())return;
     if(!reduce&&profile?.id===owner)persist();
     say(errors?'Доступ изменён. Не удалось опубликовать исследований: '+errors+'.':'Сервер подтвердил доступ · '+accessLabels[level]);
-    refreshCloseNetwork();
+    refreshCloseNetwork(false);
   };
   if(reduce){
     try{await save();}catch{say('Сервер не подтвердил изменение. Проверь доступ ещё раз.');if(valid())refreshCloseNetwork();}
@@ -307,7 +307,10 @@ document.addEventListener('submit',async e=>{
     if(!axes.length)throw Error('Нет общих показателей. Проверьте согласие на совместные отчёты, версии и открытые диаграммы.');
     message.textContent=study==='all'?'В портрет вошли только общие темы с взаимным доступом — '+new Set(axes.map(a=>a.first.study)).size+'.':'';
     const data={axes,names};
-    const body='<div data-social class="score-report"><section class="panel">'+socialReading(data)+'</section>'+
+    const map=names.length===2&&study==='all'?'<details class="panel"><summary>Общая карта исследований</summary>'+
+      versions.map(([id])=>'<h3>'+escape(catalogById[id].title)+'</h3><p>'+
+        escape(axes.filter(a=>a.first.study===id).map(a=>a.label).join(' · '))+'</p>').join('')+'</details>':'';
+    const body='<div data-social class="score-report">'+map+'<section class="panel">'+socialReading(data)+'</section>'+
       comparisonRadar(data)+groupComparisonMarkup(data,false)+names.map((name,i)=>'<details class="panel"'+(e.submitter?.value==='pdf'?' open':'')+'><summary>'+escape(name)+'</summary><div class="score-rings">'+
         axes.map(a=>scoreRing(a.metrics[i])).join('')+'</div></details>').join('')+'</div>';
     output.innerHTML=body;
