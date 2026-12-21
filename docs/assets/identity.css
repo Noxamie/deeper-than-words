@@ -62,3 +62,11 @@ body .layout .btn:active:not(:disabled){transform:translateY(1px)}
 [data-info] .btn{margin:.25rem .4rem .25rem 0}
 [data-info] p{font-size:.9rem;line-height:1.5}
 }
+@media screen and (max-width:820px){
+ body .layout .top button.btn.living-help-button{width:44px;height:44px;padding:0;font-size:0;flex:none}
+ body .layout .top .living-help-button::after{font-size:1rem}
+}
+@media screen and (max-width:359px){
+ body .layout .top .tools .btn[data-action=safety]{max-width:82px;line-height:1.15}
+ body .layout .top .tools{gap:2px}
+}
