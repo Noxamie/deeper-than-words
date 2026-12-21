@@ -1,4 +1,4 @@
-const version='atlas-shell-a17f59923a0a';
+const version='atlas-shell-0d7e1e8e50ae';
 const files=[
   "./",
   "./index.html",
@@ -18,7 +18,7 @@ const files=[
   "./assets/immersive.css?v=saving",
   "./assets/library.css",
   "./assets/library.js?v=41",
-  "./assets/living-app.js?v=41",
+  "./assets/living-app.js?v=50",
   "./assets/living.css?v=connected",
   "./assets/living.js?v=41",
   "./assets/living/attachment.svg",
@@ -51,7 +51,7 @@ const files=[
   "./assets/start.js?v=launch",
   "./assets/structured-questions.js",
   "./assets/study-catalog.js",
-  "./assets/trusted-device.js",
+  "./assets/trusted-device.js?v=50",
   "./assets/welcome.js?v=p4",
   "./assets/worlds.css?v=deep-insight",
   "./assets/worlds.js?v=polish",

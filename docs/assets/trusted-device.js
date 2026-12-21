@@ -22,7 +22,15 @@ async function deviceRecord(id,value){
   }finally{db.close();}
 }
 function ordinaryOnly(data){
-  return !data.profile?.unsafe&&JSON.stringify(data)===JSON.stringify(scrubPrivateSnapshot(data));
+  // Older portrait views created empty entries even for unopened studies.
+  const snapshot=structuredClone(data);
+  const progress=snapshot.profile?.catalog?.progress;
+  for(const study of catalogStudies){
+    const row=progress?.[study.id];
+    if(study.private&&row?.view==='intro'&&row.mode==='short'&&row.cursor===null&&
+      Object.keys(row).length===3)delete progress[study.id];
+  }
+  return !snapshot.profile?.unsafe&&JSON.stringify(snapshot)===JSON.stringify(scrubPrivateSnapshot(snapshot));
 }
 async function deviceCipher(action){
   const hex=await cloudRpc('device_unlock',{p_action:action});
@@ -41,7 +49,7 @@ async function enableTrust(){
   const box=await crypto.subtle.encrypt(deviceAlg(a,id),remote,utf.encode(storagePassword));
   const sealed=await crypto.subtle.encrypt(deviceAlg(b,id),local,box);
   if(!valid())throw Error('changed');
-  await deviceRecord(id,{local,a,b,sealed});
+  await deviceRecord(id,{local,a,b,sealed,expires:Date.now()+30*86400000});
   if(!valid()){await deviceRecord(id,null);return;}
   trustedHere=true;
 }
@@ -58,6 +66,9 @@ async function restoreTrusted(){
   try{
     const record=await deviceRecord(id);
     if(!record||!valid())return;
+    if(record.expires!==undefined&&(!Number.isFinite(record.expires)||record.expires<=Date.now())){
+      await deviceRecord(id,null);return;
+    }
     const remote=await deviceCipher('read');
     const box=await crypto.subtle.decrypt(deviceAlg(record.b,id),record.local,record.sealed);
     const password=new TextDecoder().decode(await crypto.subtle.decrypt(deviceAlg(record.a,id),remote,box));
@@ -69,13 +80,28 @@ async function restoreTrusted(){
     resumeDeviceCloud(data,password);
   }catch{ /* Missing migration, offline, rotated credentials or cleared storage: keep locked. */ }
 }
+function trustEligible(){
+  return Boolean(trustId()&&profile&&diskEnabled&&storagePassword&&online.config?.researchEnabled&&ordinaryOnly(onlineSnapshot(true)));
+}
+function offerTrust(){
+  if(!trustedHere&&trustEligible()&&!dialog.open){
+    openModal('Запомнить это устройство?', '<p>До 30 дней при действующем сеансе обычные результаты будут открываться без пароля. Любой, кто откроет этот браузер, сможет их прочитать. Выбирай только на личном устройстве.</p>'+
+      modalActions('Запомнить это устройство'),async()=>{
+        await enableTrust();
+        dialog.close();render();say('Автоматическое открытие включено.');
+      });
+  }
+}
 function trustPanel(){
   if(!accountIdentity())return '';
-  const eligible=trustId()&&profile&&diskEnabled&&online.config?.researchEnabled&&ordinaryOnly(onlineSnapshot(true));
+  const eligible=trustEligible();
+  const reason=!trustId()?'Для автоматического открытия нужен сохранённый вход.':
+    !profile||!diskEnabled?'Сначала открой или создай защищённую копию на устройстве.':
+    !online.config?.researchEnabled?'Для проверки сеанса нужен доступ к облаку.':
+    'В этой копии есть защищённые материалы или ограничения безопасности. Для открытия нужен пароль.';
   return '<section class="panel"><h2>Доверенное устройство</h2><p>'+
-    (trustedHere?'Автоматическое открытие обычных ответов включено для этого сеанса.':
-    eligible?'На личном устройстве можно открывать обычные ответы без повторного ввода пароля. Любой, кто откроет этот браузер, сможет их прочитать.':
-    'Нужны сохранённый вход, доступ к облаку и открытая локальная копия с паролем. Для копии с материалами 18+ пароль остаётся обязательным.')+
-    '</p><div class="actions">'+(eligible&&!trustedHere?btn('Доверять этому устройству','trust-enable'):'')+
-    (trustId()?btn('Забыть устройство','trust-forget','bare'):'')+'</div></section>';
+    (trustedHere?'Автоматическое открытие включено для этого сеанса.':
+    eligible?'На личном устройстве можно открывать обычные ответы без пароля до 30 дней. Доступ получит каждый, кто откроет этот браузер.':reason)+
+    '</p><div class="actions">'+(eligible&&!trustedHere?btn('Запомнить это устройство','trust-enable'):'')+
+    (trustedHere?btn('Забыть устройство','trust-forget','bare'):'')+'</div></section>';
 }

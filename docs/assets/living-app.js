@@ -1044,7 +1044,7 @@ function myResearchView(){
 }
 function portraitStudies() {
   const include=adultUnlocked()&&portraitScopes.has(personalOwner());
-  return profile?catalogStudies.filter(study=>catalogEntry(study).completed&&(!study.private||include)):[];
+  return profile?catalogStudies.filter(study=>(!study.private||include)&&profile.catalog?.progress?.[study.id]?.completed):[];
 }
 function portraitPrint(confirmed=false) {
   const studies=portraitStudies();
@@ -1658,7 +1658,7 @@ function catalogTile(study) {
   const region=livingRegions.find(region=>region.studies.includes(study.id));
   const color=['#a88254','#6f9691','#769dbb','#b1775d','#967a51','#969f6b'][catalogStudies.indexOf(study)%6];
   return '<button class="card module atlas-tile" data-action="catalog-open:'+study.id+'" style="--tile-color:'+color+
-    '" data-region="'+(region?.id??'')+'" data-favorite="'+(!study.private&&prestigeFavoriteSet().has(study.id))+'" data-adult="'+Boolean(study.private)+'" data-started="'+Boolean(['questions','context'].includes(profile?.catalog?.progress?.[study.id]?.view))+'"'+
+    '" data-region="'+(region?.id??'')+'" data-favorite="'+(!study.private&&prestigeFavoriteSet().has(study.id))+'" data-adult="'+Boolean(study.private)+'" data-started="'+Boolean(canDisplayStudy(study)&&['questions','context'].includes(profile?.catalog?.progress?.[study.id]?.view))+'"'+
     (status?.completed?' data-completed':'')+'>'+atlasArt(study,'atlas-cover')+
     '<span class="atlas-tile-in"><span class="atlas-meta">'+(region?escape(region.title)+' · ':'')+catalogTime(study)+(study.private?' · 18+':'')+'</span>'+
     '<strong>'+escape(study.title)+'</strong><span class="desc">'+escape(study.focus)+'</span>'+
@@ -1938,7 +1938,7 @@ function catalogNext(study) {
 }
 function catalogView() {
   const study=catalogById[catalogFocus];
-  if(!study) return '<div class="renaissance-catalog">'+heading('Каталог исследований','Выбери тему. Длительность указана для двух режимов.')+
+  if(!study) return '<div class="renaissance-catalog">'+heading('Каталог исследований','Всего '+catalogStudies.length+' исследований. В общем маршруте — '+catalogStudies.filter(s=>!s.private).length+'. Ещё '+catalogStudies.filter(s=>s.private).length+' доступны отдельно после подтверждения возраста 18+.')+
     '<div class="renaissance-catalog-layout"><aside aria-label="Поиск и маршруты"><label class="field">Найти исследование<input type="search" id="search-catalog" placeholder="Например, близость"></label>'+
     motionCatalogFilters()+'<label class="field">Тема исследования<select id="catalog-region"><option value="">Все темы</option>'+
     livingRegions.map(region=>'<option value="'+region.id+'">'+escape(region.title)+'</option>').join('')+
@@ -3885,6 +3885,7 @@ function accountUnlock(destination='home'){
     deviceCloudEnabled=data.autoCloud===true;
     dialog.close();resumeDeviceCloud(data,password);
     if(destination==='resume')resumeSavedStudy();else go(destination);
+    offerTrust();
   });
 }
 function legacyTransfer(){
@@ -4659,7 +4660,7 @@ function enableDisk(destination='settings',guided=false){
     if(!account)sessionVault[active]=null;
     dialog.close();
     if(sync){online.version=null;enableCloudAutosave(password,null);}
-    say('Автосохранение включено.');go(destination);
+    say('Автосохранение включено.');go(destination);offerTrust();
   });
 }
 function disableDisk(){
