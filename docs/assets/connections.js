@@ -66,10 +66,11 @@ function connectionsPortrait(print=false){
     const s=result.study;
     const runs=historyFor(s);
     const selected=runs.length>1;
-    return '<article><h3>'+escape(s.title)+'</h3>'+[0,3].map(i=>n.findings.slice(i,i+3).map(f=>f.text).join(' ')).filter(Boolean).map(t=>'<p>'+escape(t)+'</p>').join('')+
+    return '<article><h3>'+escape(s.title)+'</h3>'+prestigeConclusion(result,n,false,false)+
+      (print?'':'<details><summary>На чём основан вывод</summary><p>Учтено ответов: '+Number(n.coverage)+'</p>'+profilingPatternView(n)+btn('Открыть исследование','catalog-open:'+s.id,'bare')+'</details>')+
       (selected?historyPanel(s,runs,print):'')+'</article>';
   }).join('');
-  return '<section class="panel"><h2>Твой портрет</h2>'+(chapters||'<p>Пока недостаточно ответов для общего вывода.</p>')+(links.length?'<h3>Карта связей</h3><p>Это сочетания твоих реакций. Они не устанавливают причину.</p>'+links.join(''):'')+
+  return '<section class="panel"><h2>Твой портрет</h2>'+(!links.length?profileSynthesis(ready):'')+(chapters||'<p>Пока недостаточно ответов для общего вывода.</p>')+(links.length?'<h3>Карта связей</h3><p>Это сочетания твоих реакций. Они не устанавливают причину.</p>'+links.join(''):'')+
     (!print?btn('Личная книга PDF','book-print','primary'):'')+'</section>';
 }
 function comparisonRadar({axes,names}){
@@ -92,7 +93,7 @@ function demoPage(){
   return heading('Демонстрация','Все профили вымышлены. Пример не сохраняется и не связан с твоим аккаунтом.')+
     '<section class="panel"><h2>Пример портрета</h2><p>Тебе нравится узнавать новое, хотя в большой компании ты предпочитаешь сначала присмотреться. Если удаётся поговорить с кем-то наедине, знакомство может идти легче. В совместных делах тебе важно учитывать интересы другого, даже когда его предложение тебя удивляет.</p>'+
     scoreTimeline('Интерес к общению',[[1700000000000,3],[1710000000000,2],[1720000000000,1]],1,5)+'</section>'+
-    '<section class="panel"><h2>Саша · вымышленный друг</h2><p>Учебный ползунок. Настройки не сохраняются.</p><input type="range" min="0" max="2" value="0" aria-label="Учебный доступ" data-demo-share><output>Ничего · доступ закрыт</output><p><a href="./assets/guide/living-demo.pdf" download>Скачать пример PDF</a></p></section>'+
+    '<section class="panel"><h2>Саша · вымышленный друг</h2><p>Учебный ползунок. На уровне «Всё» дополнительно подтверждают передачу исходных ответов. Материалы 18+ всегда отдельно.</p><input type="range" min="0" max="2" value="0" aria-label="Учебный доступ" data-demo-share><output>Ничего · доступ закрыт</output><p><a href="./assets/guide/living-demo.pdf" download>Скачать пример PDF</a></p></section>'+
     [2,3].map(count=>{
       const data={names:names.slice(0,count),axes:axes.map(x=>({...x,metrics:x.metrics.slice(0,count)}))};
       return '<details class="panel"><summary>Сравнение · '+count+' участника</summary>'+socialReading(data)+comparisonRadar(data)+groupComparisonMarkup(data)+'</details>';
@@ -132,12 +133,12 @@ async function loadConnections(){
     if(!valid())return;
     if(center){
       online.friends=people;
-      const events=profile?.alerts===false?[]:await cloudRpc('close_profile_feed');
+      const [events,log]=await Promise.all([profile?.alerts===false?[]:cloudRpc('close_profile_feed'),cloudRpc('my_access_events').catch(()=>null)]);
       if(!valid())return;
       const received=events.filter(r=>r.owner===r.friend&&catalogById[r.study]&&!catalogById[r.study].private);
       const common=received.filter(r=>events.some(m=>m.friend===r.friend&&m.owner===actor&&m.study===r.study));
       center.innerHTML=(profile?.alerts===false?'':'<h2>События</h2><p>Входящие запросы — '+people.filter(p=>p.incoming&&!p.accepted).length+'. Подтверждённые друзья — '+people.filter(p=>p.accepted).length+'. Открытые публикации — '+received.length+'. Из них повторные — '+received.filter(r=>r.updated).length+'. Общие темы — '+common.length+'.</p>')+
-        '<h2>Доступ к результатам</h2>'+people.filter(f=>f.accepted).map(f=>'<article><h3>'+escape(f.display_name)+'</h3>'+connectionCard(f)+'</article>').join('')+
+        accessLog(log,people)+'<h2>Доступ к результатам</h2>'+people.filter(f=>f.accepted).map(f=>'<article><h3>'+escape(f.display_name)+'</h3>'+connectionCard(f)+'</article>').join('')+
         '<button class="btn" data-stop-all>Закрыть обычные публикации для всех</button>';
     }
     await Promise.all([...document.querySelectorAll('[data-info]')].map(async el=>{
@@ -215,15 +216,18 @@ function networkLabel(){
   }
   label.hidden=navigator.onLine;
   label.textContent='Без интернета · синхронизация недоступна';
-  if(!navigator.onLine)clearComparison();
+  if(!navigator.onLine){
+    if(typeof clearComparison==='function')clearComparison();
+    document.querySelectorAll('[data-pair-history]').forEach(node=>node.replaceChildren());
+  }
 }
 window.addEventListener('offline',networkLabel);
 window.addEventListener('online',networkLabel);
-window.addEventListener('load',()=>{
+{
   networkLabel();
   if('serviceWorker' in navigator&&['https:','http:'].includes(location.protocol))
     navigator.serviceWorker.register('./sw.js').catch(()=>say('Офлайн-режим недоступен.'));
-});
+}
 async function duoHistory(id,host){
   const actor=accountIdentity();
   try{
@@ -233,7 +237,7 @@ async function duoHistory(id,host){
       const study=catalogById[key];
       if(!study||study.private)return '';
       const history=rows.filter(r=>r.study===key).map(r=>({...r,research:'study-'+key,methodVersion:scoringVersion,sections:onlineSections(r.sections)}));
-      return '<details><summary>'+escape(study.title)+'</summary>'+[true,false].map(mine=>{
+      return '<details><summary>'+escape(study.title)+'</summary>'+archivePicker(key,id,history)+[true,false].map(mine=>{
         const attempts=history.filter(r=>r.mine===mine);
         return '<h4>'+(mine?'Твои публикации':'Публикации друга')+'</h4>'+attempts.map(a=>'<p>'+escape(dateTimeLabel(a.date))+'</p>').join('')+
           (attempts.length>1&&changeReading(attempts[0],attempts.at(-1))||'<p>Недостаточно сопоставимых попыток.</p>');
@@ -273,4 +277,51 @@ document.addEventListener('change',e=>{
   const runs=historyFor(s);
   const [a,b]=Array.from(box.querySelectorAll('select'),sel=>Number(sel.value));
   box.querySelector('[data-change]').innerHTML=a<b&&runs[a]&&runs[b]?periodText(runs[a],runs[b]):'<p>Выбери более позднее прохождение во втором списке.</p>';
+});
+
+function accessLog(rows,people){
+  const events={changed:'Изменены разрешения',closed:'Доступ закрыт',invite:'Получено приглашение',history:'История открыта','no-history':'История закрыта',stats:'Статистика открыта','no-stats':'Статистика закрыта'};
+  if(!Array.isArray(rows))return '';
+  return '<details><summary>История событий и разрешений</summary>'+
+    (rows.length?'<ol>'+rows.slice(0,50).filter(r=>Object.hasOwn(events,r.kind)).map(r=>{
+      const person=people.find(p=>p.friend_id===r.peer&&p.accepted);
+      return '<li>'+escape(dateTimeLabel(r.happened))+' · '+events[r.kind]+' · '+escape(person?.display_name||'Контакт недоступен')+'</li>';
+    }).join('')+'</ol>':'<p>Здесь появятся приглашения и изменения доступа.</p>')+'</details>';
+}
+// Never store the other person's scores. Rebuild only from a new mutual history projection.
+function archivePicker(key,id,history){
+  const picker=(mine,label)=>'<label class="field">'+label+'<select>'+history.filter(r=>r.mine===mine).map(r=>
+    '<option value="'+escape(r.date)+'">'+escape(dateTimeLabel(r.date))+'</option>').join('')+'</select></label>';
+  return '<div data-archive="'+escape(key)+'" data-peer="'+escape(id)+'"><h4>Архив сравнений</h4>'+
+    picker(true,'Моя дата')+picker(false,'Дата близкого человека')+
+    '<button type="button" class="btn" data-rebuild>Сравнить эти прохождения</button><div aria-live="polite"></div></div>';
+}
+document.addEventListener('change',e=>{
+  const box=e.target.closest('[data-archive]');
+  if(box)box.lastElementChild.replaceChildren();
+});
+document.addEventListener('click',async e=>{
+  const button=e.target.closest('[data-rebuild]');
+  if(!button||button.disabled)return;
+  const box=button.closest('[data-archive]'),out=box.lastElementChild,actor=accountIdentity();
+  const {peer,archive}=box.dataset;
+  const dates=()=>Array.from(box.querySelectorAll('select'),s=>s.value);
+  const selected=dates();
+  const valid=()=>navigator.onLine&&box.isConnected&&accountIdentity()===actor&&closeAvailable()&&route==='compare'&&dates().every((v,i)=>v===selected[i]);
+  if(!valid()||!catalogById[archive]||catalogById[archive].private)return;
+  button.disabled=true;out.textContent='Проверяем доступ…';
+  try{
+    const rows=await cloudRpc('connection_history',{p_friend:peer});
+    if(!valid())return;
+    const [mine,other]=selected.map((date,i)=>{
+      const matches=rows.filter(r=>r.study===archive&&r.date===date&&r.mine===(i===0));
+      if(matches.length!==1)throw Error();
+      return onlineSections(matches[0].sections);
+    });
+    const axes=groupAxes([collectPairScores(mine,other).filter(a=>a.study===archive)]);
+    if(!axes.length)throw Error();
+    const data={axes,names:['Мой результат',closePerson(peer).display_name]};
+    out.innerHTML=socialReading(data)+comparisonRadar(data)+groupComparisonMarkup(data,false);
+  }catch{if(valid())out.textContent='Нет доступа или сопоставимых результатов за эти даты.';}
+  finally{button.disabled=false;}
 });

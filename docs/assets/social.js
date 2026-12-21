@@ -146,7 +146,7 @@ function comparisonPage(){
     friends.map(f=>'<label class="option"><input type="checkbox" name="person" value="'+escape(f.friend_id)+'">'+escape(f.display_name)+'</label>').join('')+
     '</fieldset><p role="alert"></p><div class="actions"><button type="submit" class="btn primary">Сравнить</button>'+
     '<button type="submit" value="pdf" class="btn">Скачать PDF</button><button type="submit" value="png" class="btn">Диаграммы PNG</button></div></form>'+
-    '<div id="social-report" aria-live="polite"></div>';
+    '<div id="social-report" aria-live="polite"></div><div id="joint-archive">'+archiveList()+'</div>';
 }
 const socialContexts={
  personality:['свобода выбирать темп знакомства','включаться в разговор сразу или сначала присмотреться','принять молчание за отсутствие интереса','дать каждому время освоиться и предложить разговор один на один'],
@@ -226,6 +226,16 @@ function socialReading({axes,names}){
       'В такой ситуации у каждого из вас может быть своё представление о том, что само собой разумеется. Привычный для одного знак участия другой может понять иначе.':
       'Похожий способ реагировать может помогать вам замечать состояние друг друга. При этом у каждого остаётся своё представление о том, какой отклик был бы уместен.');
   }
+  for(const study of ids.filter(key=>key!==(noveltyContrast?'personality':ids[0])).slice(0,3)){
+    const group=valid.filter(a=>a.first.study===study);
+    const contrast=group.find(a=>new Set(a.metrics.map(m=>m.stats.level)).size>1);
+    const same=group.find(a=>a.metrics.every(m=>m.stats.level===a.first.stats.level)&&['low','high'].includes(a.first.stats.level));
+    const axis=contrast||same;
+    if(!axis)continue;
+    const context=socialContexts[study];
+    const reading=sharedInterpretation(study,axis.metrics)?.replace(sharedPrompts[study],'').trim();
+    if(reading&&context)stories.push('«'+axis.label+'». '+reading+' '+(contrast?'Здесь легко '+context[2]+'.':'В этой ситуации общей опорой может быть '+context[0]+'.'));
+  }
   return main+stories.map(t=>'<p>'+escape(t)+'</p>').join('')+part('Что объединяет участников',common.join(' ')||'Пока нет общей выраженной тенденции у всех участников.')+
     part('В чём вы различаетесь',(different.join(' ')||'Явных различий в общем направлении ответов не видно.')+
       (uncertain.length?' В темах «'+uncertain.join('», «')+'» близкие оценки могут скрывать разные ситуации.':''))+
@@ -264,6 +274,7 @@ document.addEventListener('submit',async e=>{
   if(form.id!=='social-compare')return;
   e.preventDefault();
   clearComparison();
+  const saved=form.reopen;delete form.reopen;
   const request=socialRequest,actor=accountIdentity(),fields=new FormData(form),ids=fields.getAll('person'),study=fields.get('study');
   const valid=()=>request===socialRequest&&form.isConnected&&actor&&actor===accountIdentity()&&closeAvailable();
   const output=document.getElementById('social-report'),message=form.querySelector('[role=alert]');
@@ -273,17 +284,19 @@ document.addEventListener('submit',async e=>{
     const feed=await cloudRpc('close_profile_feed');
     if(!valid())return;
     const studies=catalogStudies.filter(s=>ordinaryShareSupported(s)&&(study===s.id||study==='all')&&ids.every(id=>feed.some(r=>r.friend===id&&r.owner===id&&r.study===s.id)));
-    const axes=[];
+    const axes=[],versions=[];
     let names;
     for(const s of studies){
       if(!valid())return;
       try{
         const data=await loadGroupComparison(s.id,ids,actor);
         names=data.names;
+        if(data.axes.length)versions.push([s.id,...data.versions]);
         axes.push(...data.axes);
       }catch(error){if(study!=='all')throw error;}
     }
     if(!valid())return;
+    if(saved&&JSON.stringify(saved.versions)!==JSON.stringify(versions))throw Error('Состав публикаций изменился. Можно построить новое сравнение.');
     if(!axes.length)throw Error('Нет общих показателей. Проверьте согласие на совместные отчёты, версии и открытые диаграммы.');
     message.textContent=study==='all'?'В портрет вошли только общие темы с взаимным доступом — '+new Set(axes.map(a=>a.first.study)).size+'.':'';
     const data={axes,names};
@@ -291,6 +304,16 @@ document.addEventListener('submit',async e=>{
       comparisonRadar(data)+groupComparisonMarkup(data,false)+names.map((name,i)=>'<details class="panel"'+(e.submitter?.value==='pdf'?' open':'')+'><summary>'+escape(name)+'</summary><div class="score-rings">'+
         axes.map(a=>scoreRing(a.metrics[i])).join('')+'</div></details>').join('')+'</div>';
     output.innerHTML=body;
+    if(!saved&&profile&&profile.accountOwner===actor&&cleanComparisons([{ids,study,versions,date:new Date().toISOString()}]).length){
+      const pin=document.createElement('button');pin.className='btn';pin.textContent='Сохранить ссылку в архиве';
+      pin.onclick=()=>{
+        if(!valid()||profile?.accountOwner!==actor)return;
+        const entry={ids,study,versions,date:new Date().toISOString()};
+        profile.comparisonArchive=[entry,...cleanComparisons(profile.comparisonArchive)];
+        persist();pin.remove();document.querySelector('#joint-archive').innerHTML=archiveList();
+      };
+      output.prepend(pin);
+    }
     if(e.submitter?.value==='pdf')researchPrint('Сравнение с друзьями',[],body,true);
     if(e.submitter?.value==='png')comparisonPng(data);
     const check=async()=>{
@@ -316,3 +339,42 @@ document.addEventListener('toggle',event=>{
   const packet=previewSocial(study,Number(details.dataset.level));
   details.insertAdjacentHTML('beforeend',closePublishedReport(study,packet)+(packet.show_answers?jealousyRenderRows(publicRows(packet)):''));
 },true);
+
+// Only references to publications are retained in the owner's encrypted profile.
+function cleanComparisons(input){
+  if(!Array.isArray(input))return [];
+  const uuid=id=>typeof id==='string'&&profileUuid.test(id);
+  const ordinary=id=>typeof id==='string'&&Object.hasOwn(catalogById,id)&&!catalogById[id].private;
+  return input.filter(row=>row&&Array.isArray(row.ids)&&row.ids.length>0&&row.ids.length<=7&&
+    row.ids.every(uuid)&&new Set(row.ids).size===row.ids.length&&(row.study==='all'||ordinary(row.study))&&
+    typeof row.date==='string'&&Number.isFinite(Date.parse(row.date))&&Array.isArray(row.versions)&&
+    row.versions.length&&row.versions.every(v=>Array.isArray(v)&&v.length===2+row.ids.length&&ordinary(v[0])&&v.slice(1).every(uuid)))
+    .map(({ids,study,versions,date})=>({ids,study,versions,date}));
+}
+function archiveList(){
+  if(!profile?.accountOwner||profile.accountOwner!==accountIdentity())return '';
+  const rows=cleanComparisons(profile.comparisonArchive);
+  if(!rows.length)return '';
+  return '<h2>Архив сравнений</h2><p>Здесь хранятся ссылки без чужих ответов. Чтобы открыть отчёт, нужны те же публикации и действующие разрешения.</p>'+
+    rows.map((row,i)=>'<div class="actions"><button type="button" class="btn" data-reopen="'+i+'">'+escape(dateTimeLabel(row.date))+' · Участников: '+(row.ids.length+1)+'</button><button type="button" class="btn bare" data-unpin="'+i+'">Убрать ссылку</button></div>').join('');
+}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('#joint-archive button');
+  if(!button||route!=='compare'||!closeAvailable()||!profile||profile.accountOwner!==accountIdentity())return;
+  const rows=cleanComparisons(profile.comparisonArchive);
+  if(button.hasAttribute('data-unpin')){
+    rows.splice(Number(button.dataset.unpin),1);profile.comparisonArchive=rows;persist();
+    document.querySelector('#joint-archive').innerHTML=archiveList();return;
+  }
+  clearComparison();
+  const entry=rows[Number(button.dataset.reopen)];
+  const form=document.querySelector('#social-compare');
+  const people=[...form.querySelectorAll('input[name=person]')];
+  if(!entry||!entry.ids.every(id=>people.some(el=>el.value===id))){say('Кто-то из участников недоступен.');return;}
+  form.elements.study.value=entry.study;
+  for(const person of people)person.checked=entry.ids.includes(person.value);
+  const order=people.filter(p=>p.checked).map(p=>p.value);
+  form.reopen={versions:entry.versions.map(v=>[v[0],v[1],...order.map(id=>v[2+entry.ids.indexOf(id)])])};
+  form.requestSubmit();
+  form.scrollIntoView();
+});

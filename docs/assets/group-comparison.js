@@ -16,17 +16,17 @@ async function loadGroupComparison(studyId,ids,actor){
   const packets=await Promise.all(ids.map(friend=>cloudRpc('read_close_study',{p_friend:friend,p_study:studyId})));
   if(!closeAvailable()||online.member?.user_id!==actor||ids.some(id=>!closePerson(id)))
     throw new Error('Доступ изменился.');
-  let ownVersion;
+  let ownVersion;const versions=[];
   const pairs=packets.map((items,index)=>{
     const mine=items.find(item=>item.owner===actor&&item.study===studyId);
     const friend=items.find(item=>item.owner===ids[index]&&item.study===studyId);
     if(!mine||!friend||mine.show_joint!==true||friend.show_joint!==true||
        (ownVersion&&mine.version!==ownVersion))throw new Error('Одно из разрешений или версия результата изменились.');
-    ownVersion=mine.version;
+    ownVersion=mine.version;versions.push(friend.version);
     return collectPairScores(onlineSections(mine.sections),onlineSections(friend.sections))
       .filter(axis=>axis.study===studyId);
   });
-  return {names:['Мой результат',...ids.map(id=>closePerson(id).display_name)],axes:groupAxes(pairs)};
+  return {versions:[ownVersion,...versions],names:['Мой результат',...ids.map(id=>closePerson(id).display_name)],axes:groupAxes(pairs)};
 }
 function groupValueSummary(values,study){
   if(values.length<2)return 'Покажи хотя бы двух участников для сравнения.';

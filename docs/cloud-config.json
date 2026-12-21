@@ -3,7 +3,7 @@
   "key": "sb_publishable_BGjMx6_ndD_sEejRrcm2XQ_NMgQVjXq",
   "researchEnabled": false,
   "restrictedResearch": true,
-  "emailRegistration": false,
+  "emailRegistration": true,
   "intimateBackup": true,
   "intimateSharing": true,
   "privatePartnerSharing": true
