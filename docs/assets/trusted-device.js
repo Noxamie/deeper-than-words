@@ -176,7 +176,7 @@ async function unlockProtected(fields){
   const {protectedBox,localSavedAt,autoCloud,cloudVersion,...check}=await unseal(raw,password,'account-local');
   if(!samePayload(joinLocal(check,await unseal(protectedBox,secret,'protected-v2')),snapshot))throw Error('Копия не прошла проверку.');
   if(!valid()||pendingSaves||password!==storagePassword||before!==encryptedAccountLocal())throw Error('Копия изменилась. Повтори открытие.');
-  putDisk(profileStorageKey(active),raw);
+  await writeAccountCopy(profileStorageKey(active),raw,before,()=>valid()&&!pendingSaves&&password===storagePassword);
   if(part){
     source.catalog=snapshot.profile.catalog;source.journal=snapshot.profile.journal;
     source.resumeStudy=snapshot.profile.resumeStudy;

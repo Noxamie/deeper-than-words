@@ -2297,7 +2297,9 @@ async function automaticSyncTick(sync) {
     if(local!==sync.saved&&local!==sync.recovered){
       const backup=await seal({actor:sync.actor,version:online.version,data:JSON.parse(local)},sync.password,'pending-sync',sync.key);
       if(sync!==automaticSync)return;
-      putDisk('deeper-pending-'+sync.actor,backup);
+      await writeAccountCopy('deeper-pending-'+sync.actor,backup,sync.pending,()=>sync===automaticSync&&
+        (!localVersions.has(profile)||localVersions.get(profile)===encryptedAccountLocal()));
+      sync.pending=backup;
       sync.recovered=local;
     }
     if(!navigator.onLine){cloudSaveError=false;setSyncStatus('Нет сети. Изменения зашифрованы на этом устройстве.');return;}
@@ -2321,6 +2323,7 @@ async function automaticSyncTick(sync) {
       savedCloudAt=remote.saved_at??null;
       sync.owner=syncScope();
       sync.saved=serializedSnapshot();
+      if(diskEnabled&&!await persist())return;
       setSyncStatus('Восстановлена свежая копия с другого устройства.');
       return;
     }
@@ -2331,7 +2334,7 @@ async function automaticSyncTick(sync) {
       if(canonicalSnapshot(opened)===local){
         if(sync!==automaticSync)return;
         sync.saved=local;savedCloudAt=remote.saved_at;cloudSaveError=false;
-        putDisk('deeper-pending-'+sync.actor,null);
+        clearOwnPending(sync);
         setSyncStatus('Сохранено в облаке · '+dateTimeLabel(savedCloudAt));
         return;
       }
@@ -2347,7 +2350,7 @@ async function automaticSyncTick(sync) {
     sync.saved=local;cloudWritePending=false;cloudSaveError=false;
     savedCloudAt=new Date().toISOString();
     accountCopy={version,saved_at:savedCloudAt};
-    putDisk('deeper-pending-'+sync.actor,null);
+    clearOwnPending(sync);
     setSyncStatus('Сохранено в облаке · '+dateTimeLabel(savedCloudAt));
     if(deviceCloudEnabled&&diskEnabled)persist();
     if(serializedSnapshot()!==local)queueCloudSave();
@@ -2361,10 +2364,14 @@ async function automaticSyncTick(sync) {
     }
   } finally {sync.busy=false;if(sync===automaticSync){cloudWritePending=false;refreshSaveBadge();}}
 }
+function clearOwnPending(sync){
+  if(sync.pending&&sync.pending===pendingAccountDraft())putDisk('deeper-pending-'+sync.actor,null);
+  sync.pending=null;
+}
 function enableCloudAutosave(password,saved,cleanRestore=false){
   stopAutomaticSync();
   const salt=crypto.getRandomValues(new Uint8Array(16));
-  const sync={password,owner:syncScope(),actor:online.member.user_id,saved,busy:false,timer:null,key:{salt,key:keyFor(password,salt)}};
+  const sync={password,pending:pendingAccountDraft(),owner:syncScope(),actor:online.member.user_id,saved,busy:false,timer:null,key:{salt,key:keyFor(password,salt)}};
   sync.timer=setInterval(()=>automaticSyncTick(sync),10000);
   automaticSync=sync;
   if(cleanRestore)sync.saved=serializedSnapshot();
@@ -3471,6 +3478,7 @@ function validatedSavedRuns(runs,allowPrivate=false){
 }
 function onlineRestore(data,local=false) {
   const protectedStore=protectedStores.get(profile);
+  const priorVersion=localVersions.get(profile);
   if(local&&protectedStore&&!data.protectedBox)throw Error('Сначала заблокируй текущий профиль. Импорт не должен заменить отдельную копию 18+.');
   const intimate=local?null:privateLocalState();
   const localRuns=local?[]:collectionFor(savedRuns,[]).filter(run=>isIntimateResearch(run.research));
@@ -3504,7 +3512,7 @@ function onlineRestore(data,local=false) {
   resumeCloudStudy=restoredStudy;
   if(oldSlot!==null) localWithdraw(oldSlot);
   if(nextProfile) {
-    if(account)localVersions.set(nextProfile,encryptedAccountLocal());
+    if(account)localVersions.set(nextProfile,!local&&priorVersion!==undefined?priorVersion:encryptedAccountLocal());
     if(local&&data.protectedBox)protectedStores.set(nextProfile,{box:data.protectedBox,raw:encryptedAccountLocal()});
     if(!local&&protectedStore)protectedStores.set(nextProfile,protectedStore);
     profile=nextProfile;active=oldSlot??0;questionId=profile.cursor??'';questionSection=profile.section;
@@ -3927,7 +3935,7 @@ function legacyTransfer(){
       const data=guest?{...guest,profile:record}:{profile:record,echo:record.catalog.personal.echo??{phase:'intro',index:0,answers:{},journal:[]},jealousy:record.catalog.personal.jealousy};
       const password=fields.get('password');
       const envelope=await seal(data,password,'account-local');
-      putDisk(profileStorageKey(0),envelope);
+      await writeAccountCopy(profileStorageKey(0),envelope,null,()=>owner===accountIdentity()&&mayImportLegacy());
       onlineRestore(data,true);
       storagePassword=password;diskEnabled=true;localSavedAt=new Date().toISOString();
       dialog.close();go('home');say('Ответы перенесены. Исходная копия сохранена.');
@@ -3955,6 +3963,14 @@ function accountRestorePanel(){
     btn('Аккаунт и код дружбы','go:account','bare')+legacyButton()+'</div></section>';
 }
 const getDisk = key => { try {return localStorage.getItem(key);} catch {return null;} };
+async function writeAccountCopy(destination,raw,expected,valid){
+  const write=()=>{
+    if(!valid()||localStorage.getItem(destination)!==expected)throw Error('Копия изменилась в другой вкладке. Сохрани файл перед повторным открытием.');
+    if(raw.length>2000000)throw Error('Копия превышает 2 МБ. Сохранение отменено.');
+    putDisk(destination,raw);
+  };
+  return navigator.locks?navigator.locks.request(destination,write):write();
+}
 function putDisk(key, value) {
   if (value === null) localStorage.removeItem(key);
   else localStorage.setItem(key,value);
@@ -4084,7 +4100,8 @@ function persist() {
       const previous=getDisk(destination);
       const raw=account?await encodeLocal(snapshot,password,key,store):await seal(snapshot,password,'private',key);
       if(account&&(previous!==getDisk(destination)||store&&store.raw!==previous||localVersions.has(source)&&localVersions.get(source)!==previous))throw Error('Копия изменилась.');
-      putDisk(destination,raw);
+      if(account)await writeAccountCopy(destination,raw,previous,()=>accountIdentity()===account&&profile===source);
+      else putDisk(destination,raw);
       if(account)localVersions.set(source,raw);
       if(store)store.raw=raw;
       if(profile?.id===owner){
@@ -4113,6 +4130,7 @@ function updateProfile() {
   return persist();
 }
 function leaveProfile() {
+  document.getElementById('print-report')?.remove();
   resumeCloudStudy=null;clearTimeout(draftTimer);draftTimer=null;
   if(profile){adultScopes.delete(personalOwner());portraitScopes.delete(personalOwner());protectedStores.delete(profile);}
   active=null;profile=null;profileDiskKey=null;storagePassword='';diskEnabled=false;deviceCloudEnabled=false;localSavedAt=null;localSaveVerified=false;localSaveError=false;cloudSaveError=false;cloudWritePending=false;questionId='';questionSection=null;
@@ -4125,7 +4143,8 @@ async function lockWith(password, action) {
     } else {
       catalogCapture();
       if(accountIdentity()){
-        putDisk(profileStorageKey(active),await seal(onlineSnapshot(true),password,'account-local'));
+        const actor=accountIdentity(),source=profile;
+        await writeAccountCopy(profileStorageKey(active),await seal(onlineSnapshot(true),password,'account-local'),null,()=>actor===accountIdentity()&&source===profile);
       }else sessionVault[active]=await seal(profile,password,'private');
     }
     if(accountIdentity()){await forgetTrust();clearAccountPlaintext();}
@@ -4615,6 +4634,8 @@ function validateShare(input,slot){
   return {id:input.id,name:input.name,answers,guide};
 }
 function importBox(sharedFile,slot=active){
+  const original=profile,actor=accountIdentity();
+  if(!sharedFile&&!original){say('Сначала открой профиль.');return;}
   if(sharedFile&&safetyBlock)return;
   openModal(sharedFile?'Импорт файла для пары':'Восстановить личную копию',
     (sharedFile?'<p>Открой файл из соответствующего профиля. Записи можно показать после получения обоих файлов или согласия второй участницы.</p>':'<p>Текущие ответы этого профиля будут заменены. Включённое ранее локальное сохранение применится к восстановленным ответам.</p>')+
@@ -4628,7 +4649,21 @@ function importBox(sharedFile,slot=active){
       if(shared[1-slot]?.id===packet.id) throw new Error('Для совместного режима нужны два разных профиля.');
       shared[slot]=packet;sharedLocal[slot]=false;resetTalk();
     }else{
+      await saveQueue;
+      if(profile!==original||actor!==accountIdentity()||automaticSync?.busy)throw Error('Профиль изменился. Открой копию заново.');
       const restored=validateProfile(payload);
+      const store=protectedStores.get(original),existing=privateLocalState();
+      if(store||hasPrivateLocalData()||[existing?.drafts,existing?.journal,existing?.progress].some(part=>Object.keys(part??{}).length)){
+        const incoming={profile:restored,runs:[],favorites:[]};
+        if(!ordinaryOnly({...incoming,profile:{...restored,unsafe:false}}))
+          throw Error('В файле есть данные 18+. Для защиты предыдущей копии импорт приостановлен.');
+        if(existing){
+          Object.assign(restored.catalog.answers,existing.answers);
+          Object.assign(restored.catalog.progress,existing.progress);
+          Object.assign(restored.catalog.drafts??={},existing.drafts);
+          Object.assign(restored.journal??={},existing.journal);
+        }
+      }
       if(restored.accountOwner&&restored.accountOwner!==accountIdentity())throw new Error('Эта копия связана с другим аккаунтом.');
       if(accountIdentity()){
         restored.accountOwner=accountIdentity();
@@ -4636,11 +4671,13 @@ function importBox(sharedFile,slot=active){
         restored.name=online.member.display_name;
       }
       localWithdraw(slot);
+      if(store)protectedStores.set(restored,store);
+      if(localVersions.has(original))localVersions.set(restored,localVersions.get(original));
       profile=restored;
       for(const module of ['echo','jealousy']) {previousModules[module].delete(restored.id);moduleOwner[module]=undefined;selectModuleOwner(module);}
       questionId=profile.cursor??'';questionSection=profile.section;
       if(profile.unsafe){safetyBlock=true;shared=[null,null];sharedLocal=[false,false];resetTalk();}
-      await persist();
+      if(!await persist())throw Error('Файл открыт в памяти. Сохранить изменения на устройстве не удалось.');
     }
     dialog.close();say('Данные открыты.');go(sharedFile?'together':'settings');
   });
@@ -4710,7 +4747,8 @@ function enableDisk(destination='settings',guided=false){
     const box=await seal(account?{...onlineSnapshot(true),localSavedAt:localAt,autoCloud:sync,cloudVersion:null}:{...profile,localSavedAt:localAt,localRuns:collectionFor(savedRuns,[])},
       password,account?'account-local':'private');
     if(profile!==initialProfile||accountIdentity()!==initialAccount)throw new Error('Профиль сменился. Открой настройки сохранения заново.');
-    try{putDisk(profileStorageKey(active),box);}catch{throw new Error('Браузер заблокировал сохранение. Можно скачать зашифрованный файл.');}
+    if(account)await writeAccountCopy(profileStorageKey(active),box,null,()=>initialProfile===profile&&account===accountIdentity());
+    else try{putDisk(profileStorageKey(active),box);}catch{throw new Error('Браузер заблокировал сохранение. Можно скачать зашифрованный файл.');}
     if(account)localVersions.set(profile,box);
     storagePassword=password;diskEnabled=true;localSavedAt=localAt;localSaveError=false;deviceCloudEnabled=sync;
     if(!account)sessionVault[active]=null;
@@ -4745,7 +4783,7 @@ function removePrivate(){
   });
 }
 function privateExport(){
-  openModal('Скачать личную копию','<p>В зашифрованном файле будут все личные ответы и черновики. Для обмена выбранными записями воспользуйся разделом «Как меня понимать».</p>'+passwordField('Пароль файла',12,'new-password')+modalActions('Скачать'),async data=>{
+  openModal('Скачать личную копию','<p>Файл содержит обычные ответы и черновики без материалов 18+ и истории. Для полной копии открой «Мои данные». Для обмена выбранными записями воспользуйся разделом «Как меня понимать».</p>'+passwordField('Пароль файла',12,'new-password')+modalActions('Скачать'),async data=>{
     catalogCapture();
     download('личная-копия-'+(active+1)+'.deeper',await seal(onlineSnapshot().profile,data.get('password'),'private'));dialog.close();
   });

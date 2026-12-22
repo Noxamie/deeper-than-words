@@ -80,6 +80,7 @@ function partnerCompose(friendId,studyId){
       if(!study||!friends.some(item=>item.friend_id===friend)||!parts.length)throw new Error('Выбери партнёра, исследование и разделы.');
       if(joint&&!parts.includes('charts'))throw new Error('Для совместного отчёта открой диаграммы.');
       if(profile!==profileAtOpen||!adultUnlocked())throw new Error('Открой нужное исследование заново.');
+      if(study.id==='intimate-history'&&!fields.has('past-consent'))throw Error('Для передачи прошлого опыта нужно отдельное согласие.');
       if(study.edition){
         if(!partnerFinishedStudies().includes(study))throw Error('Заверши прохождение.');
         if(await cloudRpc('partner_periods_ready').catch(()=>false)!==true)throw Error('Обмен новыми исследованиями пока недоступен на сервере.');
@@ -164,7 +165,7 @@ function partnerShowPrivate(title,body,friend,id,outgoing){
     if(pending)return;
     pending=true;
     try{check();await partnerRead(friend,id,outgoing,true);check();}
-    catch{if(view.isConnected){partnerClearRead();say('Доступ к материалам закрыт.');}}
+    catch{if(view.isConnected&&dialog.querySelector("[data-partner-private]")===view){partnerClearRead();say('Доступ к материалам закрыт.');}}
     finally{pending=false;}
   },5000);
   dialog.addEventListener('close',()=>{
@@ -223,6 +224,10 @@ function partnerSelectors(){
   if(!target)return;
   const study=catalogById[dialog.querySelector('[name=study]').value];
   const plan=study.edition?editionQuestions(study,catalogEntry(study).mode):[];
+  if(study.id==='intimate-history'){
+    target.innerHTML='<label class="option"><input type="checkbox" name="past-consent" required> Разрешаю открыть сведения о прошлом опыте в выбранных разделах. Сохранённые копии нельзя отозвать.</label>';
+    return;
+  }
   target.innerHTML=study.edition?'<p>Передаётся только это прохождение. Диаграммы показывают три уровня по отдельным темам. Заключения могут описывать твои реакции. Скачанные копии и снимки экрана нельзя отозвать.</p>'+
     (study.id==='evolution'?'<p>По умолчанию только настоящее. Названия этапов и сведения о воспоминаниях остаются у тебя. Совместное сравнение касается только взаимно открытых этапов.</p>'+
       Object.entries(partnerPeriods).filter(([k])=>plan.some(q=>q.key.startsWith(k)&&q.key!==k&&intimateKnown(q)!==null)).map(([k,t])=>

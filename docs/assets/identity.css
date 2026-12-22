@@ -12,7 +12,7 @@ body .layout .top .btn.icon-only,body .layout .top .mobile.btn{padding:.35rem;mi
 body .layout :is(.btn.danger,[data-stop-all]),dialog .btn.danger{color:var(--ink);border-color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--card))}
 #main .actions,dialog .actions,.layout .tools{gap:var(--space);row-gap:.5rem}
 #main .motion-filters{display:flex;flex-wrap:wrap;gap:.3rem;padding:.28rem;background:var(--card2);border-radius:12px}
-#main .motion-filters button[aria-pressed=true],#main .btn[aria-pressed=true]{background:var(--card);box-shadow:inset 0 -2px var(--accent);font-weight:600}
+#main .motion-filters button[aria-pressed=true],#main .btn[aria-pressed=true]{color:var(--ink);background:var(--card);box-shadow:inset 0 -2px var(--accent);font-weight:600}
 #main .motion-filters button.btn{font-size:.84rem}
 #main .field :is(input:not([type=checkbox],[type=radio]),select,textarea),dialog .field :is(input:not([type=checkbox],[type=radio]),select,textarea){border-radius:var(--corner);min-height:44px;background:var(--card);border:1px solid var(--control-border,var(--stroke));color:var(--ink)}
 body :is(input[type=checkbox],input[type=radio],progress){accent-color:var(--accent)}
@@ -69,4 +69,8 @@ body .layout .btn:active:not(:disabled){transform:translateY(1px)}
 @media screen and (max-width:359px){
  body .layout .top .tools .btn[data-action=safety]{max-width:82px;line-height:1.15}
  body .layout .top .tools{gap:2px}
+}
+@media screen{
+ #main .close-person button.btn[data-permission]:disabled{opacity:1;color:var(--ink);background:var(--card);border:1px dashed var(--control-border);cursor:not-allowed}
+ #main .close-person button.btn[data-permission][aria-pressed=true]{background:var(--card);color:var(--ink);border-color:var(--accent)}
 }

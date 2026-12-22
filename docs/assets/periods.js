@@ -125,7 +125,7 @@ function editionReport(study){
  }
  const history=study.id==='evolution',desire=study.id==='desire';
  const lines=history?periodLines:editionTopics[study.id];
- const periods=history?[['older','Раньше'],['prior','Затем'],['now','Сейчас'],['importance','Значимость'],['talk','Обсуждение']]:
+ const periods=history?[['older','Раньше'],['prior','Ближайший прошлый этап'],['now','Сейчас'],['importance','Значимость'],['talk','Обсуждение']]:
  [['now','Обычно'],['context','В ситуации'],['importance','Значимость']];
  const changes=[[],[],[]];
  lines.forEach(([label],i)=>{
@@ -133,13 +133,13 @@ function editionReport(study){
   if(!present.length)return;
   if(history&&data['now'+i]&&data['prior'+i])changes[1+Math.sign(n('now'+i)-n('prior'+i))].push(i);
   rows.push('<figure class="score-figure"><figcaption><strong>'+escape(label)+'</strong></figcaption>'+present.map(([k,t])=>{
-   const d=data[k+i],title=k==='prior'||k==='older'?t+' · '+(data[k]?.label||'прошлый этап'):t;
+   const d=data[k+i],title=k==='prior'||k==='older'?t+(data[k]?' · '+data[k].label:''):t;
    return '<p>'+escape(title)+' — '+escape(d.label)+'</p><meter min="0" max="4" value="'+d.n+'" aria-label="'+escape(d.prompt)+'"></meter><small style="display:block">'+escape(d.prompt)+'</small>';
   }).join('')+'</figure>');
  });
  if(history){
   changes.forEach((list,j)=>{
-   if(list.length)add(list.flatMap(i=>['prior'+i,'now'+i]),['Сейчас слабее, чем в ближайшем прошлом, выражены следующие стороны близости','В двух периодах для тебя звучат одинаково','Сейчас ты ярче ощущаешь следующие стороны близости'][j]+': '+list.map(i=>lines[i][0].toLowerCase()).join(', ')+'.');
+   if(list.length)add(list.flatMap(i=>['prior'+i,'now'+i]),['Сейчас слабее, чем в ближайшем прошлом, выражены следующие стороны близости','В обоих периодах ты одинаково оценил(а) эти стороны близости','Сейчас ты ярче ощущаешь следующие стороны близости'][j]+': '+list.map(i=>lines[i][0].toLowerCase()).join(', ')+'.');
   });
   if(high('now5')&&high('now9'))add(['now5','now9'],'Сейчас у тебя есть и ощущение безопасности при остановке, и возможность отказаться словами. Для тебя личные границы здесь ощутимы даже в момент близости.');
   if(low('now8')&&low('now14'))add(['now8','now14'],'Тебе трудно и назвать своё желание в момент близости, и поговорить о потребностях в целом. Поэтому молчание в таких ситуациях мало говорит о том, чего тебе хочется.');
@@ -160,7 +160,7 @@ function editionReport(study){
   if(high('now13')&&high('context13'))add(['now13','context13'],'В твоём опыте разговор о будущем связан с готовностью пересматривать планы при изменении обстоятельств. Договорённости остаются открытыми для уточнения.');
   if(high('now4')&&low('now3'))add(['now4','now3'],'Ты чаще уточняешь согласие другого, чем обозначаешь собственные ограничения. В разговоре может оставаться больше места для чужих предпочтений, чем для твоих.');
   if(high('now1')&&low('now2'))add(['now1','now2'],'Попросить тепла тебе удаётся чаще, чем описать подходящие прикосновения. Разговор о чувствах может быть для тебя более привычным способом искать близость.');
-  if(high('now3')&&low('context3'))add(['now3','context3'],'В знакомых условиях тебе обычно удаётся обозначить пределы допустимого. В новой ситуации ты реже уточняешь границы, и старые договорённости могут оставаться единственным ориентиром.');
+  if(high('now3')&&low('context3'))add(['now3','context3'],'В целом тебе обычно удаётся обозначить пределы допустимого. В новой ситуации ты реже уточняешь границы, поэтому не всегда ясно, подходят ли прежние договорённости.');
  }
  if(high('pace')&&low('pause'))add(['pace','pause'],'Тебе важно менять темп, но прямо попросить остановиться удаётся редко. Между тем, сколько свободы тебе нужно, и тем, насколько легко о ней сказать, есть разрыв.');
  if(high('pause')&&high('pace'))add(['pace','pause'],'Ты ценишь возможность выбирать темп и обычно можешь прямо попросить паузу. Умение обозначить этот момент помогает сохранить за собой право передумать.');

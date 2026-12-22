@@ -42,7 +42,7 @@
 .close-person fieldset legend{font-weight:600;padding:0}
 .close-person [data-privacy]{accent-color:var(--accent);height:32px;padding:0;cursor:pointer}
 .close-person [data-permission]{padding:.4rem;font-size:.88rem}
-.close-person [data-permission][aria-pressed=true]{background:var(--accent);color:var(--bg)}
+.close-person [data-permission][aria-pressed=true]{background:var(--card);color:var(--ink)}
 #social-compare fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));min-width:0;gap:.45rem;border:0;padding:0}
 #social-report,#social-report :is(.group-results,.group-heatmap,.score-report,.panel),#social-compare select{min-width:0;max-width:100%;overflow-wrap:anywhere}
 #social-report p{max-width:70ch;line-height:1.75}
